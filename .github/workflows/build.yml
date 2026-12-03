@@ -193,10 +193,23 @@ jobs:
       - name: Debug log
         if: failure()
         shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
-          tail -c 60000 "$RUNNER_TEMP/step.log" > "$RUNNER_TEMP/tail.txt" || true
-          jq -n --arg name "debug-log" --arg sha "$GITHUB_SHA" --arg summary "$(cat "$RUNNER_TEMP/tail.txt")"             '{name: $name, head_sha: $sha, status: "completed", conclusion: "failure", output: {title: "debug log", summary: $summary}}'             | curl -sS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json"                 "https://api.github.com/repos/$GITHUB_REPOSITORY/check-runs" --data-binary @- > /dev/null
+          python3 - <<'PY' || true
+          import json, os, urllib.request, urllib.error
+          path = os.path.join(os.environ["RUNNER_TEMP"], "step.log")
+          text = open(path, "rb").read()[-60000:].decode("utf-8", "replace") if os.path.exists(path) else "(no step.log)"
+          body = json.dumps({"name": "debug-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "failure",
+                             "output": {"title": "debug log", "summary": "```\n" + text + "\n```"}}).encode()
+          req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/check-runs", data=body,
+              headers={"Authorization": "Bearer " + os.environ["TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json"})
+          try:
+              with urllib.request.urlopen(req) as r:
+                  print("check run", r.status)
+          except urllib.error.HTTPError as e:
+              print("check run failed", e.code, e.read().decode()[:500])
+          PY
 
       - name: Upload the core
         uses: actions/upload-artifact@v7
