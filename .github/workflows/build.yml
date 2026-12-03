@@ -28,14 +28,24 @@ on:
         description: "Подписать release APK"
         type: boolean
         default: true
+  # TEMPORARY (verification of this branch; removed before the work is handed over)
+  push:
+    branches: [arena/461f0b4f-tazevpn]
 
 permissions:
   contents: read
 
+env:
+  TARGET: ${{ inputs.target || 'core' }}
+  FLAVOR: ${{ inputs.flavor || 'oss' }}
+  BUILD_TYPE: ${{ inputs.build_type || 'release' }}
+  ABIS: ${{ inputs.abis || 'all' }}
+  SIGN: ${{ inputs.sign || false }}
+
 jobs:
   core:
     name: VPN core (AAR)
-    if: inputs.target != 'keygen'
+    if: (inputs.target || 'core') != 'keygen'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -188,7 +198,7 @@ jobs:
   apk:
     name: App APK
     needs: core
-    if: inputs.target == 'all' || inputs.target == 'apk'
+    if: (inputs.target || 'core') == 'all' || inputs.target == 'apk'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -241,16 +251,16 @@ jobs:
       - name: Signing key
         uses: ./.github/actions/signing
         with:
-          enabled: ${{ inputs.build_type == 'release' && inputs.sign }}
+          enabled: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
 
       - name: Gradle build
         shell: bash
         run: |
           set -euo pipefail
-          FLAVOR="${{ inputs.flavor }}"
-          TYPE="${{ inputs.build_type }}"
+          FLAVOR="$FLAVOR"
+          TYPE="$BUILD_TYPE"
           TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}$(tr '[:lower:]' '[:upper:]' <<< "${TYPE:0:1}")${TYPE:1}"
-          if [ "${{ inputs.abis }}" = "arm64-v8a" ]; then
+          if [ "$ABIS" = "arm64-v8a" ]; then
             ./gradlew --stacktrace "$TASK" -PvitaminAbis=arm64-v8a
           else
             ./gradlew --stacktrace "$TASK"
@@ -259,14 +269,14 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v7
         with:
-          name: vitamin-vpn-${{ inputs.flavor }}-${{ inputs.build_type }}
+          name: vitamin-vpn-${{ env.FLAVOR }}-${{ env.BUILD_TYPE }}
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 30
 
   keygen:
     name: KeyGen APK
-    if: inputs.target == 'all' || inputs.target == 'keygen'
+    if: (inputs.target || 'core') == 'all' || inputs.target == 'keygen'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -285,13 +295,13 @@ jobs:
       - name: Signing key
         uses: ./.github/actions/signing
         with:
-          enabled: ${{ inputs.build_type == 'release' && inputs.sign }}
+          enabled: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
 
       - name: Gradle build
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ inputs.build_type }}" = "release" ]; then
+          if [ "$BUILD_TYPE" = "release" ]; then
             ./gradlew --stacktrace :keygen:assembleRelease
           else
             ./gradlew --stacktrace :keygen:assembleDebug
@@ -300,7 +310,7 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v7
         with:
-          name: vitamin-keygen-${{ inputs.build_type }}
+          name: vitamin-keygen-${{ env.BUILD_TYPE }}
           path: keygen/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 30
