@@ -37,7 +37,7 @@ permissions:
   checks: write # TEMPORARY (verification)
 
 env:
-  TARGET: ${{ inputs.target || 'all' }} # TEMPORARY (verification)
+  TARGET: ${{ inputs.target || 'all' }}
   FLAVOR: ${{ inputs.flavor || 'oss' }}
   BUILD_TYPE: ${{ inputs.build_type || 'release' }}
   ABIS: ${{ inputs.abis || 'all' }}
@@ -46,7 +46,7 @@ env:
 jobs:
   core:
     name: VPN core (AAR)
-    if: (inputs.target || 'core') != 'keygen'
+    if: inputs.target != 'keygen'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -199,7 +199,7 @@ jobs:
   apk:
     name: App APK
     needs: core
-    if: (inputs.target || 'core') == 'all' || inputs.target == 'apk'
+    if: inputs.target == 'all' || inputs.target == 'apk'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -299,7 +299,7 @@ jobs:
 
   keygen:
     name: KeyGen APK
-    if: (inputs.target || 'core') == 'all' || inputs.target == 'keygen'
+    if: inputs.target == 'all' || inputs.target == 'keygen'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
