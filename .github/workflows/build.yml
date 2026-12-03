@@ -46,7 +46,7 @@ env:
 jobs:
   core:
     name: VPN core (AAR)
-    if: inputs.target != 'keygen'
+    if: inputs.target != 'keygen' && github.event_name == 'workflow_dispatch' # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -199,7 +199,7 @@ jobs:
   apk:
     name: App APK
     needs: core
-    if: inputs.target == 'all' || inputs.target == 'apk' || github.event_name == 'push' # TEMPORARY (verification)
+    if: inputs.target == 'all' || inputs.target == 'apk' # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -250,9 +250,16 @@ jobs:
           cache-provider: basic
 
       - name: Signing key
-        uses: ./.github/actions/signing
-        with:
-          enabled: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+        shell: bash
+        env:
+          ENABLED: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+          SECRET_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci_signing_key.sh 2>&1 | tee -a "$RUNNER_TEMP/step.log" # TEMPORARY (verification)
 
       - name: Gradle build
         shell: bash
@@ -316,9 +323,16 @@ jobs:
           cache-provider: basic
 
       - name: Signing key
-        uses: ./.github/actions/signing
-        with:
-          enabled: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+        shell: bash
+        env:
+          ENABLED: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+          SECRET_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci_signing_key.sh 2>&1 | tee -a "$RUNNER_TEMP/step.log" # TEMPORARY (verification)
 
       - name: Gradle build
         shell: bash
