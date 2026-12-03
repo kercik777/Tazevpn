@@ -28,13 +28,16 @@ on:
         description: "Подписать release APK"
         type: boolean
         default: true
+  # TEMPORARY (verification of this branch; removed before the work is handed over)
+  push:
+    branches: [arena/461f0b4f-tazevpn]
 
 permissions:
   contents: read
   checks: write # TEMPORARY (verification)
 
 env:
-  TARGET: ${{ inputs.target || 'core' }}
+  TARGET: ${{ inputs.target || 'all' }} # TEMPORARY (verification)
   FLAVOR: ${{ inputs.flavor || 'oss' }}
   BUILD_TYPE: ${{ inputs.build_type || 'release' }}
   ABIS: ${{ inputs.abis || 'all' }}
