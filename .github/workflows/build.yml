@@ -61,7 +61,7 @@ jobs:
           cp -a rawline-core/. "$CORE_DIR/"
           # the Auto Selector / system TUN patch is applied with git apply
           git -C "$CORE_DIR" init -q
-          git -C "$CORE_DIR" add -A
+          git -C "$CORE_DIR" add -f -A
           git -C "$CORE_DIR" -c user.name=ci -c user.email=ci@localhost commit -qm "vendored core"
           echo "CORE_DIR=$CORE_DIR" >> "$GITHUB_ENV"
 
