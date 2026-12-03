@@ -17,11 +17,8 @@ import com.google.android.material.card.MaterialCardView
 import tkm.vitamin.vpn.BuildConfig
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
-import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.databinding.LayoutAboutBinding
 import tkm.vitamin.vpn.ktx.*
-import tkm.vitamin.vpn.update.UpdateActivity
-import tkm.vitamin.vpn.update.UpdateChecker
 import tkm.vitamin.vpn.widget.applyListInsets
 
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
@@ -79,26 +76,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .icon(R.drawable.ic_baseline_update_24)
                                 .text(R.string.app_version)
                                 .subText(SagerNet.appVersionNameForDisplay)
-                                .setOnClickAction {
-                                    requireContext().launchCustomTab(UpdateChecker.RELEASES_PAGE)
-                                }
                                 .build())
-                        .apply {
-                            if (BuildConfig.IN_APP_UPDATER) {
-                                addItem(
-                                    MaterialAboutActionItem.Builder()
-                                        .icon(R.drawable.ic_baseline_download_24)
-                                        .text(R.string.update_check)
-                                        .subText(
-                                            if (DataStore.allowBetaUpdate) R.string.update_channel_beta
-                                            else R.string.update_channel_stable
-                                        )
-                                        .setOnClickAction {
-                                            UpdateActivity.start(requireContext())
-                                        }
-                                        .build())
-                            }
-                        }
                         .addItem(
                             MaterialAboutActionItem.Builder()
                                 .icon(R.drawable.ic_baseline_layers_24)
@@ -108,36 +86,6 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .setOnLongClickAction(::copyCoreRef)
                                 .build())
                         .build())
-                .addCard(
-                    MaterialAboutCard.Builder()
-                        .outline(true)
-                        .title(R.string.project)
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.ic_baseline_code_24)
-                                .text(R.string.github)
-                                .setOnClickAction {
-                                    requireContext().launchCustomTab(
-                                        "https://github.com/ttrroyy/RawlineMobile"
-
-                                    )
-                                }
-                                .build())
-                        .addItem(
-                            MaterialAboutActionItem.Builder()
-                                .icon(R.drawable.baseline_public_24)
-                                .text(R.string.project_website)
-                                .setOnClickAction {
-                                    requireContext().launchCustomTab(
-                                        "https://throneproj.github.io"
-                                    )
-                                }
-                                .build())
-                        .build())
-                .build()
-
-        }
-
         /** A commit hash is shortened to 8 characters, a branch or tag name stays as it is. */
         private fun shortRef(ref: String): String =
             if (ref.length == 40 && ref.all { it in '0'..'9' || it in 'a'..'f' }) ref.take(8) else ref

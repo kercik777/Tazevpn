@@ -33,7 +33,6 @@ open class SettingsPreferenceFragment(private val advanced: Boolean = false) : P
             (activity as? MainActivity)?.displayFragment(LogcatFragment())
             true
         }
-        findPreference<Preference>("qmobileUpdate")?.setOnPreferenceClickListener { startActivity(android.content.Intent(requireContext(),tkm.vitamin.vpn.update.UpdateActivity::class.java));true }
 
         findPreference<Preference>(KEY_BACKUP)!!.setOnPreferenceClickListener {
             (activity as? MainActivity)?.displayFragmentWithId(R.id.nav_tools)

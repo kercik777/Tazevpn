@@ -51,30 +51,13 @@ object RemoteRouteUpdater {
         if (!p.is_remote) return "not a remote routing profile"
         val url = p.remote_url.trim()
         if (url.isEmpty()) return "remote URL is empty"
-        val body = try {
+        // A link of the vendored snapshot is answered from the bundled files; anything else is fetched.
+        val body = RouteRepo.snapshot(url) ?: try {
             fetchText(RuleSets.mirrorLink(url, DataStore.rulesetMirror)).body
         } catch (e: Exception) {
             return e.readableMessage
         }
-        refreshRuleSetList()
         return applyContent(p, body, warnings, fetched = true)
-    }
-
-    private const val RULE_SET_LIST_MAX_AGE_MS = 10 * 60 * 1000L
-    private val ruleSetListLock = Any()
-    private var ruleSetListCheckedAt = 0L
-
-    /**
-     * The fetched rules' rule-set names are checked against srslist.h, so a stale copy would drop the rules that name
-     * newly published sets. Refreshed at most once per [RULE_SET_LIST_MAX_AGE_MS] per process; a failure keeps the old copy.
-     */
-    private fun refreshRuleSetList() {
-        synchronized(ruleSetListLock) {
-            val now = System.currentTimeMillis()
-            if (now - ruleSetListCheckedAt < RULE_SET_LIST_MAX_AGE_MS) return
-            ruleSetListCheckedAt = now
-            RouteRepo.refresh()?.let { Logs.w("routeprofiles refresh before a remote route update: $it") }
-        }
     }
 
     /** [fetchInto] and save; returns the error, or null. A saved profile deleted meanwhile is not recreated. */
@@ -115,7 +98,7 @@ object RemoteRouteUpdater {
 
     /**
      * handle_add_remote_routes (mainwindow_deeplink.cpp:179-219): each entry is saved at once, prefilled from the
-     * routeprofiles snapshot when it has the URL so it works offline, then fetched online in the background.
+     * vendored routeprofiles snapshot when it has the URL so it works offline, then fetched online in the background.
      * Returns the new profile ids; current_route_id is not changed.
      */
     fun addRemote(entries: List<RouteShare.RemoteEntry>, autoUpdate: Boolean): List<Long> {

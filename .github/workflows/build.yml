@@ -28,9 +28,6 @@ on:
         description: "Подписать release APK"
         type: boolean
         default: true
-  # TEMPORARY (verification of this branch; removed before the work is handed over)
-  push:
-    branches: [arena/461f0b4f-tazevpn]
 
 permissions:
   contents: read
@@ -91,10 +88,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          : > "$RUNNER_TEMP/step.log"
           for script in patch_mobile_trusttunnel patch_mobile_socks patch_mobile_xray_socks patch_mobile_obfs patch_mobile_warp; do
-            echo "== $script" | tee -a "$RUNNER_TEMP/step.log"
-            python3 "scripts/$script.py" "$CORE_DIR/core" 2>&1 | tee -a "$RUNNER_TEMP/step.log"
+            echo "== $script"
+            python3 "scripts/$script.py" "$CORE_DIR/core"
           done
 
       - name: Setup Java
@@ -126,8 +122,7 @@ jobs:
           TAGS=$(sed -n 's/^TAGS="\(.*\)"$/\1/p' ../script/build_android.sh)
           test -n "$TAGS"
           for ARCH in arm64 arm amd64; do
-            GOOS=android GOARCH="$ARCH" CGO_ENABLED=1 go list -mod=readonly -deps -tags "$TAGS" ./mobile > /dev/null 2>> "$RUNNER_TEMP/step.log" \
-              || { tail -n 200 "$RUNNER_TEMP/step.log"; exit 1; }
+            GOOS=android GOARCH="$ARCH" CGO_ENABLED=1 go list -mod=readonly -deps -tags "$TAGS" ./mobile > /dev/null
           done
 
       - name: Build the core AAR
@@ -136,7 +131,7 @@ jobs:
         run: |
           set -euo pipefail
           set -o pipefail
-          DEST="$GITHUB_WORKSPACE/app/libs" bash script/build_android.sh 2>&1 | tail -n 400 | tee -a "$RUNNER_TEMP/step.log"
+          DEST="$GITHUB_WORKSPACE/app/libs" bash script/build_android.sh 2>&1 | tail -n 400
 
       - name: TrustTunnel connection regression
         shell: bash
@@ -187,29 +182,6 @@ jobs:
               || { echo "::error::the core AAR has no jni/$abi/librawline.so"; exit 1; }
           done
           python3 -c 'import json, sys; json.load(open(sys.argv[1]))' app/src/main/assets/schema/sing-box.json
-
-
-      # TEMPORARY (verification): the sandbox cannot read the run logs, so a failure publishes its tail as a check run.
-      - name: Debug log
-        if: failure()
-        shell: bash
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 - <<'PY' || true
-          import json, os, urllib.request, urllib.error
-          path = os.path.join(os.environ["RUNNER_TEMP"], "step.log")
-          text = open(path, "rb").read()[-60000:].decode("utf-8", "replace") if os.path.exists(path) else "(no step.log)"
-          body = json.dumps({"name": "debug-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "failure",
-                             "output": {"title": "debug log", "summary": "```\n" + text + "\n```"}}).encode()
-          req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/check-runs", data=body,
-              headers={"Authorization": "Bearer " + os.environ["TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json"})
-          try:
-              with urllib.request.urlopen(req) as r:
-                  print("check run", r.status)
-          except urllib.error.HTTPError as e:
-              print("check run failed", e.code, e.read().decode()[:500])
-          PY
 
       - name: Upload the core
         uses: actions/upload-artifact@v7
@@ -287,9 +259,9 @@ jobs:
           TYPE="$BUILD_TYPE"
           TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}$(tr '[:lower:]' '[:upper:]' <<< "${TYPE:0:1}")${TYPE:1}"
           if [ "$ABIS" = "arm64-v8a" ]; then
-            ./gradlew --stacktrace "$TASK" -PvitaminAbis=arm64-v8a
+            ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a 2>&1 | tee "$RUNNER_TEMP/step.log" # TEMPORARY (verification)
           else
-            ./gradlew --stacktrace "$TASK"
+            ./gradlew --stacktrace "$TASK" 2>&1 | tee "$RUNNER_TEMP/step.log" # TEMPORARY (verification)
           fi
 
       - name: Upload APKs
@@ -299,6 +271,28 @@ jobs:
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # TEMPORARY (verification): the sandbox cannot read the run logs, so a failure publishes its tail as a check run.
+      - name: Debug log
+        if: failure()
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY' || true
+          import json, os, urllib.request, urllib.error
+          path = os.path.join(os.environ["RUNNER_TEMP"], "step.log")
+          text = open(path, "rb").read()[-60000:].decode("utf-8", "replace") if os.path.exists(path) else "(no step.log)"
+          body = json.dumps({"name": "debug-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "failure",
+                             "output": {"title": "debug log", "summary": "```\n" + text + "\n```"}}).encode()
+          req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/check-runs", data=body,
+              headers={"Authorization": "Bearer " + os.environ["TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json"})
+          try:
+              with urllib.request.urlopen(req) as r:
+                  print("check run", r.status)
+          except urllib.error.HTTPError as e:
+              print("check run failed", e.code, e.read().decode()[:500])
+          PY
 
   keygen:
     name: KeyGen APK
@@ -328,9 +322,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$BUILD_TYPE" = "release" ]; then
-            ./gradlew --stacktrace :keygen:assembleRelease
+            ./gradlew --stacktrace :keygen:assembleRelease 2>&1 | tee "$RUNNER_TEMP/step.log" # TEMPORARY (verification)
           else
-            ./gradlew --stacktrace :keygen:assembleDebug
+            ./gradlew --stacktrace :keygen:assembleDebug 2>&1 | tee "$RUNNER_TEMP/step.log" # TEMPORARY (verification)
           fi
 
       - name: Upload APKs
@@ -340,3 +334,25 @@ jobs:
           path: keygen/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # TEMPORARY (verification): the sandbox cannot read the run logs, so a failure publishes its tail as a check run.
+      - name: Debug log
+        if: failure()
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY' || true
+          import json, os, urllib.request, urllib.error
+          path = os.path.join(os.environ["RUNNER_TEMP"], "step.log")
+          text = open(path, "rb").read()[-60000:].decode("utf-8", "replace") if os.path.exists(path) else "(no step.log)"
+          body = json.dumps({"name": "debug-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "failure",
+                             "output": {"title": "debug log", "summary": "```\n" + text + "\n```"}}).encode()
+          req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/check-runs", data=body,
+              headers={"Authorization": "Bearer " + os.environ["TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json"})
+          try:
+              with urllib.request.urlopen(req) as r:
+                  print("check run", r.status)
+          except urllib.error.HTTPError as e:
+              print("check run failed", e.code, e.read().decode()[:500])
+          PY

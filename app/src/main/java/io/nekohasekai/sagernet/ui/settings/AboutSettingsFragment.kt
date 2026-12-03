@@ -5,19 +5,16 @@ import androidx.preference.Preference
 import tkm.vitamin.vpn.BuildConfig
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
-import tkm.vitamin.vpn.ktx.launchCustomTab
 import tkm.vitamin.vpn.ktx.runOnLifecycleDispatcher
 import tkm.vitamin.vpn.ktx.onMainDispatcher
 import tkm.vitamin.vpn.ktx.snackbar
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder
-import tkm.vitamin.vpn.update.UpdateChecker
 
 /** Version, sources and the GPL text, as GPL-3.0 asks an interactive program to show. */
 class AboutSettingsFragment : SettingsScreenFragment(R.xml.settings_about) {
     override fun bind() {
         pref<Preference>("aboutVersion").apply {
             summary = SagerNet.appVersionNameForDisplay
-            setOnPreferenceClickListener { requireContext().launchCustomTab(UpdateChecker.RELEASES_PAGE); true }
         }
         pref<Preference>("aboutCore").apply {
             val ref = BuildConfig.THRONE_CORE_REF
@@ -29,12 +26,6 @@ class AboutSettingsFragment : SettingsScreenFragment(R.xml.settings_about) {
                     snackbar(if (copied) R.string.grp_copied else R.string.action_export_err).show()
                 true
             }
-        }
-        pref<Preference>("aboutSource").setOnPreferenceClickListener {
-            requireContext().launchCustomTab("https://github.com/ttrroyy/RawlineMobile"); true
-        }
-        pref<Preference>("aboutBase").setOnPreferenceClickListener {
-            requireContext().launchCustomTab("https://github.com/throneproj/ThroneForAndroid"); true
         }
         pref<Preference>("aboutLicense").setOnPreferenceClickListener {
             val context = requireContext()

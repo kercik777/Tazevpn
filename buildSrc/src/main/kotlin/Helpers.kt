@@ -38,14 +38,6 @@ fun Project.buildNumber(): Int {
     return raw.toIntOrNull()?.takeIf { it in 0..999 } ?: throw GradleException("rawline.build must be 0..999, got $raw")
 }
 
-/** SHA-256 of the release signing certificate pinned by the in-app updater, "" = no pin (`UPDATE_SIGNER_SHA256`). */
-fun Project.updateSignerPin(): String {
-    val raw = buildOption("rawline.updateSignerSha256", "UPDATE_SIGNER_SHA256") ?: return ""
-    val hex = raw.replace(":", "").lowercase()
-    if (!hex.matches(Regex("[0-9a-f]{64}"))) throw GradleException("UPDATE_SIGNER_SHA256 is not a SHA-256 hex digest")
-    return hex
-}
-
 fun Project.setupCommon() {
     android.apply {
         buildToolsVersion = "35.0.1"
@@ -56,7 +48,8 @@ fun Project.setupCommon() {
         }
         buildTypes {
             getByName("release") {
-                isMinifyEnabled = true
+                // Release builds are not minified: the core's JNI bindings and the generated JSON models stay as they are.
+                isMinifyEnabled = false
             }
         }
         compileOptions {
@@ -94,11 +87,7 @@ fun Project.setupCommon() {
         (this as? AbstractAppExtension)?.apply {
             buildTypes {
                 getByName("release") {
-                    isShrinkResources = true
-                    if (System.getenv("nkmr_minify") == "0") {
-                        isShrinkResources = false
-                        isMinifyEnabled = false
-                    }
+                    isShrinkResources = false
                 }
                 getByName("debug") {
                     applicationIdSuffix = "debug"
@@ -156,7 +145,6 @@ fun Project.setupApp() {
             versionName = if (preview) "$baseVersion-pre.$build" else baseVersion
             buildConfigField("String", "THRONE_CORE_REF", "\"$coreRef\"")
             buildConfigField("boolean", "PREVIEW", preview.toString())
-            buildConfigField("String", "UPDATE_SIGNER_SHA256", "\"${updateSignerPin()}\"")
         }
     }
     setupAppCommon()
@@ -189,20 +177,16 @@ fun Project.setupApp() {
 
         flavorDimensions += "vendor"
         productFlavors {
-            create("oss") {
-                buildConfigField("boolean", "IN_APP_UPDATER", "true")
-            }
-            create("fdroid") {
-                buildConfigField("boolean", "IN_APP_UPDATER", "false")
-            }
+            create("oss")
+            create("fdroid")
         }
 
-        // Rawline-<versionName>[-<flavor>]-<abi>[-<buildType>][-unsigned].apk; oss release = Rawline-<versionName>-<abi>.apk
+        // VitaminVpn-<versionName>[-<flavor>]-<abi>[-<buildType>][-unsigned].apk; oss release = VitaminVpn-<versionName>-<abi>.apk
         applicationVariants.all {
             val variant = this
             outputs.all {
                 this as BaseVariantOutputImpl
-                outputFileName = "RawlineMobile-${variant.versionName}" + outputFileName.removePrefix(project.name)
+                outputFileName = "VitaminVpn-${variant.versionName}" + outputFileName.removePrefix(project.name)
                     .replace("-release", "")
                     .replace("-oss", "")
             }

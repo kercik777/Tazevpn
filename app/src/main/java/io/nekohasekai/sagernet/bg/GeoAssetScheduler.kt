@@ -1,4 +1,4 @@
-package tkm.vitamin.vpn.update
+package tkm.vitamin.vpn.bg
 
 import android.content.Context
 import androidx.preference.PreferenceDataStore
@@ -12,7 +12,6 @@ import androidx.work.multiprocess.RemoteCoroutineWorker
 import androidx.work.multiprocess.RemoteListenableWorker
 import androidx.work.multiprocess.RemoteWorkerService
 import androidx.work.multiprocess.RemoteWorkManager
-import tkm.vitamin.vpn.bg.XrayGeoAssets
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.SettingsRegistry
 import tkm.vitamin.vpn.database.preference.OnPreferenceDataStoreChangeListener
@@ -25,7 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
 
 object GeoAssetScheduler : OnPreferenceDataStoreChangeListener {
-    private const val WORK_NAME = "RawlineGeoAssets"
+    private const val WORK_NAME = "VitaminGeoAssets"
     private val scheduling = Mutex()
 
     fun start() {

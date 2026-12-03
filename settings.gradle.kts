@@ -1,2 +1,4 @@
 include(":app")
-rootProject.name = "Rawline"
+include(":license-core")
+include(":keygen")
+rootProject.name = "Vitamin"

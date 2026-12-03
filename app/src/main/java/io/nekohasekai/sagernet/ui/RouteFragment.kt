@@ -142,7 +142,6 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             R.id.action_route_tester -> startActivity(Intent(requireContext(), RouteTesterActivity::class.java))
             R.id.action_route_update_all -> updateAll()
             R.id.action_route_update_rule_sets -> updateRuleSets()
-            R.id.action_route_refresh_repo -> refreshRepository()
             R.id.action_routing_settings -> (activity as? MainActivity)?.openSettingsScreen(
                 RoutingSettingsFragment::class.java.name, getString(R.string.settings_routing)
             )
@@ -503,30 +502,6 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             onServiceStateChanged()
             val summary = resources.getQuantityString(R.plurals.route_rule_sets_refreshed, updated, updated)
             message(R.string.route_rule_sets_title, if (error.isEmpty()) summary else summary + "\n\n" + error)
-        }
-    }
-
-    private fun refreshRepository() {
-        val binding = LayoutProgressListBinding.inflate(layoutInflater)
-        binding.progress.setText(R.string.route_repo_running)
-        val dialog = MobileAlertDialogBuilder(requireContext())
-            .setTitle(R.string.route_refresh_repo)
-            .setView(binding.root)
-            .setCancelable(false)
-            .show()
-        progressDialog = dialog
-        viewLifecycleOwner.lifecycleScope.launch {
-            val (error, ruleSets, bundles) = withContext(Dispatchers.IO) {
-                val error = RouteRepo.refresh()
-                Triple(error, RouteManager.catalog().size, RouteRepo.bundles().size)
-            }
-            dialog.dismiss()
-            progressDialog = null
-            if (error == null) {
-                snackbar(getString(R.string.route_repo_done, ruleSets, bundles)).show()
-            } else {
-                message(R.string.route_refresh_repo, getString(R.string.route_repo_failed, error))
-            }
         }
     }
 

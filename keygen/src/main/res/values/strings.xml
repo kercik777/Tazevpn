@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vitamin KeyGen</string>
+
+    <string name="keys_title">Ключи</string>
+    <string name="keys_hint">Публичный ключ вставьте в AppConfig.PUBLIC_KEY_BASE64 приложения и пересоберите его. Приватный ключ хранится только на этом устройстве.</string>
+    <string name="public_key_label">Публичный ключ</string>
+    <string name="private_key_label">Приватный ключ (секрет)</string>
+    <string name="copy_public">Скопировать публичный ключ</string>
+    <string name="copy_private">Скопировать приватный ключ</string>
+    <string name="save_keys">Сохранить ключи в файл</string>
+    <string name="generate">Сгенерировать новые ключи</string>
+    <string name="delete_keys">Удалить ключи</string>
+    <string name="no_keys">Ключи ещё не созданы</string>
+    <string name="keys_created">Ключи созданы. Скопируйте публичный ключ в AppConfig.PUBLIC_KEY_BASE64</string>
+    <string name="keys_deleted">Ключи удалены</string>
+    <string name="store_failed">Не удалось защитить хранилище: ключи пропадут после закрытия приложения. Сохраните их в файл.</string>
+
+    <string name="issue_title">Выпуск ключа</string>
+    <string name="today">Сегодня: %1$s</string>
+    <string name="device_label">Код устройства (с экрана активации)</string>
+    <string name="device_hint">Например: 9a7c1f2e4b6d8035</string>
+    <string name="days_label">Срок действия, дней</string>
+    <string name="activate_days_label">Сколько дней есть на активацию</string>
+    <string name="issue">Выпустить ключ</string>
+    <string name="copy_key">Скопировать ключ</string>
+    <string name="issued_ok">Ключ %1$s выпущен до %2$s (осталось %3$d %4$s), подпись проверена</string>
+    <string name="issued_bad">Ключ выпущен, но проверка не прошла: %1$s</string>
+    <string name="need_keys">Сначала создайте ключи</string>
+    <string name="need_device">Введите код устройства</string>
+    <string name="bad_days">Срок действия: от 1 до 3650 дней, активация: от 0 до 3650 дней</string>
+
+    <string name="copied">Скопировано</string>
+    <string name="nothing_to_copy">Нечего копировать</string>
+    <string name="saved">Файл сохранён</string>
+    <string name="save_failed">Не удалось сохранить файл</string>
+</resources>

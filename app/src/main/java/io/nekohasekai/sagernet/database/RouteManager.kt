@@ -6,7 +6,6 @@ import tkm.vitamin.vpn.ktx.runOnIoDispatcher
 import tkm.vitamin.vpn.route.RouteDns
 import tkm.vitamin.vpn.route.RouteProfile
 import tkm.vitamin.vpn.route.RuleSetCatalog
-import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -231,33 +230,16 @@ object RouteManager {
     }
 
     @Volatile
-    private var catalogCache: Pair<Long, RuleSetCatalog>? = null
+    private var catalogCache: RuleSetCatalog? = null
 
-    /** The rule-set list: the runtime copy of srslist.h, else the bundled asset, else empty; cached per source. */
-    fun catalog(): RuleSetCatalog {
-        val file = RouteRepo.srsListFile()
-        val stamp = if (file.isFile) file.lastModified() else ASSET_STAMP
-        catalogCache?.let { if (it.first == stamp) return it.second }
-        var catalog = if (stamp != ASSET_STAMP) readCatalog(file) else null
-        if (catalog == null || catalog.size == 0) {
-            catalog = RouteRepo.readAsset(RouteRepo.SRS_LIST)?.let { RuleSetCatalog.parseSrsList(it) }
-                ?: RuleSetCatalog(emptyList())
-        }
-        catalogCache = stamp to catalog
-        return catalog
-    }
+    /** The rule-set list: the bundled srslist.h, else empty. */
+    fun catalog(): RuleSetCatalog = catalogCache ?: (
+        RouteRepo.readAsset(RouteRepo.SRS_LIST)?.let { RuleSetCatalog.parseSrsList(it) }
+            ?: RuleSetCatalog(emptyList())
+        ).also { catalogCache = it }
 
     fun invalidateCatalog() {
         catalogCache = null
-    }
-
-    private const val ASSET_STAMP = -1L
-
-    private fun readCatalog(file: File): RuleSetCatalog? = try {
-        RuleSetCatalog.parseSrsList(file.readText())
-    } catch (e: Exception) {
-        Logs.w("read ${file.name}", e)
-        null
     }
 
     private fun load(): List<RouteProfile> = SagerDatabase.instance.runInTransaction(Callable {

@@ -28,7 +28,6 @@ import androidx.room.InvalidationTracker
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.Action
-import tkm.vitamin.vpn.BuildConfig
 import tkm.vitamin.vpn.TrafficFormat
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.database.*
@@ -37,8 +36,6 @@ import tkm.vitamin.vpn.group.SubscriptionQueue
 import tkm.vitamin.vpn.ktx.confirmAction
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
-import tkm.vitamin.vpn.update.UpdateActivity
-import tkm.vitamin.vpn.update.UpdateDiscovery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
@@ -77,7 +74,6 @@ class MobileHomeFragment : ToolbarFragment() {
     private var content: LinearLayout? = null
     private var power: TextView? = null
     private var currentCheck: TextView? = null
-    private var updatesTile: ImageButton? = null
     private var homeTitle: TextView? = null
     private var modeSwitches: Map<String,androidx.appcompat.widget.SwitchCompat> = emptyMap()
     private fun controlAtBottom()=MobileHomeLayout.controlBottom
@@ -95,21 +91,6 @@ class MobileHomeFragment : ToolbarFragment() {
             host().modeSwitch.cancel()
             DataStore.serviceMode=mode
             host().toggleService()
-        }
-    }
-    /** A dot in the accent colour on the updates tile while a newer version is offered. */
-    private fun updateUpdatesBadge() {
-        val tile=updatesTile ?: return
-        val offered=DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null
-        tile.foreground=if(!offered) null else object:android.graphics.drawable.Drawable() {
-            private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=MobilePalette.accent(tile.context) }
-            override fun draw(canvas: android.graphics.Canvas) {
-                val r=dp(4).toFloat()
-                canvas.drawCircle(bounds.right-r-dp(5),bounds.top+r+dp(5),r,paint)
-            }
-            override fun setAlpha(alpha: Int) {}
-            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
-            @Deprecated("Deprecated in Java") override fun getOpacity()=android.graphics.PixelFormat.TRANSLUCENT
         }
     }
     private var geoBanner: LinearLayout? = null
@@ -694,7 +675,6 @@ class MobileHomeFragment : ToolbarFragment() {
         GroupRepo.addListener(groupListener)
         viewLifecycleOwner.lifecycleScope.launch { SubscriptionClient.states.collect { updateSubscriptionButtons() } }
         viewLifecycleOwner.lifecycleScope.launch { tkm.vitamin.vpn.route.ProviderGeoAssets.states.collect { updateGeoStatus() } }
-        viewLifecycleOwner.lifecycleScope.launch { UpdateDiscovery.available.collect { updateUpdatesBadge() } }
         viewLifecycleOwner.lifecycleScope.launch { TestSessionClient.queuedProfiles.collect { updateLatencies() } }
         viewLifecycleOwner.lifecycleScope.launch { TestSessionClient.state.collect {
             updateLatencies()
@@ -748,7 +728,7 @@ class MobileHomeFragment : ToolbarFragment() {
         if(nativeReceiverRegistered) { requireContext().unregisterReceiver(nativeStatusReceiver);nativeReceiverRegistered=false }
         groupReorder?.cancel();groupReorder=null;profileReorders.values.forEach { it.cancel() };profileReorders.clear();reordering=false
         groupChip = null; groupTabs = null; sheetDown = null; sheetUp = null
-        geoBanner = null; updatesTile = null; geoStatus = null; geoProgress = null; geoCheck = null
+        geoBanner = null; geoStatus = null; geoProgress = null; geoCheck = null
         GroupRepo.removeListener(groupListener)
         observer?.let { SagerDatabase.instance.invalidationTracker.removeObserver(it) }
         observer = null; load?.cancel(); content = null; power = null
@@ -860,7 +840,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     contentDescription = description; setOnClickListener { callback(it) }; MobileFeedback.apply(this)
                 }
                 val extended=extendedTiles()
-                updatesTile=null;homeTitle=null;modeSwitches=emptyMap();groupChip=null
+                homeTitle=null;modeSwitches=emptyMap();groupChip=null
                 val settingsTile=headerIcon(R.drawable.ic_mobile_settings, getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }
                 val addTile=headerIcon(R.drawable.ic_mobile_add, getString(R.string.qmobile_add)) { addMenu(it) }
                 val hiddenTiles=MobileHomeLayout.hiddenTiles
@@ -868,23 +848,16 @@ class MobileHomeFragment : ToolbarFragment() {
                     if("mode" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_tun, getString(R.string.service_mode)) { modeMenu(it) },
                     if("route" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_route, getString(R.string.route_profile_quick_switch)) { routingMenu(it) },
                     if("groups" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_subscriptions, getString(R.string.qmobile_manage_groups)) { subscriptionsMenu(it) },
-                    if("updates" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_update, getString(R.string.qmobile_updates)) { updatesMenu(it) }.also { updatesTile=it;updateUpdatesBadge() },
                 ) else emptyList()
-                // The new style has no tile bar: a corner menu reaches the same four menus, adding sits with the subscriptions.
+                // The new style has no tile bar: a corner menu reaches the same three menus, adding sits with the subscriptions.
                 val quickMenu=if(!extended) headerIcon(R.drawable.ic_mobile_more, getString(R.string.qmobile_quick_menu)) { anchor ->
                     val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
                     popup.menu.add(R.string.service_mode).setOnMenuItemClickListener { modeMenu(anchor); true }
                     popup.menu.add(R.string.route_profile_quick_switch).setOnMenuItemClickListener { routingMenu(anchor); true }
                     // The menu has a width limit: the long label was cut short.
                     popup.menu.add(R.string.qmobile_groups_menu).setOnMenuItemClickListener { subscriptionsMenu(anchor); true }
-                    // The same dot the corner button shows, on the item it is about.
-                    val updates=getString(R.string.qmobile_updates)
-                    val title=if(DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null) android.text.SpannableString("$updates  ●").apply {
-                        setSpan(android.text.style.ForegroundColorSpan(MobilePalette.accent(requireContext())),updates.length+2,length,0)
-                    } else updates
-                    popup.menu.add(title).setOnMenuItemClickListener { updatesMenu(anchor); true }
                     popup.show()
-                }.also { updatesTile=it;updateUpdatesBadge() } else null
+                } else null
                 val tiles = if(quickMenu!=null) listOf(quickMenu, settingsTile) else if(extended) listOf(settingsTile) + quick else listOf(settingsTile, addTile)
                 tiles.forEachIndexed { index, button ->
                     header.addView(button, LinearLayout.LayoutParams(0, dp(MobileHomeLayout.tileSize()), 1f).apply {
@@ -2064,52 +2037,6 @@ class MobileHomeFragment : ToolbarFragment() {
             }
         }
         popup.show()
-    }
-    /** Its own popup: PopupMenu cuts long rows at half the screen, these wrap instead. */
-    private fun updatesMenu(anchor: View) {
-        val context=requireContext()
-        val rows=LinearLayout(context).apply { orientation=LinearLayout.VERTICAL }
-        val content = ScrollView(MobilePalette.scrollContext(context)).apply {
-            MobilePalette.showScrollIndicator(this)
-            addView(rows)
-        }
-        val window=android.widget.PopupWindow(MobilePalette.insetPopupScroller(content),minOf(resources.displayMetrics.widthPixels-dp(32),dp(340)),ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
-            setBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(context,R.drawable.bg_popup_menu))
-            animationStyle=R.style.PopupMenuAnimation
-            elevation=dp(8).toFloat()
-        }
-        fun row(title: String, checked: Boolean? = null, enabled: Boolean = true, click: () -> Unit = {}) {
-            rows.addView(LinearLayout(context).apply {
-                orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
-                minimumHeight=dp(48);setPadding(dp(16),dp(8),dp(12),dp(8))
-                addView(text(title,15f,if(enabled) MobilePalette.text else MobilePalette.muted).apply { setPadding(0,0,dp(8),0) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
-                if(checked!=null) addView(android.widget.CheckBox(context).apply {
-                    isChecked=checked;isClickable=false;isFocusable=false
-                })
-                if(enabled) { isClickable=true;MobileFeedback.apply(this);setOnClickListener { window.dismiss();click() } }
-            })
-        }
-        row(getString(R.string.allow_beta_update),DataStore.allowBetaUpdate) { DataStore.allowBetaUpdate=!DataStore.allowBetaUpdate;UpdateDiscovery.refresh() }
-        row(getString(R.string.update_home_auto),DataStore.updateCheckAuto) { DataStore.updateCheckAuto=!DataStore.updateCheckAuto;UpdateDiscovery.refresh() }
-        row(getString(R.string.update_check)) { UpdateActivity.start(context) }
-        // A found version sits right under the check, the installed one below a line.
-        UpdateDiscovery.available.value?.takeIf { DataStore.updateCheckAuto }?.let { offer ->
-            row(getString(R.string.update_home_banner,offer.versionName)) { UpdateActivity.start(context,offer) }
-        }
-        rows.addView(View(context).apply { setBackgroundColor(MobilePalette.outline) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,maxOf(1,dp(1)/2)).apply { setMargins(dp(16),dp(4),dp(16),dp(4)) })
-        row(getString(R.string.update_current_version,BuildConfig.VERSION_NAME),enabled=false)
-        // With the tiles at the bottom there is no room below: open upwards, as the PopupMenus there do.
-        val above = tilesAtBottom()
-        val maxHeight = if (above) {
-            val position = IntArray(2).also { anchor.getLocationOnScreen(it) }
-            val frame = android.graphics.Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
-            (position[1] - frame.top).coerceAtLeast(1)
-        } else window.getMaxAvailableHeight(anchor).coerceAtLeast(1)
-        content.measure(View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
-        window.height = content.measuredHeight
-        window.showAsDropDown(anchor, 0, if (above) -anchor.height - window.height else 0)
     }
     private fun subscriptionsMenu(anchor: View) {
         val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)

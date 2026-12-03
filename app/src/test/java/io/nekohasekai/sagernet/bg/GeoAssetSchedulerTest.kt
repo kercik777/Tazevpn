@@ -1,4 +1,4 @@
-package tkm.vitamin.vpn.update
+package tkm.vitamin.vpn.bg
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

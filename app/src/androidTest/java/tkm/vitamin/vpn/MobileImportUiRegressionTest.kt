@@ -28,7 +28,6 @@ import tkm.vitamin.vpn.ui.MobilePalette
 import tkm.vitamin.vpn.ui.SettingsFragment
 import tkm.vitamin.vpn.ui.SettingsPreferenceFragment
 import tkm.vitamin.vpn.ui.settings.AppearanceSettingsFragment
-import tkm.vitamin.vpn.ui.settings.UpdateSettingsFragment
 import tkm.vitamin.vpn.utils.Theme
 import org.junit.Assert.*
 import org.junit.Test
@@ -110,10 +109,8 @@ class MobileImportUiRegressionTest {
                 assertTrue(settings.childFragmentManager.findFragmentById(R.id.settings) is SettingsPreferenceFragment)
                 activity.openSettingsScreen(AppearanceSettingsFragment::class.java.name, "Appearance")
                 settings.childFragmentManager.executePendingTransactions()
-                activity.openSettingsScreen(UpdateSettingsFragment::class.java.name, "Updates")
-                settings.childFragmentManager.executePendingTransactions()
                 assertSame(settings, activity.supportFragmentManager.findFragmentById(R.id.fragment_holder))
-                assertEquals(2, settings.childFragmentManager.backStackEntryCount)
+                assertEquals(1, settings.childFragmentManager.backStackEntryCount)
             }
             scenario.recreate()
             scenario.onActivity { activity ->

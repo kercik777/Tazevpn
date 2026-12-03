@@ -98,7 +98,7 @@ object MobileHomeLayout {
     }
 
     /** The quick tiles of the tile bar, by id; the settings tile always stays. */
-    val QUICK_TILES = listOf("mode", "route", "groups", "updates")
+    val QUICK_TILES = listOf("mode", "route", "groups")
     var hiddenTiles: Set<String>
         get() = store.getString("qmobileHiddenTiles").orEmpty().split(',').filter { it in QUICK_TILES }.toSet()
         set(value) = store.putString("qmobileHiddenTiles", QUICK_TILES.filter { it in value }.joinToString(","))

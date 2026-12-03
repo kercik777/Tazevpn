@@ -49,8 +49,14 @@ object SubscriptionFetch {
             Result("", SubUserInfo(), app.getString(R.string.provider_crypto_import_error))
         }
         if (result.error != null) {
+            // The built-in subscription falls back to the last successful answer when its server is unreachable.
+            val cached = SubscriptionCache.load(url)
+            if (cached != null) {
+                Logs.w("<<<<<<<< " + app.getString(R.string.subscription_from_cache))
+                return Result(cached, SubscriptionMetadata.read({ "" }, cached), null)
+            }
             if (encrypted) {
-                // HTTP clients can include the decoded URL in exceptions and providers can echo it in error bodies.
+                // HTTP clients can include the decoded URL in exceptions and providers can echo them in error bodies.
                 val safeError = app.getString(R.string.provider_crypto_fetch_error)
                 Logs.w("<<<<<<<< " + app.getString(R.string.subs_request_error, name, safeError))
                 return Result("", SubUserInfo(), safeError)
@@ -59,6 +65,7 @@ object SubscriptionFetch {
             Logs.w("<<<<<<<< " + app.getString(R.string.subs_request_error, name, reason + "\n" + withoutUrls(result.body, url)))
             return Result("", SubUserInfo(), reason)
         }
+        SubscriptionCache.save(url, result.body)
         Logs.i("<<<<<<<< " + app.getString(R.string.subs_request_finished, name))
         if (result.subInfo.serverInterval > 0) {
             Logs.i(app.getString(R.string.subs_server_interval, result.subInfo.serverInterval))

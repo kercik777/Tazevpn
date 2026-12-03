@@ -70,6 +70,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Start">
+        <activity android:name=".activation.ActivationActivity" android:exported="false" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.PanelDeployActivity" android:exported="false" />
         <activity android:name=".ui.PanelWebActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
         <activity android:name=".ui.VkRelayActivity" android:exported="false" />
@@ -421,12 +422,6 @@
             android:launchMode="singleInstance"
             android:theme="@style/Theme.SagerNet.Dialog" />
         <activity
-            android:name="tkm.vitamin.vpn.update.UpdateActivity"
-            android:configChanges="uiMode"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.SagerNet.Dialog" />
-
-        <activity
             android:name=".ui.WebDAVSettingsActivity"
             android:label="@string/webdav_settings"
             android:configChanges="uiMode"
@@ -511,10 +506,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
-        <receiver
-            android:name="tkm.vitamin.vpn.update.UpdateReceiver"
-            android:exported="false" />
 
         <!-- Widgets live in :bg, the only process that knows the service state. -->
         <receiver

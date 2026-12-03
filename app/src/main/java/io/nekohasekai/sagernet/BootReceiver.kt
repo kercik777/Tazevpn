@@ -36,16 +36,13 @@ class BootReceiver : BroadcastReceiver() {
 }
 
 /**
- * Always enabled, unlike [BootReceiver]: MY_PACKAGE_REPLACED restarts the connection an in-app update interrupted
- * (resumeAfterUpdate, set before the install), or auto-connects when remember_enable is on.
+ * Always enabled, unlike [BootReceiver]: after MY_PACKAGE_REPLACED (the app was updated from outside) it
+ * auto-connects when remember_enable is on.
  */
 class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val resume = DataStore.resumeAfterUpdate
-        if (resume != 0L) DataStore.resumeAfterUpdate = 0
-        val wanted = resume > 0 || DataStore.rememberEnable
-        if (wanted && DataStore.selectedProxy > 0 && (Build.VERSION.SDK_INT < 24 || SagerNet.user.isUserUnlocked)) {
+        if (DataStore.rememberEnable && DataStore.selectedProxy > 0 && (Build.VERSION.SDK_INT < 24 || SagerNet.user.isUserUnlocked)) {
             SagerNet.startService()
         }
     }

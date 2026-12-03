@@ -8,7 +8,7 @@ import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.database.SettingsRegistry
-import tkm.vitamin.vpn.update.UpdateChecker
+import tkm.vitamin.vpn.utils.Abi
 import java.io.File
 import java.io.Writer
 import java.text.SimpleDateFormat
@@ -110,7 +110,7 @@ object LogExport {
             )
             appendLine("device    : ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine(
-                "abi       : installed ${UpdateChecker.installedAbi(context) ?: "unknown"}; " +
+                "abi       : installed ${Abi.installed(context) ?: "unknown"}; " +
                         "supported ${Build.SUPPORTED_ABIS.joinToString(", ")}"
             )
             appendLine(

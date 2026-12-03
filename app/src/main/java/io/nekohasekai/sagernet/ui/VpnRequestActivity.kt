@@ -19,6 +19,8 @@ import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.activation.ActivationActivity
+import tkm.vitamin.vpn.activation.ActivationManager
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.broadcastReceiver
@@ -29,6 +31,14 @@ class VpnRequestActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!ActivationManager.isActive(this)) {
+            startActivity(
+                Intent(this, ActivationActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            finish()
+            return
+        }
         if (getSystemService<KeyguardManager>()!!.isKeyguardLocked) {
             receiver = broadcastReceiver { _, _ -> launchConnect() }
             if (SDK_INT >= 33) {

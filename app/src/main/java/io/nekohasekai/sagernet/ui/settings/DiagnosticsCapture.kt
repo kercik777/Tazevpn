@@ -21,7 +21,7 @@ import tkm.vitamin.vpn.ktx.runOnIoDispatcher
 import tkm.vitamin.vpn.outbound.json.JsonValues
 import tkm.vitamin.vpn.outbound.json.JsonWriter
 import tkm.vitamin.vpn.outbound.json.jsonObjectOf
-import tkm.vitamin.vpn.update.UpdateChecker
+import tkm.vitamin.vpn.utils.Abi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import moe.matsuri.nb4a.utils.LogExport
@@ -216,7 +216,7 @@ object DiagnosticsCapture {
                 "core_ref" to BuildConfig.THRONE_CORE_REF,
                 "os" to "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
                 "device" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                "cpu_abi" to (UpdateChecker.installedAbi(app) ?: "unknown"),
+                "cpu_abi" to (Abi.installed(app) ?: "unknown"),
                 "supported_abis" to JsonValues.stringArray(Build.SUPPORTED_ABIS.toList()),
                 "service_state" to state.name.lowercase(Locale.ROOT),
                 "proxy_running" to state.started,

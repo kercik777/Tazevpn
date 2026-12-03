@@ -29,6 +29,11 @@ import tkm.vitamin.vpn.BuildConfig
 import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.activation.ActivationActivity
+import tkm.vitamin.vpn.activation.ActivationManager
+import tkm.vitamin.vpn.activation.TimeGuard
+import tkm.vitamin.vpn.group.BuiltInSubscription
+import tkm.vitamin.license.LicenseDates
 import tkm.vitamin.vpn.aidl.ISagerNetService
 import tkm.vitamin.vpn.aidl.SpeedDisplayData
 import tkm.vitamin.vpn.aidl.TrafficDataBatch
@@ -43,7 +48,6 @@ import tkm.vitamin.vpn.database.backup.BackupEntry
 import tkm.vitamin.vpn.databinding.LayoutMainBinding
 import tkm.vitamin.vpn.ktx.alert
 import tkm.vitamin.vpn.ktx.isPreview
-import tkm.vitamin.vpn.ktx.launchCustomTab
 import tkm.vitamin.vpn.ktx.onMainDispatcher
 import tkm.vitamin.vpn.database.SettingsMapper
 import tkm.vitamin.vpn.outbound.`import`.ProfileImport
@@ -137,21 +141,29 @@ class MainActivity : ThemedActivity(),
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Without a valid key there is nothing to show: the activation screen is the whole app.
+        if (!ActivationManager.isActive(this)) {
+            openActivation()
+            return
+        }
+        // While the app is on screen the key and the clock are checked once a minute.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (true) {
+                    kotlinx.coroutines.delay(60_000)
+                    if (!ActivationManager.isActive(this@MainActivity)) {
+                        openActivation()
+                        break
+                    }
+                    if (!TimeGuard.showDialogIfNeeded(this@MainActivity)) updateLicenseBar()
+                }
+            }
+        }
         LauncherIcon.sync(this)
         wireGuardExportProfile = savedInstanceState?.getLong("wireGuardExportProfile") ?: 0L
         modeSwitch = MobileModeSwitch(savedInstanceState?.getString("pendingServiceMode"))
         captchaController=MobileCaptchaController(this)
         MessageStore.setCurrentActivity(this)
-        // Update discovery while the app is on screen; the 15-minute interval decides when a request is sent.
-        lifecycleScope.launch {
-            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-                tkm.vitamin.vpn.update.UpdateDiscovery.refresh(opened = true)
-                while (true) {
-                    kotlinx.coroutines.delay(60_000)
-                    tkm.vitamin.vpn.update.UpdateDiscovery.refresh()
-                }
-            }
-        }
         val animateInitialControls = savedInstanceState == null
 
         binding = LayoutMainBinding.inflate(layoutInflater)
@@ -180,6 +192,7 @@ class MainActivity : ThemedActivity(),
         // The home screen has its own menus: the side menu stays closed.
         binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         navigation.visibility = View.GONE
+        setupLicenseBar()
         supportFragmentManager.addOnBackStackChangedListener {
             currentMainFragment = supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment
         }
@@ -248,6 +261,8 @@ class MainActivity : ThemedActivity(),
         if (savedInstanceState == null) intent?.let(::handleImportIntent)
         SubscriptionReportDialog.observe(this)
         SubscriptionStartup.run(this)
+        // A fresh start downloads the built-in subscription.
+        if (savedInstanceState == null) lifecycleScope.launch { BuiltInSubscription.refresh() }
 
         refreshNavMenu(DataStore.apiDashboardEnabled)
 
@@ -271,6 +286,12 @@ class MainActivity : ThemedActivity(),
 
     override fun onResume() {
         super.onResume()
+        if (!ActivationManager.isActive(this)) {
+            openActivation()
+            return
+        }
+        TimeGuard.showDialogIfNeeded(this)
+        updateLicenseBar()
         modeSwitchForeground = true
         finishModeSwitch(DataStore.serviceState)
         MessageStore.setCurrentActivity(this)
@@ -476,6 +497,11 @@ class MainActivity : ThemedActivity(),
         animate: Boolean,
     ) {
         val showControls = fragment is ConfigurationFragment
+        val showLicenseBar = fragment is MobileHomeFragment
+        if ((binding.licenseBar.root.visibility == View.VISIBLE) != showLicenseBar) {
+            binding.licenseBar.root.visibility = if (showLicenseBar) View.VISIBLE else View.GONE
+            ViewCompat.requestApplyInsets(binding.drawerLayout)
+        }
         // Hidden legacy controls must not intercept taps on the dashboard's bottom rows.
         binding.stats.visibility = if (showControls) View.VISIBLE else View.INVISIBLE
         binding.stats.useExternalScrollDriver = fragment is ConfigurationFragment
@@ -523,11 +549,6 @@ class MainActivity : ThemedActivity(),
             R.id.nav_tools -> displayFragment(ToolsFragment())
             R.id.nav_logcat -> displayFragment(LogcatFragment())
             R.id.nav_live_graphs -> displayFragment(LiveGraphsFragment())
-            R.id.nav_faq -> {
-                launchCustomTab("https://throneproj.github.io")
-                return false
-            }
-
             R.id.nav_about -> displayFragment(AboutFragment())
 
             else -> return false
@@ -680,9 +701,65 @@ class MainActivity : ThemedActivity(),
 
     fun toggleService() {
         if (DataStore.serviceState == BaseService.State.Stopping || modeSwitch.pendingMode != null) return
+        if (!canConnect()) return
         if (DataStore.serviceState.canStop) SagerNet.stopService() else {
             tkm.vitamin.vpn.ui.test.TestSessionClient.stop()
             startFromUi()
+        }
+    }
+
+    /** A start needs a valid key and a clock the app can trust. */
+    private fun canConnect(): Boolean {
+        if (!ActivationManager.isActive(this)) {
+            openActivation()
+            return false
+        }
+        return !TimeGuard.showDialogIfNeeded(this)
+    }
+
+    private fun openActivation() {
+        startActivity(
+            Intent(this, ActivationActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        finish()
+    }
+
+    /** The remaining subscription time and "Обновить", shown above the home screen. */
+    private fun setupLicenseBar() {
+        val bar = binding.licenseBar
+        val density = resources.displayMetrics.density
+        val padding = (6 * density).toInt()
+        bar.licenseRefresh.setOnClickListener { refreshSubscription() }
+        // The bar takes the status bar inset; the screen below it must not add that inset again.
+        ViewCompat.setOnApplyWindowInsetsListener(bar.root.parent as View) { _, insets ->
+            if (bar.root.visibility == View.VISIBLE) {
+                val top = insets.bars().top
+                bar.root.setPadding(0, top + padding, 0, padding)
+                insets.inset(0, top, 0, 0)
+            } else insets
+        }
+        updateLicenseBar()
+    }
+
+    private fun updateLicenseBar() {
+        val bar = binding.licenseBar
+        val payload = ActivationManager.status(this).payload ?: return
+        val daysLeft = ActivationManager.status(this).daysLeft
+        bar.licenseTitle.text = if (daysLeft <= 0) getString(R.string.license_remaining_today)
+        else getString(R.string.license_remaining, daysLeft, LicenseDates.daysWord(daysLeft))
+        val total = LicenseDates.daysBetween(payload.created, payload.expires).coerceAtLeast(1)
+        bar.licenseProgress.progress = (daysLeft.coerceIn(0, total) * 1000L / total).toInt()
+        bar.licenseWarning.visibility = if (daysLeft <= 3) View.VISIBLE else View.GONE
+    }
+
+    private fun refreshSubscription() {
+        val bar = binding.licenseBar
+        bar.licenseRefresh.isEnabled = false
+        android.widget.Toast.makeText(this, R.string.license_refresh_started, android.widget.Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            BuiltInSubscription.refresh()
+            bar.licenseRefresh.isEnabled = true
         }
     }
 

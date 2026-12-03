@@ -58,9 +58,6 @@ object Key {
 
     const val APP_TLS_VERSION = "appTLSVersion"
 
-    const val UPDATE_CHECK_AUTO = "updateCheckAuto"
-    const val UPDATE_SKIPPED_VERSION_CODE = "updateSkippedVersionCode"
-    const val RESUME_AFTER_UPDATE = "resumeAfterUpdate"
     const val BATTERY_PROMPT_SHOWN = "batteryPromptShown"
     const val LOG_EXPORT_REDACT = "logExportRedact"
     const val LOG_FONT_SIZE = "logFontSize"

@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import tkm.vitamin.vpn.appwidget.Widgets
 import tkm.vitamin.vpn.bg.CoreRuntime
+import tkm.vitamin.vpn.bg.GeoAssetScheduler
 import tkm.vitamin.vpn.bg.SagerConnection
 import tkm.vitamin.vpn.bg.autoselector.AutoSelectorRuntime
 import tkm.vitamin.vpn.database.DataStore
@@ -29,7 +30,6 @@ import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.isOss
 import tkm.vitamin.vpn.ktx.runOnDefaultDispatcher
 import tkm.vitamin.vpn.ui.MainActivity
-import tkm.vitamin.vpn.update.UpdateManager
 import tkm.vitamin.vpn.utils.*
 import kotlinx.coroutines.DEBUG_PROPERTY_NAME
 import kotlinx.coroutines.DEBUG_PROPERTY_VALUE_ON
@@ -112,7 +112,6 @@ class SagerNet : Application(),
             Theme.apply(this)
             Theme.applyNightTheme()
             AppLocale.apply()
-            UpdateManager.onAppStart(this)
             runOnDefaultDispatcher {
                 DefaultNetworkListener.start(this) {
                     underlyingNetwork = it
@@ -124,7 +123,7 @@ class SagerNet : Application(),
             runOnDefaultDispatcher { File(filesDir, "custom_icon").deleteRecursively() }
             RemoteRouteUpdater.schedule()
             SubscriptionScheduler.schedule()
-            tkm.vitamin.vpn.update.GeoAssetScheduler.start()
+            GeoAssetScheduler.start()
             Widgets.watchSelection(this)
             tkm.vitamin.vpn.route.ProviderGeoAssets.listen()
         }

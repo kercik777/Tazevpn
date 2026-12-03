@@ -1,0 +1,30 @@
+package tkm.vitamin.vpn.config
+
+/**
+ * Everything an owner of the build has to set, in one place.
+ *
+ * After changing [PUBLIC_KEY_BASE64] (and the contacts, if any), run the "Build" workflow again.
+ * The package name and the applicationId are in nb4a.properties (PACKAGE_NAME) and in the sources' package,
+ * which scripts/port_rename.py rewrites.
+ */
+object AppConfig {
+
+    /** The subscription that ships with the app. It is created on the first start after activation and downloaded at start and on "Обновить". */
+    const val SUBSCRIPTION_URL = "https://pozor.bond/sub/ry2627uz9cp7"
+
+    /**
+     * Public key of the KeyGen app: Base64 of the X.509 ECDSA P-256 key, exactly as KeyGen shows it
+     * ("Скопировать публичный ключ"). Empty until the first key pair is generated.
+     */
+    const val PUBLIC_KEY_BASE64 = ""
+
+    // Developer contacts shown on the activation screen. An empty value hides its button.
+    /** e.g. "https://t.me/username" */
+    const val TELEGRAM_URL = ""
+    /** e.g. "https://imo.im/username" */
+    const val IMO_URL = ""
+    /** e.g. "https://wa.me/79991234567" */
+    const val WHATSAPP_URL = ""
+    /** e.g. "dev@example.com" */
+    const val EMAIL = ""
+}

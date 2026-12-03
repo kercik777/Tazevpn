@@ -12,6 +12,8 @@ import tkm.vitamin.vpn.BootReceiver
 import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.activation.ActivationManager
+import tkm.vitamin.vpn.activation.TimeGuard
 import tkm.vitamin.vpn.aidl.ISagerNetService
 import tkm.vitamin.vpn.aidl.ISagerNetServiceCallback
 import tkm.vitamin.vpn.aidl.LiveStatsBatch
@@ -140,6 +142,7 @@ class BaseService {
         var connectingJob: Job? = null
         var networkChangeJob: Job? = null
         var subscriptionWatch: Job? = null
+        var activationWatch: Job? = null
 
         /** A plain stop asked for while a restart was stopping the old core: the restart ends stopped instead. */
         var stopRequested = false
@@ -494,6 +497,7 @@ class BaseService {
                     data.connectingJob?.cancelAndJoin() // ensure stop connecting first
                     data.networkChangeJob?.cancel();data.networkChangeJob=null
                     data.subscriptionWatch?.cancel();data.subscriptionWatch=null
+                    data.activationWatch?.cancel();data.activationWatch=null
                 } catch (error: Throwable) {
                     recordCleanupFailure("connecting-job-cancel", error)
                 } finally {
@@ -705,6 +709,13 @@ class BaseService {
             val data = data
             val profile = SagerDatabase.proxyDao.getById(DataStore.selectedProxy)
             this as Context
+            val context = this as Context
+            if (!ActivationManager.isActive(context)) { // the same early stop as for a missing profile
+                if (data.notification == null) data.notification = createNotification("")
+                PlatformNotifications.cancelAlwaysOnNoProfile(context)
+                stopRunner(false, context.getString(R.string.activation_required))
+                return
+            }
             if (profile == null) { // gracefully shutdown: https://stackoverflow.com/q/47337857/2245107
                 if (data.notification == null) data.notification = createNotification("")
                 onNoProfile()
@@ -760,6 +771,21 @@ class BaseService {
                 DataStore.serviceErrorRuleSets = false
             }
             data.changeState(State.Connecting)
+            // The key and the clock are checked while the connection runs: an expired key stops it.
+            data.activationWatch?.cancel()
+            data.activationWatch = CoroutineScope(Dispatchers.Main).launch {
+                while (isActive) {
+                    delay(60_000)
+                    val trusted = withContext(Dispatchers.IO) {
+                        ActivationManager.isActive(context) && TimeGuard.isTrustworthy(context)
+                    }
+                    if (trusted) TimeGuard.remember(context)
+                    else {
+                        stopRunner(false, context.getString(R.string.activation_required))
+                        break
+                    }
+                }
+            }
             // startForeground before anything can stop the service (see the link above).
             val title = ServiceNotification.genTitle(profile)
             val notification = data.notification

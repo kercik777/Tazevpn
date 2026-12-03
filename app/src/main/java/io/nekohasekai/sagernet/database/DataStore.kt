@@ -51,14 +51,10 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     // ------------------------------------------------------------------------------------------------ Android-only
 
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
-    var updateCheckAuto by configurationStore.boolean(Key.UPDATE_CHECK_AUTO) { true }
     var mobileListMode by configurationStore.string("qmobileListMode") { "groups" }
     var uiStyle by configurationStore.string("qmobileUiStyle") { "new" }
     var serverListRaised by configurationStore.boolean(Key.SERVER_LIST_RAISED)
     var providerGeoRestored by configurationStore.boolean(Key.PROVIDER_GEO_RESTORED)
-    var updateSkippedVersionCode by configurationStore.long(Key.UPDATE_SKIPPED_VERSION_CODE)
-    /** The profile id to restart once after an in-app update, 0 = none. */
-    var resumeAfterUpdate by configurationStore.long(Key.RESUME_AFTER_UPDATE)
     var batteryPromptShown by configurationStore.boolean(Key.BATTERY_PROMPT_SHOWN)
     var logExportRedact by configurationStore.boolean(Key.LOG_EXPORT_REDACT) { true }
     /** The generated HWID used when ANDROID_ID is unavailable. */
@@ -158,7 +154,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var relayDefaultCsqttSrtp by SettingsRegistry.RELAY_DEFAULT_CSQTT_SRTP
     var relayDefaultMrttTransport by SettingsRegistry.RELAY_DEFAULT_MRTT_TRANSPORT
     var skipDeleteConfirmation by SettingsRegistry.SKIP_DELETE_CONFIRMATION
-    var allowBetaUpdate by SettingsRegistry.ALLOW_BETA_UPDATE
 
     // inbound
 
