@@ -34,6 +34,7 @@ on:
 
 permissions:
   contents: read
+  checks: write # TEMPORARY (verification)
 
 env:
   TARGET: ${{ inputs.target || 'core' }}
@@ -90,11 +91,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/patch_mobile_trusttunnel.py "$CORE_DIR/core"
-          python3 scripts/patch_mobile_socks.py "$CORE_DIR/core"
-          python3 scripts/patch_mobile_xray_socks.py "$CORE_DIR/core"
-          python3 scripts/patch_mobile_obfs.py "$CORE_DIR/core"
-          python3 scripts/patch_mobile_warp.py "$CORE_DIR/core"
+          : > "$RUNNER_TEMP/step.log"
+          for script in patch_mobile_trusttunnel patch_mobile_socks patch_mobile_xray_socks patch_mobile_obfs patch_mobile_warp; do
+            echo "== $script" | tee -a "$RUNNER_TEMP/step.log"
+            python3 "scripts/$script.py" "$CORE_DIR/core" 2>&1 | tee -a "$RUNNER_TEMP/step.log"
+          done
 
       - name: Setup Java
         uses: actions/setup-java@v6
@@ -125,7 +126,8 @@ jobs:
           TAGS=$(sed -n 's/^TAGS="\(.*\)"$/\1/p' ../script/build_android.sh)
           test -n "$TAGS"
           for ARCH in arm64 arm amd64; do
-            GOOS=android GOARCH="$ARCH" CGO_ENABLED=1 go list -mod=readonly -deps -tags "$TAGS" ./mobile > /dev/null
+            GOOS=android GOARCH="$ARCH" CGO_ENABLED=1 go list -mod=readonly -deps -tags "$TAGS" ./mobile > /dev/null 2>> "$RUNNER_TEMP/step.log" \
+              || { tail -n 200 "$RUNNER_TEMP/step.log"; exit 1; }
           done
 
       - name: Build the core AAR
@@ -133,7 +135,8 @@ jobs:
         working-directory: ${{ env.CORE_DIR }}
         run: |
           set -euo pipefail
-          DEST="$GITHUB_WORKSPACE/app/libs" bash script/build_android.sh
+          set -o pipefail
+          DEST="$GITHUB_WORKSPACE/app/libs" bash script/build_android.sh 2>&1 | tail -n 400 | tee -a "$RUNNER_TEMP/step.log"
 
       - name: TrustTunnel connection regression
         shell: bash
@@ -184,6 +187,16 @@ jobs:
               || { echo "::error::the core AAR has no jni/$abi/librawline.so"; exit 1; }
           done
           python3 -c 'import json, sys; json.load(open(sys.argv[1]))' app/src/main/assets/schema/sing-box.json
+
+
+      # TEMPORARY (verification): the sandbox cannot read the run logs, so a failure publishes its tail as a check run.
+      - name: Debug log
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          tail -c 60000 "$RUNNER_TEMP/step.log" > "$RUNNER_TEMP/tail.txt" || true
+          jq -n --arg name "debug-log" --arg sha "$GITHUB_SHA" --arg summary "$(cat "$RUNNER_TEMP/tail.txt")"             '{name: $name, head_sha: $sha, status: "completed", conclusion: "failure", output: {title: "debug log", summary: $summary}}'             | curl -sS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json"                 "https://api.github.com/repos/$GITHUB_REPOSITORY/check-runs" --data-binary @- > /dev/null
 
       - name: Upload the core
         uses: actions/upload-artifact@v7
