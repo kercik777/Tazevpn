@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_desc">De universele proxy-toolchain voor Android, geschreven in Kotlin.</string>
-    <string name="project">Project</string>
-    <string name="github">Broncode</string>
     <string name="app_version">Versie</string>
     <string name="version_x">Versie (%s)</string>
     <string name="menu_configuration">Configuratie</string>
@@ -13,7 +11,6 @@
     <string name="use_system_theme_summary">Systeem-Monet-kleuren gebruiken (Android 12+)</string>
     <string name="amoled_theme">OLED-zwart thema</string>
     <string name="amoled_theme_summary">Pure zwarte achtergrond gebruiken in nachtmodus</string>
-    <string name="document">Documentatie</string>
     <string name="quick_toggle">Omschakelen</string>
     <string name="quick_enable">Inschakelen</string>
     <string name="quick_disable">Uitschakelen</string>
@@ -305,7 +302,6 @@
     <string name="connection_test_timeout">Testtime-out (ms)</string>
     <string name="preview_version_hint">Deze applicatie is een previewversie en kan veel problemen bevatten. Als u deze niet wilt testen, ga dan naar GitHub om de stabiele versie te downloaden!</string>
     <string name="preview_hint_dont_show_again">Niet opnieuw weergeven</string>
-    <string name="update_dialog_title">Nieuwe versie beschikbaar</string>
     <string name="reset_settings">Standaardinstellingen herstellen</string>
     <string name="reset_settings_message">Profielen, groepen en routeringsprofielen blijven behouden. Om alles te verwijderen, wis de app-gegevens in de systeeminstellingen.</string>
     <string name="xhttp_host">XHTTP-host</string>
@@ -572,7 +568,6 @@
     <string name="vitamin_link">Vitamin Vpn-link</string>
     <string name="edit_as_json">Bewerken als JSON</string>
     <string name="raw_json_invalid">De JSON is geen geldig profiel van dit type</string>
-    <string name="project_website">Projectwebsite</string>
     <string name="support_vitamin">Vitamin Vpn steunen</string>
     <string name="tri_state_default">Standaard behouden</string>
     <string name="tri_state_on">Aan</string>
@@ -738,7 +733,6 @@
     <string name="route_download_empty">Er zijn geen routeringsprofielbundels beschikbaar. Vernieuw de repositorylijst en probeer het opnieuw.</string>
     <string name="route_update_all">Alle externe profielen bijwerken</string>
     <string name="route_update_rule_sets">Regelsets bijwerken</string>
-    <string name="route_refresh_repo">Repositorylijst vernieuwen</string>
     <string name="route_settings">Routeringsinstellingen</string>
     <string name="route_clone">Klonen</string>
     <string name="route_cloned">%s toegevoegd</string>
@@ -810,9 +804,6 @@
         <item quantity="one">%d externe regelset vernieuwd</item>
         <item quantity="other">%d externe regelsets vernieuwd</item>
     </plurals>
-    <string name="route_repo_running">De regelsetlijst en de routeringsprofielen downloaden…</string>
-    <string name="route_repo_done">Repositorylijst vernieuwd: %1$d regelsets, %2$d profielbundels</string>
-    <string name="route_repo_failed">Sommige bestanden konden niet worden gedownload:\n%s</string>
     <string name="route_profile_quick_switch">Routeringsprofiel</string>
     <string name="route_profile_current">Huidig routeringsprofiel</string>
     <string name="route_profiles">Routeringsprofielen</string>
@@ -1589,55 +1580,8 @@
         <item quantity="one">%d desktop-endpointprofiel (OpenVPN / OpenConnect) blijft bij dit routeringsprofiel behouden maar draait niet op Android.</item>
         <item quantity="other">%d desktop-endpointprofielen (OpenVPN / OpenConnect) blijven bij dit routeringsprofiel behouden maar draaien niet op Android.</item>
     </plurals>
-    <string name="update_check">Controleren op updates</string>
-    <string name="update_channel_stable">Kanaal: stabiele versies</string>
-    <string name="update_channel_beta">Kanaal: stabiele en pre-release-versies</string>
-    <string name="update_checking">Controleren op updates…</string>
-    <string name="update_up_to_date">Vitamin Vpn is up-to-date</string>
-    <string name="update_check_failed">Kon niet controleren op updates</string>
-    <string name="update_current_version">Huidige versie: %s</string>
-    <string name="update_new_version">Nieuwe versie: %s</string>
-    <string name="update_new_version_pre">Nieuwe versie: %s (pre-release)</string>
-    <string name="update_size">Grootte: %s</string>
-    <string name="update_restart_note">De verbinding stopt terwijl de app wordt vervangen en hervat na de update.</string>
-    <string name="update_browser_only">Deze update kan niet vanuit de app worden geïnstalleerd (%s). Download deze van de releasepagina.</string>
-    <string name="update_reason_no_manifest">de release heeft geen updatemanifest</string>
-    <string name="update_reason_no_abi">geen APK voor %s</string>
-    <string name="update_action_update">Bijwerken</string>
-    <string name="update_action_browser">Openen in browser</string>
-    <string name="update_action_later">Later</string>
     <string name="update_action_hide">Verbergen</string>
-    <string name="update_action_retry">Opnieuw proberen</string>
-    <string name="update_action_close">Sluiten</string>
-    <string name="update_action_skip">Deze versie overslaan</string>
-    <string name="update_downloading">Update downloaden</string>
-    <string name="update_downloading_x">Vitamin Vpn %s downloaden</string>
-    <string name="update_progress">%1$s / %2$s</string>
-    <string name="update_verifying">Update verifiëren…</string>
-    <string name="update_installing">Update installeren…</string>
-    <string name="update_installing_hint">Bevestig de installatie in het systeemvenster.</string>
-    <string name="update_failed">Update mislukt</string>
-    <string name="update_error_size">De download heeft niet de verwachte grootte.</string>
-    <string name="update_error_sha256">De download komt niet overeen met het SHA-256-controlesom.</string>
-    <string name="update_error_parse">De download is geen geldige APK.</string>
-    <string name="update_error_package">De download is geen update van deze app.</string>
-    <string name="update_error_version">De download heeft niet de verwachte versie.</string>
-    <string name="update_error_signature">De download is ondertekend met een andere sleutel dan deze build, dus Android kan deze niet als update installeren. Maak een back-up, verwijder deze build en installeer de release van GitHub.</string>
-    <string name="update_error_pin">De download is niet ondertekend met de Vitamin Vpn-releasesleutel.</string>
-    <string name="update_install_cancelled">De installatie is geannuleerd.</string>
-    <string name="update_install_failed">De installatie is mislukt: %s</string>
-    <string name="update_permission_title">Updates installeren toestaan</string>
-    <string name="update_permission_message">Om zichzelf bij te werken heeft Vitamin Vpn de machtiging nodig om apps te installeren. Schakel deze in voor Vitamin Vpn op het volgende scherm en kom dan terug.</string>
-    <string name="update_notification_channel">App-updates</string>
-    <string name="update_notification_available">Vitamin Vpn %s is beschikbaar</string>
-    <string name="update_notification_available_text">Tik om de update te zien</string>
-    <string name="update_notification_ready">De update is klaar</string>
-    <string name="update_notification_tap_install">Tik om te installeren</string>
     <string name="cag_updates">Updates</string>
-    <string name="allow_beta_update">Bijwerken naar bètaversies toestaan</string>
-    <string name="allow_beta_update_sum">Ook pre-releases aanbieden bij het controleren op updates</string>
-    <string name="update_check_auto">Dagelijks controleren op updates</string>
-    <string name="update_check_auto_sum">Toon een melding wanneer een nieuwe versie beschikbaar is</string>
     <string name="log_share">Logs delen</string>
     <string name="log_save">Logs opslaan…</string>
     <string name="log_hide_sensitive">Gevoelige gegevens verbergen</string>

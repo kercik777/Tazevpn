@@ -2,8 +2,6 @@
 <resources>
     <string name="version_x">Sürüm (%s)</string>
     <string name="app_version">Sürüm</string>
-    <string name="github">Kaynak kodu</string>
-    <string name="project">Proje</string>
     <string name="app_desc">Android için Kotlin ile yazılmış evrensel vekil sunucu araç zinciri.</string>
     <string name="enable_dns_routing">DNS Yönlendirmesini Etkinleştir</string>
     <string name="direct_dns">Direkt DNS</string>
@@ -35,7 +33,6 @@
     <string name="quick_toggle">Aç/Kapat</string>
     <string name="quick_enable">Etkinleştir</string>
     <string name="quick_disable">Devre Dışı Bırak</string>
-    <string name="document">Döküman</string>
     <string name="theme">Tema</string>
     <string name="menu_about">Hakkında</string>
     <string name="menu_group">Grup</string>
@@ -315,7 +312,6 @@
     <string name="restore_in_progress">Geri yükleme zaten devam ediyor</string>
     <string name="connection_test_timeout">Test zaman aşımı (ms)</string>
     <string name="preview_version_hint">Bu uygulama bir önizleme sürümüdür ve birçok sorun içerebilir. Test etmek istemiyorsanız lütfen GitHub\'a gidip sürüm sürümünü indirin!</string>
-    <string name="update_dialog_title">Yeni sürüm mevcut</string>
     <string name="reset_settings">Varsayılan ayarları geri yükle</string>
     <string name="reset_settings_message">Profiller, gruplar ve rota profilleri korunur. Her şeyi kaldırmak için sistem ayarlarında uygulamanın verilerini temizleyin.</string>
     <string name="xhttp_host">XHTTP sunucusu</string>
@@ -580,7 +576,6 @@
     <string name="vitamin_link">Vitamin Vpn bağlantısı</string>
     <string name="edit_as_json">JSON olarak düzenle</string>
     <string name="raw_json_invalid">JSON bu tür için geçerli bir profil değil</string>
-    <string name="project_website">Proje web sitesi</string>
     <string name="support_vitamin">Vitamin Vpn\'u destekle</string>
     <string name="tri_state_default">Varsayılanı koru</string>
     <string name="tri_state_on">Açık</string>
@@ -746,7 +741,6 @@
     <string name="route_download_empty">Kullanılabilir rota profili paketi yok. Depo listesini yenileyip tekrar deneyin.</string>
     <string name="route_update_all">Tüm uzak profilleri güncelle</string>
     <string name="route_update_rule_sets">Kural setlerini güncelle</string>
-    <string name="route_refresh_repo">Depo listesini yenile</string>
     <string name="route_settings">Yönlendirme ayarları</string>
     <string name="route_clone">Çoğalt</string>
     <string name="route_cloned">%s eklendi</string>
@@ -818,9 +812,6 @@
         <item quantity="one">%d uzak kural seti yenilendi</item>
         <item quantity="other">%d uzak kural seti yenilendi</item>
     </plurals>
-    <string name="route_repo_running">Kural seti listesi ve rota profilleri indiriliyor…</string>
-    <string name="route_repo_done">Depo listesi yenilendi: %1$d kural seti, %2$d profil paketi</string>
-    <string name="route_repo_failed">Bazı dosyalar indirilemedi:\n%s</string>
     <string name="route_profile_quick_switch">Rota profili</string>
     <string name="route_profile_current">Geçerli rota profili</string>
     <string name="route_profiles">Rota profilleri</string>
@@ -1595,55 +1586,8 @@
         <item quantity="one">%d masaüstü uç nokta profili (OpenVPN / OpenConnect) bu rota profiliyle birlikte tutulur ama Android\'de çalışmaz.</item>
         <item quantity="other">%d masaüstü uç nokta profili (OpenVPN / OpenConnect) bu rota profiliyle birlikte tutulur ama Android\'de çalışmaz.</item>
     </plurals>
-    <string name="update_check">Güncelleme denetle</string>
-    <string name="update_channel_stable">Kanal: kararlı sürümler</string>
-    <string name="update_channel_beta">Kanal: kararlı ve ön sürümler</string>
-    <string name="update_checking">Güncellemeler denetleniyor…</string>
-    <string name="update_up_to_date">Vitamin Vpn güncel</string>
-    <string name="update_check_failed">Güncellemeler denetlenemedi</string>
-    <string name="update_current_version">Mevcut sürüm: %s</string>
-    <string name="update_new_version">Yeni sürüm: %s</string>
-    <string name="update_new_version_pre">Yeni sürüm: %s (ön sürüm)</string>
-    <string name="update_size">Boyut: %s</string>
-    <string name="update_restart_note">Uygulama değiştirilirken bağlantı durur ve güncellemeden sonra yeniden başlar.</string>
-    <string name="update_browser_only">Bu güncelleme uygulamadan kurulamaz (%s). Sürüm sayfasından indirin.</string>
-    <string name="update_reason_no_manifest">sürümde güncelleme bildirimi yok</string>
-    <string name="update_reason_no_abi">%s için APK yok</string>
-    <string name="update_action_update">Güncelle</string>
-    <string name="update_action_browser">Tarayıcıda aç</string>
-    <string name="update_action_later">Sonra</string>
     <string name="update_action_hide">Gizle</string>
-    <string name="update_action_retry">Yeniden dene</string>
-    <string name="update_action_close">Kapat</string>
-    <string name="update_action_skip">Bu sürümü atla</string>
-    <string name="update_downloading">Güncelleme indiriliyor</string>
-    <string name="update_downloading_x">Vitamin Vpn %s indiriliyor</string>
-    <string name="update_progress">%1$s / %2$s</string>
-    <string name="update_verifying">Güncelleme doğrulanıyor…</string>
-    <string name="update_installing">Güncelleme kuruluyor…</string>
-    <string name="update_installing_hint">Kurulumu sistem penceresinde onaylayın.</string>
-    <string name="update_failed">Güncelleme başarısız</string>
-    <string name="update_error_size">İndirme beklenen boyutta değil.</string>
-    <string name="update_error_sha256">İndirme SHA-256 sağlama toplamıyla eşleşmiyor.</string>
-    <string name="update_error_parse">İndirme geçerli bir APK değil.</string>
-    <string name="update_error_package">İndirme bu uygulamanın bir güncellemesi değil.</string>
-    <string name="update_error_version">İndirme beklenen sürüme sahip değil.</string>
-    <string name="update_error_signature">İndirme bu derlemeden farklı bir anahtarla imzalanmış, bu yüzden Android onu güncelleme olarak kuramaz. Yedek alın, bu derlemeyi kaldırın ve GitHub\'daki sürümü kurun.</string>
-    <string name="update_error_pin">İndirme Vitamin Vpn yayın anahtarıyla imzalanmamış.</string>
-    <string name="update_install_cancelled">Kurulum iptal edildi.</string>
-    <string name="update_install_failed">Kurulum başarısız: %s</string>
-    <string name="update_permission_title">Güncelleme kurmaya izin ver</string>
-    <string name="update_permission_message">Vitamin Vpn\'un kendini güncellemesi için uygulama kurma iznine ihtiyacı var. Bir sonraki ekranda Vitamin Vpn için etkinleştirin, sonra geri dönün.</string>
-    <string name="update_notification_channel">Uygulama güncellemeleri</string>
-    <string name="update_notification_available">Vitamin Vpn %s mevcut</string>
-    <string name="update_notification_available_text">Güncellemeyi görmek için dokunun</string>
-    <string name="update_notification_ready">Güncelleme hazır</string>
-    <string name="update_notification_tap_install">Kurmak için dokunun</string>
     <string name="cag_updates">Güncellemeler</string>
-    <string name="allow_beta_update">Beta sürümlere güncellemeye izin ver</string>
-    <string name="allow_beta_update_sum">Güncelleme denetlerken ön sürümleri de sun</string>
-    <string name="update_check_auto">Günlük güncelleme denetle</string>
-    <string name="update_check_auto_sum">Yeni sürüm mevcut olduğunda bildirim göster</string>
     <string name="log_share">Günlükleri paylaş</string>
     <string name="log_save">Günlükleri kaydet…</string>
     <string name="log_hide_sensitive">Hassas verileri gizle</string>

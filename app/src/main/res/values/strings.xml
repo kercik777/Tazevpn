@@ -3,8 +3,6 @@
     <string name="app_name" translatable="false">Vitamin Vpn</string>
     <string name="app_name_long" translatable="false">Vitamin Vpn</string>
     <string name="app_desc">The universal proxy toolchain for Android, written in Kotlin.</string>
-    <string name="project">Project</string>
-    <string name="github">Source code</string>
     <string name="app_version">Version</string>
     <string name="version_x">Version (%s)</string>
     <string name="menu_configuration">Profiles</string>
@@ -15,7 +13,6 @@
     <string name="use_system_theme_summary">Use system Monet colors (Android 12+)</string>
     <string name="amoled_theme">OLED black theme</string>
     <string name="amoled_theme_summary">Use pure black background in night mode</string>
-    <string name="document">Documentation</string>
     <string name="quick_toggle">Toggle</string>
     <string name="quick_enable">Enable</string>
     <string name="quick_disable">Disable</string>
@@ -220,7 +217,6 @@
     <string name="apply">Apply</string>
     <string name="need_reload">Reload proxy service to apply changes</string>
     <string name="license">License</string>
-    <string name="about_based_on">Based on Vitamin Vpn</string>
     <string name="lines">%d lines</string>
     <string name="night_mode">Night mode</string>
     <string name="language">Language</string>
@@ -352,7 +348,6 @@
     <string name="relay_test_timeout">Relay ping timeout (ms)</string>
     <string name="preview_version_hint">This application is a preview version and may contain many problems. If you do not want to test it, please go to GitHub to download the release version!</string>
     <string name="preview_hint_dont_show_again">Don\'t show again</string>
-    <string name="update_dialog_title">New version available</string>
     <string name="reset_settings">Restore default settings</string>
     <string name="reset_settings_message">Profiles, groups and routing profiles are kept. To remove everything, clear the app\'s data in the system settings.</string>
     <string name="xhttp_host">XHTTP host</string>
@@ -520,7 +515,6 @@
     <string name="vitamin_link">Vitamin Vpn link</string>
     <string name="edit_as_json">Edit as JSON</string>
     <string name="raw_json_invalid">The JSON is not a valid profile of this type</string>
-    <string name="project_website">Project website</string>
     <string name="tri_state_default">Keep default</string>
     <string name="tri_state_on">On</string>
     <string name="tri_state_off">Off</string>
@@ -758,7 +752,6 @@
     <string name="route_download_empty">No route profile bundles are available. Refresh the repository list and try again.</string>
     <string name="route_update_all">Update all remote profiles</string>
     <string name="route_update_rule_sets">Update rule-sets</string>
-    <string name="route_refresh_repo">Refresh repository list</string>
     <string name="route_settings">Routing settings</string>
     <string name="route_clone">Clone</string>
     <string name="route_cloned">Added %s</string>
@@ -826,9 +819,6 @@
         <item quantity="one">%d remote rule-set refreshed</item>
         <item quantity="other">%d remote rule-sets refreshed</item>
     </plurals>
-    <string name="route_repo_running">Downloading the rule-set list and the route profiles…</string>
-    <string name="route_repo_done">Repository list refreshed: %1$d rule-sets, %2$d profile bundles</string>
-    <string name="route_repo_failed">Some files could not be downloaded:\n%s</string>
     <string name="route_profile_quick_switch">Routing profile</string>
     <string name="route_profile_current">Current routing profile</string>
     <string name="route_profiles">Routing profiles</string>
@@ -1708,58 +1698,9 @@
 
     <!-- updater and logs -->
     <!-- About / updater -->
-    <string name="update_check">Check for updates</string>
-    <string name="update_channel_stable">Channel: stable releases</string>
-    <string name="update_channel_beta">Channel: stable and pre-releases</string>
-    <string name="update_checking">Checking for updates…</string>
-    <string name="update_up_to_date">Vitamin Vpn is up to date</string>
-    <string name="update_check_failed">Could not check for updates</string>
-    <string name="update_current_version">Current version: %s</string>
-    <string name="update_new_version">New version: %s</string>
-    <string name="update_new_version_pre">New version: %s (pre-release)</string>
-    <string name="update_size">Size: %s</string>
-    <string name="update_restart_note">The connection stops while the app is replaced and restarts after the update.</string>
-    <string name="update_browser_only">This update cannot be installed from the app (%s). Download it from the release page.</string>
-    <string name="update_reason_no_manifest">the release has no update manifest</string>
-    <string name="update_reason_no_abi">no APK for %s</string>
-    <string name="update_action_update">Update</string>
-    <string name="update_action_browser">Open in browser</string>
-    <string name="update_action_later">Later</string>
     <string name="update_action_hide">Hide</string>
-    <string name="update_action_retry">Retry</string>
-    <string name="update_action_close">Close</string>
-    <string name="update_action_skip">Skip this version</string>
-    <string name="update_downloading">Downloading the update</string>
-    <string name="update_downloading_x">Downloading Vitamin Vpn %s</string>
-    <string name="update_progress">%1$s / %2$s</string>
-    <string name="update_verifying">Verifying the update…</string>
-    <string name="update_installing">Installing the update…</string>
-    <string name="update_installing_hint">Confirm the installation in the system dialog.</string>
-    <string name="update_failed">Update failed</string>
-    <string name="update_error_size">The download does not have the expected size.</string>
-    <string name="update_error_sha256">The download does not match its SHA-256 checksum.</string>
-    <string name="update_error_parse">The download is not a valid APK.</string>
-    <string name="update_error_package">The download is not an update of this app.</string>
-    <string name="update_error_version">The download does not have the expected version.</string>
-    <string name="update_error_signature">The download is signed with a different key than this build, so Android cannot install it as an update. Back up, uninstall this build and install the release from GitHub.</string>
-    <string name="update_error_pin">The download is not signed with the Vitamin Vpn release key.</string>
-    <string name="update_install_cancelled">The installation was cancelled.</string>
-    <string name="update_install_failed">The installation failed: %s</string>
-    <string name="update_permission_title">Allow installing updates</string>
-    <string name="update_permission_message">To update itself, Vitamin Vpn needs the permission to install apps. Enable it for Vitamin Vpn on the next screen, then come back.</string>
-    <string name="update_notification_channel">App updates</string>
-    <string name="update_notification_available">Vitamin Vpn %s is available</string>
-    <string name="update_notification_available_text">Tap to see the update</string>
-    <string name="update_notification_ready">The update is ready</string>
-    <string name="update_notification_tap_install">Tap to install</string>
-
     <!-- Settings › General › Updates -->
     <string name="cag_updates">Updates</string>
-    <string name="allow_beta_update">Allow updating to beta versions</string>
-    <string name="allow_beta_update_sum">Also offer pre-releases when checking for updates</string>
-    <string name="update_check_auto">Check for updates daily</string>
-    <string name="update_check_auto_sum">Show a notification when a new version is available</string>
-
     <!-- Logs -->
     <string name="log_share">Share logs</string>
     <string name="log_save">Save logs…</string>
@@ -3017,7 +2958,6 @@
     <string name="license_remaining">Подписка: осталось %1$d %2$s</string>
     <string name="license_remaining_today">Подписка: последний день</string>
     <string name="license_warning">Срок действия подписки скоро закончится</string>
-    <string name="license_expired">Срок действия ключа истёк</string>
     <string name="license_refresh">Обновить</string>
     <string name="license_refresh_started">Подписка обновляется</string>
     <string name="builtin_subscription_name">Подписка</string>

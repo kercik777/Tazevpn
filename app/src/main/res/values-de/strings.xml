@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_desc">Die universelle Proxy-Toolchain für Android, geschrieben in Kotlin.</string>
-    <string name="project">Projekt</string>
-    <string name="github">Quellcode</string>
     <string name="app_version">Version</string>
     <string name="version_x">Version (%s)</string>
     <string name="menu_configuration">Konfiguration</string>
@@ -13,7 +11,6 @@
     <string name="use_system_theme_summary">System-Monet-Farben verwenden (Android 12+)</string>
     <string name="amoled_theme">OLED-Schwarzdesign</string>
     <string name="amoled_theme_summary">Rein schwarzen Hintergrund im Nachtmodus verwenden</string>
-    <string name="document">Dokument</string>
     <string name="quick_toggle">Umschalten</string>
     <string name="quick_enable">Aktivieren</string>
     <string name="quick_disable">Deaktivieren</string>
@@ -305,7 +302,6 @@
     <string name="connection_test_timeout">Test-Zeitüberschreitung (ms)</string>
     <string name="preview_version_hint">Diese Anwendung ist eine Vorschauversion und kann viele Probleme enthalten. Wenn du sie nicht testen möchtest, lade bitte die Release-Version von GitHub herunter!</string>
     <string name="preview_hint_dont_show_again">Nicht erneut anzeigen</string>
-    <string name="update_dialog_title">Neue Version verfügbar</string>
     <string name="reset_settings">Standardeinstellungen wiederherstellen</string>
     <string name="reset_settings_message">Profile, Gruppen und Routenprofile bleiben erhalten. Um alles zu entfernen, lösche die App-Daten in den Systemeinstellungen.</string>
     <string name="xhttp_host">XHTTP-Host</string>
@@ -572,7 +568,6 @@
     <string name="vitamin_link">Vitamin Vpn-Link</string>
     <string name="edit_as_json">Als JSON bearbeiten</string>
     <string name="raw_json_invalid">Das JSON ist kein gültiges Profil dieses Typs</string>
-    <string name="project_website">Projekt-Website</string>
     <string name="support_vitamin">Vitamin Vpn unterstützen</string>
     <string name="tri_state_default">Standard beibehalten</string>
     <string name="tri_state_on">An</string>
@@ -738,7 +733,6 @@
     <string name="route_download_empty">Keine Routenprofil-Pakete verfügbar. Aktualisiere die Repository-Liste und versuche es erneut.</string>
     <string name="route_update_all">Alle Remote-Profile aktualisieren</string>
     <string name="route_update_rule_sets">Regelwerke aktualisieren</string>
-    <string name="route_refresh_repo">Repository-Liste aktualisieren</string>
     <string name="route_settings">Routing-Einstellungen</string>
     <string name="route_clone">Klonen</string>
     <string name="route_cloned">%s hinzugefügt</string>
@@ -810,9 +804,6 @@
         <item quantity="one">%d Remote-Regelwerk aktualisiert</item>
         <item quantity="other">%d Remote-Regelwerke aktualisiert</item>
     </plurals>
-    <string name="route_repo_running">Lade die Regelwerkliste und die Routenprofile herunter…</string>
-    <string name="route_repo_done">Repository-Liste aktualisiert: %1$d Regelwerke, %2$d Profilpakete</string>
-    <string name="route_repo_failed">Einige Dateien konnten nicht heruntergeladen werden:\n%s</string>
     <string name="route_profile_quick_switch">Routenprofil</string>
     <string name="route_profile_current">Aktuelles Routenprofil</string>
     <string name="route_profiles">Routenprofile</string>
@@ -1589,55 +1580,8 @@
         <item quantity="one">%d Desktop-Endpunktprofil (OpenVPN / OpenConnect) wird mit diesem Routenprofil behalten, aber auf Android nicht ausgeführt.</item>
         <item quantity="other">%d Desktop-Endpunktprofile (OpenVPN / OpenConnect) werden mit diesem Routenprofil behalten, aber auf Android nicht ausgeführt.</item>
     </plurals>
-    <string name="update_check">Nach Updates suchen</string>
-    <string name="update_channel_stable">Kanal: stabile Versionen</string>
-    <string name="update_channel_beta">Kanal: stabile und Vorabversionen</string>
-    <string name="update_checking">Suche nach Updates…</string>
-    <string name="update_up_to_date">Vitamin Vpn ist auf dem neuesten Stand</string>
-    <string name="update_check_failed">Es konnte nicht nach Updates gesucht werden</string>
-    <string name="update_current_version">Aktuelle Version: %s</string>
-    <string name="update_new_version">Neue Version: %s</string>
-    <string name="update_new_version_pre">Neue Version: %s (Vorabversion)</string>
-    <string name="update_size">Größe: %s</string>
-    <string name="update_restart_note">Die Verbindung wird beim Ersetzen der App unterbrochen und nach dem Update wieder aufgenommen.</string>
-    <string name="update_browser_only">Dieses Update kann nicht aus der App heraus installiert werden (%s). Lade es von der Release-Seite herunter.</string>
-    <string name="update_reason_no_manifest">das Release hat kein Update-Manifest</string>
-    <string name="update_reason_no_abi">kein APK für %s</string>
-    <string name="update_action_update">Aktualisieren</string>
-    <string name="update_action_browser">Im Browser öffnen</string>
-    <string name="update_action_later">Später</string>
     <string name="update_action_hide">Ausblenden</string>
-    <string name="update_action_retry">Erneut versuchen</string>
-    <string name="update_action_close">Schließen</string>
-    <string name="update_action_skip">Diese Version überspringen</string>
-    <string name="update_downloading">Lade das Update herunter</string>
-    <string name="update_downloading_x">Lade Vitamin Vpn %s herunter</string>
-    <string name="update_progress">%1$s / %2$s</string>
-    <string name="update_verifying">Verifiziere das Update…</string>
-    <string name="update_installing">Installiere das Update…</string>
-    <string name="update_installing_hint">Bestätige die Installation im Systemdialog.</string>
-    <string name="update_failed">Update fehlgeschlagen</string>
-    <string name="update_error_size">Der Download hat nicht die erwartete Größe.</string>
-    <string name="update_error_sha256">Der Download stimmt nicht mit seiner SHA-256-Prüfsumme überein.</string>
-    <string name="update_error_parse">Der Download ist kein gültiges APK.</string>
-    <string name="update_error_package">Der Download ist kein Update dieser App.</string>
-    <string name="update_error_version">Der Download hat nicht die erwartete Version.</string>
-    <string name="update_error_signature">Der Download ist mit einem anderen Schlüssel signiert als dieses Build, daher kann Android ihn nicht als Update installieren. Sichere, deinstalliere dieses Build und installiere das Release von GitHub.</string>
-    <string name="update_error_pin">Der Download ist nicht mit dem Vitamin Vpn-Release-Schlüssel signiert.</string>
-    <string name="update_install_cancelled">Die Installation wurde abgebrochen.</string>
-    <string name="update_install_failed">Die Installation ist fehlgeschlagen: %s</string>
-    <string name="update_permission_title">Installation von Updates erlauben</string>
-    <string name="update_permission_message">Um sich selbst zu aktualisieren, benötigt Vitamin Vpn die Berechtigung, Apps zu installieren. Aktiviere sie für Vitamin Vpn auf dem nächsten Bildschirm und komme dann zurück.</string>
-    <string name="update_notification_channel">App-Updates</string>
-    <string name="update_notification_available">Vitamin Vpn %s ist verfügbar</string>
-    <string name="update_notification_available_text">Tippe, um das Update zu sehen</string>
-    <string name="update_notification_ready">Das Update ist bereit</string>
-    <string name="update_notification_tap_install">Tippen zum Installieren</string>
     <string name="cag_updates">Updates</string>
-    <string name="allow_beta_update">Aktualisierung auf Beta-Versionen erlauben</string>
-    <string name="allow_beta_update_sum">Bei der Updatesuche auch Vorabversionen anbieten</string>
-    <string name="update_check_auto">Täglich nach Updates suchen</string>
-    <string name="update_check_auto_sum">Eine Benachrichtigung anzeigen, wenn eine neue Version verfügbar ist</string>
     <string name="log_share">Protokolle teilen</string>
     <string name="log_save">Protokolle speichern…</string>
     <string name="log_hide_sensitive">Sensible Daten verbergen</string>

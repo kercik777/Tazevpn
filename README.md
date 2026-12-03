@@ -1,42 +1,55 @@
-<div align="center">
+# Tazevpn
 
-<img src="docs/screenshots/icon.png" width="128" alt="Rawline">
-
-# RawlineMobile
-
-**Android-клиент на ядрах sing-box и Xray**
-
-Форк [ThroneForAndroid](https://github.com/throneproj/ThroneForAndroid)
-
-![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
-![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)
-[![sing-box](https://img.shields.io/badge/sing--box-1F2937?style=for-the-badge)](https://github.com/SagerNet/sing-box)
-[![Xray](https://img.shields.io/badge/Xray-2563EB?style=for-the-badge)](https://github.com/XTLS/Xray-core)
-
-[![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fttrroyy%2FRawlineMobile%2Fdownload-counts%2Fdownloads.json&label=downloads-total&cacheSeconds=3600)](https://github.com/ttrroyy/RawlineMobile/releases)
-
-</div>
+Android-клиент VPN на ядрах sing-box и Xray. Производная работа от открытых Android-клиентов SagerNet, NekoBoxForAndroid, ThroneForAndroid и RawlineMobile; распространяется по GPL-3.0 (см. [LICENSE](LICENSE) и [AUTHORS](AUTHORS)).
 
 Помимо стандартных протоколов sing-box и Xray поддерживает MRTT, qWDTT, CSQTT, WDTT Plus, FreeTurn, olcRTC, OpenFlux, DNSTT, VayDNS, SlipStream, MasterDNS, CottenDNS, Soar, S3 Bypass и обфускацию WireGuard (wg-obfuscator, Phobos, wgobfs) - с подписками, тестом пинга и раздельной маршрутизацией.
 
-<p align="center">
-  <img src="docs/screenshots/home-button.png" width="300" alt="Главный экран с кнопкой подключения">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/home-switches.png" width="300" alt="Главный экран с переключателями режимов">
-</p>
+## Подписка и активация
 
-## Скачать
+- Ссылка на подписку вшита в приложение (`AppConfig.SUBSCRIPTION_URL`). Приложение создаёт её группу при первом запуске после активации и скачивает подписку при старте и по кнопке «Обновить» на главном экране. Последний успешный ответ сохраняется и используется, когда сервер подписки недоступен.
+- Без действующего ключа приложение показывает только экран активации: код устройства, поле ключа и контакты разработчика. Ключ проверяется локально по публичному ключу `AppConfig.PUBLIC_KEY_BASE64`, сеть не нужна.
+- Проверки ключа: при запуске приложения, при нажатии «Подключить», при старте VPN-сервиса (виджет, плитка, ярлык, автозапуск) и раз в минуту, пока приложение открыто или VPN работает.
+- Защита времени: дата и часовой пояс должны стоять в автоматическом режиме, а часы не должны отставать от последнего зафиксированного времени. Иначе приложение и VPN блокируются до исправления.
+- Ключ и служебные данные хранятся в EncryptedSharedPreferences.
 
-Свежий APK - в [Releases](https://github.com/ttrroyy/RawlineMobile/releases/latest). Нужен Android 7.0 или новее; сборки есть для arm64-v8a, armeabi-v7a и x86_64. Приложение само сообщает о новых версиях.
+## Настройка перед сборкой
 
-## Особенности
+Всё в одном файле: `app/src/main/java/io/nekohasekai/sagernet/config/AppConfig.kt`.
 
-**Новые протоколы.** MRTT, qWDTT, CSQTT, WDTT Plus, FreeTurn, olcRTC, OpenFlux, DNS-туннели и S3 Bypass запускаются через оригинальные клиенты этих проектов. Работают как обычные профили: с маршрутизацией, цепочками и тестом пинга.
+| Поле | Что это |
+|---|---|
+| `SUBSCRIPTION_URL` | ссылка на подписку |
+| `PUBLIC_KEY_BASE64` | публичный ключ из KeyGen |
+| `TELEGRAM_URL`, `IMO_URL`, `WHATSAPP_URL`, `EMAIL` | контакты на экране активации; пустое значение скрывает кнопку |
 
-**Привязка аккаунтов VK и MAX.** Звонки для MRTT, qWDTT, CSQTT и WDTT Plus можно создавать автоматически.
+## KeyGen
 
-**Деплой сервера.** Сервер MRTT, qWDTT, CSQTT, WDTT Plus или FreeTurn можно развернуть на VPS по SSH прямо из приложения, управлять клиентами и сразу получить ссылку или QR-код профиля. Подробнее - в [docs/vk-relay-deployment.md](docs/vk-relay-deployment.md).
+Отдельное приложение для выпуска ключей (`keygen/`), собирается тем же workflow (`target: keygen`).
+
+1. Установите KeyGen на своё устройство и нажмите «Сгенерировать новые ключи».
+2. «Скопировать публичный ключ» - вставьте в `AppConfig.PUBLIC_KEY_BASE64` и пересоберите приложение.
+3. Попросите у пользователя код устройства с экрана активации, введите его в KeyGen, укажите срок действия и нажмите «Выпустить ключ».
+4. Отправьте пользователю ключ; он вставляет его на экране активации.
+
+Приватный ключ хранится на устройстве в зашифрованном виде; «Сохранить ключи в файл» делает резервную копию. Новый ключ на уже активированном устройстве продлевает подписку, если его срок больше текущего.
+
+## Сборка
+
+Сборка только вручную: GitHub Actions - workflow [Build](.github/workflows/build.yml) - Run workflow.
+
+| Параметр | Значения |
+|---|---|
+| `target` | `all` (ядро, приложение и KeyGen), `apk`, `keygen`, `core` |
+| `flavor` | `oss`, `fdroid` |
+| `build_type` | `release`, `debug` |
+| `abis` | `all` (arm64-v8a, armeabi-v7a, x86_64 и universal), `arm64-v8a` |
+| `sign` | подписать release APK |
+
+Готовые файлы - в артефактах запуска: `vitamin-vpn-<flavor>-<type>`, `vitamin-keygen-<type>`, `core-aar`.
+
+Без секретов `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD` release APK подписывается временным ключом: он устанавливается, но не обновляет APK, подписанный другим ключом. Постоянный ключ хранится в секретах репозитория.
+
+Исходники ядра и его форков лежат в `rawline-core/` (AAR собирает `rawline-core/script/build_android.sh`), профили маршрутизации - в `vendor/routeprofiles/`.
 
 ## Протоколы
 
@@ -57,10 +70,6 @@
 
 Кнопка «+» на главном экране: из буфера обмена, по QR-коду, из файла, по ссылке на подписку или вручную. Понимает ссылки всех перечисленных протоколов - в том числе `mrtt://`, `freeturn://`, `qwdtt://`, `csqtt://`, `olcrtc://`, `openflux://`, `dnst://`, `slipnet://`, `masterdns://`, `stormdns://`, `cottendns://`, `soar://` и `phobos://`, - а также JSON-конфиги sing-box и Xray (S3 Bypass импортируется из Xray-конфига с outbound `fedarisha`). Обфускатор WireGuard и ключ Phobos задаются и вручную, в редакторе профиля.
 
-## Сборка
-
-APK собирает CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml), шаги - в [`.github/actions/android-build`](.github/actions/android-build). Нативные клиенты протоколов собираются отдельно ([`carriers.yml`](.github/workflows/carriers.yml)) из закреплённых коммитов оригинальных репозиториев; их архивы и контрольные суммы записаны в [`native-transports.lock.json`](native-transports.lock.json), а `scripts/stage_native_transports.py` скачивает и проверяет их перед сборкой.
-
 ## Лицензия
 
 [GPL-3.0](LICENSE). У клиентов сторонних протоколов свои лицензии - они лежат в приложении рядом с бинарниками (`assets/carrier-licenses`).
@@ -75,9 +84,3 @@ APK собирает CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml),
 - SSTP: [SwiftSSTP](https://github.com/alichdrdzn/swiftsstp)
 - Обфускация WireGuard: [wg-obfuscator](https://github.com/ClusterM/wg-obfuscator), [Phobos](https://github.com/Ground-Zerro/Phobos), [xt_wgobfs](https://github.com/infinet/xt_wgobfs), [rs-wgobfs](https://github.com/infinet/rs-wgobfs)
 - Прочее: [routeprofiles](https://github.com/throneproj/routeprofiles), [sing-box-dashboard](https://github.com/SagerNet/sing-box-dashboard), [flag-icons](https://github.com/lipis/flag-icons), шрифт [Geologica](https://github.com/monokromskriftforlag/geologisk)
-
-## Обсуждение и поддержка
-
-[Группа в Telegram](https://t.me/raw_comm)
-
-Понравилось - ставь ⭐ репозиторию: это помогает другим найти проект.

@@ -46,7 +46,7 @@ env:
 jobs:
   core:
     name: VPN core (AAR)
-    if: inputs.target != 'keygen' && github.event_name == 'workflow_dispatch' # TEMPORARY (verification)
+    if: inputs.target != 'keygen'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -199,7 +199,7 @@ jobs:
   apk:
     name: App APK
     needs: core
-    if: inputs.target == 'all' || inputs.target == 'apk' # TEMPORARY (verification)
+    if: inputs.target == 'all' || inputs.target == 'apk' || github.event_name == 'push' # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

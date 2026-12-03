@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_desc">La cadena de herramientas proxy universal para Android, escrita en Kotlin.</string>
-    <string name="project">Proyecto</string>
-    <string name="github">Código fuente</string>
     <string name="app_version">Versión</string>
     <string name="version_x">Versión (%s)</string>
     <string name="menu_configuration">Configuración</string>
@@ -13,7 +11,6 @@
     <string name="use_system_theme_summary">Usar los colores Monet del sistema (Android 12+)</string>
     <string name="amoled_theme">Tema negro OLED</string>
     <string name="amoled_theme_summary">Usar fondo negro puro en modo nocturno</string>
-    <string name="document">Documento</string>
     <string name="quick_toggle">Alternar</string>
     <string name="quick_enable">Habilitar</string>
     <string name="quick_disable">Deshabilitar</string>
@@ -305,7 +302,6 @@
     <string name="connection_test_timeout">Tiempo de espera de la prueba (ms)</string>
     <string name="preview_version_hint">Esta aplicación es una versión de prueba y puede contener muchos problemas. ¡Si no desea probarla, vaya a GitHub para descargar la versión estable!</string>
     <string name="preview_hint_dont_show_again">No volver a mostrar</string>
-    <string name="update_dialog_title">Nueva versión disponible</string>
     <string name="reset_settings">Restaurar ajustes predeterminados</string>
     <string name="reset_settings_message">Los perfiles, grupos y perfiles de enrutamiento se conservan. Para eliminar todo, borre los datos de la aplicación en los ajustes del sistema.</string>
     <string name="xhttp_host">Host XHTTP</string>
@@ -572,7 +568,6 @@
     <string name="vitamin_link">Enlace Vitamin Vpn</string>
     <string name="edit_as_json">Editar como JSON</string>
     <string name="raw_json_invalid">El JSON no es un perfil válido de este tipo</string>
-    <string name="project_website">Sitio web del proyecto</string>
     <string name="support_vitamin">Apoyar a Vitamin Vpn</string>
     <string name="tri_state_default">Mantener predeterminado</string>
     <string name="tri_state_on">Encendido</string>
@@ -738,7 +733,6 @@
     <string name="route_download_empty">No hay paquetes de perfiles de enrutamiento disponibles. Actualice la lista de repositorios e inténtelo de nuevo.</string>
     <string name="route_update_all">Actualizar todos los perfiles remotos</string>
     <string name="route_update_rule_sets">Actualizar conjuntos de reglas</string>
-    <string name="route_refresh_repo">Actualizar lista de repositorios</string>
     <string name="route_settings">Ajustes de enrutamiento</string>
     <string name="route_clone">Clonar</string>
     <string name="route_cloned">Se añadió %s</string>
@@ -810,9 +804,6 @@
         <item quantity="one">%d conjunto de reglas remoto actualizado</item>
         <item quantity="other">%d conjuntos de reglas remotos actualizados</item>
     </plurals>
-    <string name="route_repo_running">Descargando la lista de conjuntos de reglas y los perfiles de enrutamiento…</string>
-    <string name="route_repo_done">Lista de repositorios actualizada: %1$d conjuntos de reglas, %2$d paquetes de perfiles</string>
-    <string name="route_repo_failed">Algunos archivos no se pudieron descargar:\n%s</string>
     <string name="route_profile_quick_switch">Perfil de enrutamiento</string>
     <string name="route_profile_current">Perfil de enrutamiento actual</string>
     <string name="route_profiles">Perfiles de enrutamiento</string>
@@ -1589,55 +1580,8 @@
         <item quantity="one">%d perfil de punto final de escritorio (OpenVPN / OpenConnect) se conserva con este perfil de enrutamiento pero no se ejecuta en Android.</item>
         <item quantity="other">%d perfiles de punto final de escritorio (OpenVPN / OpenConnect) se conservan con este perfil de enrutamiento pero no se ejecutan en Android.</item>
     </plurals>
-    <string name="update_check">Buscar actualizaciones</string>
-    <string name="update_channel_stable">Canal: versiones estables</string>
-    <string name="update_channel_beta">Canal: versiones estables y preliminares</string>
-    <string name="update_checking">Buscando actualizaciones…</string>
-    <string name="update_up_to_date">Vitamin Vpn está actualizado</string>
-    <string name="update_check_failed">No se pudieron buscar actualizaciones</string>
-    <string name="update_current_version">Versión actual: %s</string>
-    <string name="update_new_version">Versión nueva: %s</string>
-    <string name="update_new_version_pre">Versión nueva: %s (preliminar)</string>
-    <string name="update_size">Tamaño: %s</string>
-    <string name="update_restart_note">La conexión se interrumpe mientras se reemplaza la aplicación y se reanuda después de la actualización.</string>
-    <string name="update_browser_only">Esta actualización no puede instalarse desde la aplicación (%s). Descárguela desde la página de la versión.</string>
-    <string name="update_reason_no_manifest">la versión no tiene manifiesto de actualización</string>
-    <string name="update_reason_no_abi">no hay APK para %s</string>
-    <string name="update_action_update">Actualizar</string>
-    <string name="update_action_browser">Abrir en el navegador</string>
-    <string name="update_action_later">Más tarde</string>
     <string name="update_action_hide">Ocultar</string>
-    <string name="update_action_retry">Reintentar</string>
-    <string name="update_action_close">Cerrar</string>
-    <string name="update_action_skip">Omitir esta versión</string>
-    <string name="update_downloading">Descargando la actualización</string>
-    <string name="update_downloading_x">Descargando Vitamin Vpn %s</string>
-    <string name="update_progress">%1$s / %2$s</string>
-    <string name="update_verifying">Verificando la actualización…</string>
-    <string name="update_installing">Instalando la actualización…</string>
-    <string name="update_installing_hint">Confirme la instalación en el diálogo del sistema.</string>
-    <string name="update_failed">La actualización falló</string>
-    <string name="update_error_size">La descarga no tiene el tamaño esperado.</string>
-    <string name="update_error_sha256">La descarga no coincide con su suma SHA-256.</string>
-    <string name="update_error_parse">La descarga no es un APK válido.</string>
-    <string name="update_error_package">La descarga no es una actualización de esta aplicación.</string>
-    <string name="update_error_version">La descarga no tiene la versión esperada.</string>
-    <string name="update_error_signature">La descarga está firmada con una clave distinta a esta compilación, así que Android no puede instalarla como actualización. Haga una copia de seguridad, desinstale esta compilación e instale la versión desde GitHub.</string>
-    <string name="update_error_pin">La descarga no está firmada con la clave de versiones de Vitamin Vpn.</string>
-    <string name="update_install_cancelled">La instalación fue cancelada.</string>
-    <string name="update_install_failed">La instalación falló: %s</string>
-    <string name="update_permission_title">Permitir la instalación de actualizaciones</string>
-    <string name="update_permission_message">Para actualizarse a sí misma, Vitamin Vpn necesita el permiso para instalar aplicaciones. Actívelo para Vitamin Vpn en la siguiente pantalla y luego regrese.</string>
-    <string name="update_notification_channel">Actualizaciones de la aplicación</string>
-    <string name="update_notification_available">Vitamin Vpn %s está disponible</string>
-    <string name="update_notification_available_text">Toque para ver la actualización</string>
-    <string name="update_notification_ready">La actualización está lista</string>
-    <string name="update_notification_tap_install">Toque para instalar</string>
     <string name="cag_updates">Actualizaciones</string>
-    <string name="allow_beta_update">Permitir actualizarse a versiones beta</string>
-    <string name="allow_beta_update_sum">Ofrecer también versiones preliminares al buscar actualizaciones</string>
-    <string name="update_check_auto">Buscar actualizaciones a diario</string>
-    <string name="update_check_auto_sum">Mostrar una notificación cuando haya una versión nueva disponible</string>
     <string name="log_share">Compartir registros</string>
     <string name="log_save">Guardar registros…</string>
     <string name="log_hide_sensitive">Ocultar datos sensibles</string>
