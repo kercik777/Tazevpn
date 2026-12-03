@@ -1,0 +1,10 @@
+*.log
+*.pem
+*.json
+!internal/servicecheck/checks.json
+*.exe
+*.dat
+*.db
+gen/*.pb.go
+gen/*.pb.*.go
+.rawline/
