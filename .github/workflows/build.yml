@@ -199,7 +199,7 @@ jobs:
   apk:
     name: App APK
     needs: core
-    if: inputs.target == 'all' || inputs.target == 'apk'
+    if: inputs.target == 'all' || inputs.target == 'apk' || github.event_name == 'push' # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -299,7 +299,7 @@ jobs:
 
   keygen:
     name: KeyGen APK
-    if: inputs.target == 'all' || inputs.target == 'keygen'
+    if: inputs.target == 'all' || inputs.target == 'keygen' || github.event_name == 'push' # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
