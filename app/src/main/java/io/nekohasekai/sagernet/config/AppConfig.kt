@@ -18,9 +18,10 @@ object AppConfig {
 
     /**
      * Public key of the KeyGen app: Base64 of the X.509 ECDSA P-256 key, exactly as KeyGen shows it
-     * ("Скопировать публичный ключ"). Empty until the first key pair is generated.
+     * ("Скопировать публичный ключ"). Only keys signed by the matching private key are accepted.
      */
-    const val PUBLIC_KEY_BASE64 = ""
+    const val PUBLIC_KEY_BASE64 =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEagl0Q+HnDjYDgIThd7bEmin+WSwyI4nNatosSGpWI5ixHJsxfEW5o6QYv1AG6J1zv+GzvODMIn7ZLgeAdVhPUQ=="
 
     // Developer contacts shown on the activation screen. An empty value hides its button.
     /** e.g. "https://t.me/username" */
