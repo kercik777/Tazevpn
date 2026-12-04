@@ -20,7 +20,7 @@ on:
         options: [release, debug]
         default: release
       abis:
-        description: "Архитектуры (all = arm64-v8a, armeabi-v7a, x86_64 + universal)"
+        description: "Архитектуры (не используется: собирается только arm64-v8a)"
         type: choice
         options: [all, arm64-v8a]
         default: all
@@ -263,11 +263,8 @@ jobs:
           FLAVOR="$FLAVOR"
           TYPE="$BUILD_TYPE"
           TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}$(tr '[:lower:]' '[:upper:]' <<< "${TYPE:0:1}")${TYPE:1}"
-          if [ "$ABIS" = "arm64-v8a" ]; then
-            ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a
-          else
-            ./gradlew --stacktrace "$TASK"
-          fi
+          # The app ships arm64-v8a only: one APK, no universal one.
+          ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a
 
       - name: Upload APKs
         uses: actions/upload-artifact@v7
