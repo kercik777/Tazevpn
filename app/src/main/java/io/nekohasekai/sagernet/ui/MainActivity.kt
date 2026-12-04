@@ -264,7 +264,7 @@ class MainActivity : ThemedActivity(),
         SubscriptionReportDialog.observe(this)
         SubscriptionStartup.run(this)
         // A fresh start downloads the built-in subscription.
-        if (savedInstanceState == null) lifecycleScope.launch { BuiltInSubscription.refresh() }
+        if (savedInstanceState == null) lifecycleScope.launch { BuiltInSubscription.start() }
 
         refreshNavMenu(DataStore.apiDashboardEnabled)
 
@@ -731,15 +731,16 @@ class MainActivity : ThemedActivity(),
     private fun setupLicenseBar() {
         val bar = binding.licenseBar
         val density = resources.displayMetrics.density
-        val padding = (8 * density).toInt()
+        val padding = (6 * density).toInt()
         bar.licenseCard.background = MobilePalette.cardShape(this)
-        bar.licenseLabel.setTextColor(MobilePalette.muted)
         bar.licenseTitle.setTextColor(MobilePalette.text)
         bar.licenseUntil.setTextColor(MobilePalette.muted)
         bar.licenseActivate.setTextColor(MobilePalette.text)
-        bar.licenseActivate.background = MobilePalette.subscriptionActionShape(this)
-        ContextCompat.getDrawable(this, R.drawable.ic_baseline_vpn_key_24)?.mutate()?.apply { setTint(MobilePalette.text) }
-            ?.let { bar.licenseActivate.setCompoundDrawablesRelativeWithIntrinsicBounds(it, null, null, null) }
+        bar.licenseActivate.background = MobilePalette.subscriptionActionShape(this, verticalInsetDp = 2)
+        ContextCompat.getDrawable(this, R.drawable.ic_baseline_vpn_key_24)?.mutate()?.apply {
+            setTint(MobilePalette.text)
+            setBounds(0, 0, (16 * density).toInt(), (16 * density).toInt())
+        }?.let { bar.licenseActivate.setCompoundDrawablesRelative(it, null, null, null) }
         bar.licenseActivate.setOnClickListener { askNewKey() }
         // The card takes the status bar inset; the screen below it must not add that inset again.
         ViewCompat.setOnApplyWindowInsetsListener(bar.root.parent as View) { _, insets ->
@@ -784,18 +785,12 @@ class MainActivity : ThemedActivity(),
             soon -> 0xFFFFB020.toInt()
             else -> 0xFF34C759.toInt()
         }
-        bar.licenseState.text = getString(
-            when {
-                lastDay -> R.string.license_state_last_day
-                soon -> R.string.license_state_soon
-                else -> R.string.license_state_active
-            }
-        )
-        bar.licenseState.setTextColor(stateColor)
-        bar.licenseState.background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = 999 * density
-            setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(stateColor, 38))
+        // The state is the dot and, when the key is about to end, the colour of the time left.
+        bar.licenseDot.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(stateColor)
         }
+        bar.licenseTitle.setTextColor(if (soon) stateColor else MobilePalette.text)
         bar.licenseWarning.setTextColor(stateColor)
         bar.licenseWarning.text = getString(if (lastDay) R.string.license_warning_today else R.string.license_warning)
         bar.licenseWarning.visibility = if (soon) View.VISIBLE else View.GONE

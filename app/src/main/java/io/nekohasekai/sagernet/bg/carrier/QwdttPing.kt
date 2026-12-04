@@ -15,9 +15,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 
 /**
- * qWDTT's own latency probe, as the original app runs it: `-ping-only` takes one set of VK credentials and makes
+ * qWDTT's own latency probe, as the original app runs it: `-ping-only` takes one set of call credentials and makes
  * one TURN allocation and DTLS handshake with the server. No tunnel, worker group or device session is created,
- * so a sweep over a subscription cannot run into VK's credential limits or displace the connected VPN.
+ * so a sweep over a subscription cannot run into the provider's credential limits or displace the connected VPN.
  */
 object QwdttPing {
     class Outcome(val latency: Int, val error: String = "")
@@ -29,12 +29,13 @@ object QwdttPing {
 
     suspend fun measure(profileId: Long, profile: NativeCarrier, authBudgetMs: Long, handshakeMs: Long): Outcome = withContext(Dispatchers.IO) {
         val authDeadline = System.nanoTime() + authBudgetMs * 1_000_000
-        // Automatic hashes come from VK over blocking calls: a stop interrupts them, the VK budget bounds them,
-        // and a ping never waits for a sign-in.
+        // The launch preparation must not outlive the budget; a stop interrupts it.
         val plan = try {
-            withTimeout(authBudgetMs) { runInterruptible { CarrierPlan.qwdtt(profileId, profile, interactive = false) } }
+            withTimeout(authBudgetMs) { runInterruptible { CarrierPlan.qwdtt(profileId, profile) } }
         } catch (_: TimeoutCancellationException) {
-            return@withContext Outcome(0, "VK не выдал хеши звонков вовремя")
+            return@withContext Outcome(0, "Не удалось подготовить транспорт вовремя")
+        } catch (_: IllegalArgumentException) {
+            return@withContext Outcome(0, "Проверьте параметры профиля")
         }
         val json = JsonInput.parseObject(
             NativeSessionPolicy.probeConfig(CarrierKind.QWDTT, plan.privateJson, interactive = false, latencyProbe = true)).also { config ->
@@ -75,14 +76,14 @@ object QwdttPing {
                     coroutineContext.ensureActive()
                     val now = System.nanoTime()
                     val handshake = handshakeDeadline.get()
-                    if (handshake == 0L && now > authDeadline) return@withContext Outcome(0, "VK не выдал доступ к звонку вовремя")
+                    if (handshake == 0L && now > authDeadline) return@withContext Outcome(0, "Не удалось получить доступ к звонку вовремя")
                     if (handshake != 0L && now > handshake) return@withContext Outcome(0, "TURN/DTLS handshake timed out")
                     delay(100)
                 }
                 reader.join(500)
                 when {
                     latency.get() >= 0 -> Outcome(latency.get())
-                    captcha.interactionRequired -> Outcome(0, "Требуется подтверждение VK: подключите профиль")
+                    captcha.interactionRequired -> Outcome(0, "Требуется подтверждение: подключите профиль")
                     else -> Outcome(0, "TURN/DTLS handshake failed")
                 }
             } finally {

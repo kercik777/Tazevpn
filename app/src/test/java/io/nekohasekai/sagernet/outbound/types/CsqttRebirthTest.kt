@@ -64,7 +64,7 @@ class CsqttRebirthTest {
         assertEquals("auto_js",p.hashSource)
         assertEquals("auto_js",p.vkAnonPath)
         assertEquals("vk1.private+token",p.vkAccessToken)
-        assertSame(p,NativeHashPolicy.runtimeProfile(p) { error("Token link must not use another account") })
+        assertSame(p,NativeHashPolicy.runtimeProfile(p))
         p.turnTransport="tcp_tls";p.srtpMode="dtls";p.workers=100
         val restored=Csqtt()
         assertTrue(restored.parseFromJson(p.exportToJson()))

@@ -239,8 +239,9 @@ internal class ChainBuilder(
             }
             val outbound = if(stored is tkm.vitamin.vpn.bg.carrier.NativeCarrier) {
                 try {
-                    state.carrierPlans.getOrPut(id) { tkm.vitamin.vpn.bg.carrier.CarrierPlan.qwdtt(id,stored,interactive=!state.forTest) }.outbound()
+                    state.carrierPlans.getOrPut(id) { tkm.vitamin.vpn.bg.carrier.CarrierPlan.qwdtt(id,stored) }.outbound()
                 } catch(_:IllegalArgumentException) { return "Native transport: invalid configuration" }
+                catch(e:IllegalStateException) { return e.message ?: "Native transport: invalid configuration" }
             } else stored
             if (outbound.invalid) return "Profile $id has a type this build cannot use: ${outbound.type}"
             if (!inXray && outbound.isXray()) {

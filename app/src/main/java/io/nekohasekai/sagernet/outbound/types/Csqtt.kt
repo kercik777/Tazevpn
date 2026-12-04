@@ -40,7 +40,7 @@ class Csqtt:Qwdtt() {
         customTurnIps = obj.string("custom_turn_ips")
         version = obj.string("csqtt_version").ifEmpty { "2.5.0" }
         obfs = obj.string("obfs").ifEmpty { "unified" }
-        hashes=obj.array("hashes").strings().take(6).map(VkCallHash::strip).filter { it.isNotEmpty() }
+        hashes=obj.array("hashes").strings().take(6).map(CallHash::strip).filter { it.isNotEmpty() }
         workers=normalizeWorkers(if(obj.contains("workers")) obj.int("workers") else 18)
         return obfs in listOf("audio","video","unified") && vkAnonPath in listOf("vkcalls","legacy","auto_js") &&
             captchaMode in listOf("auto","wv","rjs") && turnTransport in listOf("udp","tcp","tcp_tls") &&
@@ -90,11 +90,11 @@ class Csqtt:Qwdtt() {
     override fun privateConfig(port:Int,udpPort:Int,credentials:CarrierBridgeCredentials):JsonObject {
         require(server.isNotBlank() && serverPort in 1..65535)
         require(password.isNotEmpty() && (password+deviceId).none { it=='|' || it=='\n' || it=='\r' })
-        require(hashSource in listOf("auto","auto_js") || hashes.isNotEmpty()) { "Добавьте хеши VK в профиль или выберите автоматический источник" }
-        require(deviceId.isNotEmpty() && (hashSource in listOf("auto","auto_js") || hashes.size in 1..6) && hashes.distinct().size==hashes.size)
+        require(hashSource == "auto_js" || hashes.isNotEmpty()) { "Добавьте хеши звонков в профиль" }
+        require(deviceId.isNotEmpty() && (hashSource == "auto_js" || hashes.size in 1..6) && hashes.distinct().size==hashes.size)
         require(hashes.all { h -> h.length>=16 && h.none { it==',' || it=='|' || it.isWhitespace() } })
         require(workers == normalizeWorkers(workers) && obfs in listOf("audio","video","unified"))
-        // The editor validates before the linked account supplies its launch-only token.
+        // The editor validates before the launch supplies a launch-only token.
         return exportToJson().also {
             // Like TunnelService in 2.5.0: every launch owns a new server session.
             it["generation"]=generation.updateAndGet { previous -> maxOf(previous+1,System.currentTimeMillis()/1000) }

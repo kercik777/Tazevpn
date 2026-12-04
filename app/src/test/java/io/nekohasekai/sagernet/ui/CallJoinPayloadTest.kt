@@ -4,10 +4,10 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
-class VkTurnPayloadTest {
+class CallJoinPayloadTest {
     @Test fun payloadMatchesQwdttStdinFieldNames() {
         val hash="abcdefghijklmnop"
-        val wire=VkTurnPayload.encode(hash,"""{"username":"turn-user","credential":"turn-pass","urls":["turn:relay.example:3478?transport=udp"]}""")!!
+        val wire=CallJoinPayload.encode(hash,"""{"username":"turn-user","credential":"turn-pass","urls":["turn:relay.example:3478?transport=udp"]}""")!!
         assertEquals(hash,wire.substringBefore('|'))
         val json=JSONObject(String(java.util.Base64.getDecoder().decode(wire.substringAfter('|')),Charsets.UTF_8))
         assertEquals("turn-user",json.getString("u"))
@@ -16,7 +16,7 @@ class VkTurnPayloadTest {
         assertFalse(wire.contains("turn-pass"))
     }
     @Test fun missingCredentialsAndNonTurnUrlsAreRejected() {
-        assertNull(VkTurnPayload.encode("abcdefghijklmnop","""{"username":"u","credential":"","urls":["turn:relay:3478"]}"""))
-        assertNull(VkTurnPayload.encode("abcdefghijklmnop","""{"username":"u","credential":"p","urls":["https://evil.example"]}"""))
+        assertNull(CallJoinPayload.encode("abcdefghijklmnop","""{"username":"u","credential":"","urls":["turn:relay:3478"]}"""))
+        assertNull(CallJoinPayload.encode("abcdefghijklmnop","""{"username":"u","credential":"p","urls":["https://evil.example"]}"""))
     }
 }

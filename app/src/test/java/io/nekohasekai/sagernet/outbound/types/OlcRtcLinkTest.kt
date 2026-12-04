@@ -5,7 +5,7 @@ import org.junit.Test
 
 class OlcRtcLinkTest {
     @Test fun ghostlaneCallLinksKeepTheProviderAndRoom() {
-        val providers = mapOf("vkcalls" to "https://vk.com/call/join/test", "mtslink" to "https://my.mts-link.ru/j/test")
+        val providers = mapOf("mtslink" to "https://my.mts-link.ru/j/test", "dion" to "https://dion.example/j/test")
         for ((provider, room) in providers) {
             val link = "olcrtc://$provider?vp8channel@$room#" + "a".repeat(64)
             val profile = OlcRtc()

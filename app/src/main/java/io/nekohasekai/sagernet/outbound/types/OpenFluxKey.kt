@@ -18,10 +18,10 @@ class OpenFluxKey:Outbound("openfluxkey"),NativeCarrier {
     companion object {
         const val PREFIX="openflux://import"
         /** The bridge's transports (bridge/mobile.go buildTransport), "script" aside: it needs the fork's script packages. */
-        val TRANSPORTS=listOf("yandex","volga","max","boards","mailru","mts","telemost","cupsonline","avito","yandex_multistream")
+        val TRANSPORTS=listOf("yandex","volga","boards","mailru","mts","telemost","cupsonline","avito","yandex_multistream")
         /** openflux-app turns end-to-end encryption off for these: their carriers cannot hold it. */
         private val NO_E2E=listOf("mailru","boards","telemost","cupsonline","avito")
-        private val KEYS=listOf("transport","doc_url","doc_urls","key_token","control_url","e2e_encryption","max_token","max_uid","mtu")
+        private val KEYS=listOf("transport","doc_url","doc_urls","key_token","control_url","e2e_encryption","mtu")
     }
 
     private fun docUrls()=(listOf(data.string("doc_url"))+data.array("doc_urls").strings()).filter { it.isNotBlank() }
@@ -40,7 +40,6 @@ class OpenFluxKey:Outbound("openfluxkey"),NativeCarrier {
     private fun valid():Boolean {
         val transport=data.string("transport")
         if(transport !in TRANSPORTS) return false
-        if(transport=="max") return data.string("max_token").isNotBlank() && data.int("max_uid")!=0
         val docs=docUrls()
         return docs.isNotEmpty() && docs.all { address ->
             runCatching { LinkParser.parse(address) }.getOrNull()?.let { it.isValid && it.scheme=="https" && it.host.isNotEmpty() }==true
@@ -65,7 +64,7 @@ class OpenFluxKey:Outbound("openfluxkey"),NativeCarrier {
     /** The link the fork's control plane and app write: the same fields, base64url without padding. */
     override fun exportToLink():String {
         val payload=jsonObjectOf("name" to name,"mode" to "key")
-        for(key in listOf("control_url","key_token","doc_url","doc_urls","transport","e2e_encryption","max_token","max_uid"))
+        for(key in listOf("control_url","key_token","doc_url","doc_urls","transport","e2e_encryption"))
             if(data.contains(key)) payload[key]=data[key]!!
         return "$PREFIX?data="+Base64Strict.encode(payload.toCompact().toByteArray(Charsets.UTF_8),urlSafe=true,padding=false)
     }

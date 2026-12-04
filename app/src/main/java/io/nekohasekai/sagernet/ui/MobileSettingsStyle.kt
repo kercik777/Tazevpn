@@ -36,7 +36,6 @@ object MobileSettingsStyle {
                 if(fragment is SettingsPreferenceFragment && preference !is PreferenceCategory) {
                     val icon=when {
                         preference.key=="qmobileLogs" -> tkm.vitamin.vpn.R.drawable.ic_mobile_logs
-                        preference.key=="qmobileVkRelay" -> tkm.vitamin.vpn.R.drawable.ic_mobile_server
                         preference.key=="qmobileTun" -> tkm.vitamin.vpn.R.drawable.ic_mobile_tun
                         preference.key=="qmobileCore" -> tkm.vitamin.vpn.R.drawable.ic_mobile_core
                         preference.key=="settingsBackup" -> tkm.vitamin.vpn.R.drawable.ic_mobile_backup
@@ -94,7 +93,7 @@ object MobileSettingsStyle {
             iconFrame?.visibility=if(!category && preference?.icon!=null) View.VISIBLE else View.GONE
             // Only change the view here: preference setters notify the adapter while
             // onChildViewAttachedToWindow can still be inside RecyclerView layout.
-            val warning=preference?.key == "updateCurrentVersion" || preference?.key == "sharingInstructions" || preference?.key == "vkRelayAutoWarning" || preference?.key == "providerJsonWarning" || preference?.key?.startsWith("providerWarning") == true
+            val warning=preference?.key == "updateCurrentVersion" || preference?.key == "sharingInstructions" || preference?.key == "providerJsonWarning" || preference?.key?.startsWith("providerWarning") == true
             if(category) {
                 view.minimumHeight=0
                 view.setPadding(view.paddingLeft,(4*density).toInt(),view.paddingRight,(2*density).toInt())
@@ -112,7 +111,7 @@ object MobileSettingsStyle {
                     widget?.addView(android.widget.ImageButton(list.context).apply {
                         tag="socks-copy";contentDescription=list.context.getString(tkm.vitamin.vpn.R.string.action_copy)
                         setImageResource(tkm.vitamin.vpn.R.drawable.ic_mobile_clipboard)
-                        imageTintList=if(preference?.key == "vkRelayAccount" && preference.icon is androidx.core.graphics.drawable.RoundedBitmapDrawable) null else dimmedWhenDisabled(accent)
+                        imageTintList=dimmedWhenDisabled(accent)
                         setBackgroundColor(Color.TRANSPARENT)
                         setOnClickListener {
                             val value=if(preference?.key=="inbound_user") tkm.vitamin.vpn.database.DataStore.inboundUser else tkm.vitamin.vpn.database.DataStore.inboundPass
@@ -134,9 +133,7 @@ object MobileSettingsStyle {
             styledBackgrounds[view] = view.background
             view.findViewById<android.widget.ImageView>(android.R.id.icon)?.apply {
                 visibility=if(preference?.icon!=null) View.VISIBLE else View.GONE
-                imageTintList=if(preference?.key == "vkRelayAccount" && preference.icon is androidx.core.graphics.drawable.RoundedBitmapDrawable) null
-                    // A solid mark would stand out among the outlined icons.
-                    else android.content.res.ColorStateList.valueOf(if(preference?.key?.startsWith("qmobileVk")==true && !MobileStyle.pastel) androidx.core.graphics.ColorUtils.blendARGB(MobilePalette.text,MobilePalette.muted,.5f) else accent)
+                imageTintList=android.content.res.ColorStateList.valueOf(accent)
                 // Each icon in its own small plate.
                 layoutParams=layoutParams.apply { width=(38*density).toInt(); height=(38*density).toInt() }
                 setPadding((8*density).toInt(),(8*density).toInt(),(8*density).toInt(),(8*density).toInt())

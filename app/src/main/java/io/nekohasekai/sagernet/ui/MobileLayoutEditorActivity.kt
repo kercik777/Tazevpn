@@ -79,7 +79,7 @@ object MobileHomeLayout {
         set(value) = store.putString("qmobileScrollParts", value.sorted().joinToString(","))
     /** A smaller connect button, or lower switches. */
     var compactControl: Boolean
-        get() = store.getBoolean("qmobileCompactControl", false)
+        get() = store.getBoolean("qmobileCompactControl", true)
         set(value) = store.putBoolean("qmobileCompactControl", value)
     var compactTiles: Boolean
         get() = store.getBoolean("qmobileCompactTiles", false)
@@ -103,5 +103,15 @@ object MobileHomeLayout {
         get() = store.getString("qmobileHiddenTiles").orEmpty().split(',').filter { it in QUICK_TILES }.toSet()
         set(value) = store.putString("qmobileHiddenTiles", QUICK_TILES.filter { it in value }.joinToString(","))
     fun tileSize() = if (compactTiles) 40 else 48
+
+    /**
+     * Hidden for now, not deleted: the home screen shows the built-in subscription alone, so the chip with its name
+     * and the add button takes room for nothing. The add button, the import buttons and the add menu go with it.
+     */
+    const val SHOW_GROUP_CHIP = false
+    const val SHOW_ADD = false
+
+    /** The subscription's heading (its name, the update time and its buttons); its actions live in the quick menu. */
+    const val SHOW_GROUP_HEADER = false
     fun orbSize(new: Boolean) = if (compactControl) 148 else if (new) 190 else 188
 }

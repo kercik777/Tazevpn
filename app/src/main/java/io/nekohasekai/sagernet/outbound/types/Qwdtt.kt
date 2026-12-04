@@ -47,7 +47,7 @@ open class Qwdtt : Outbound("qwdtt"), tkm.vitamin.vpn.bg.carrier.NativeCarrier {
     var wdttLink=false
     var wdttWgPort=56001
     var wdttLocalPort=9000
-    /** The VK calls this profile joins; null with automatic hashes, which come from the account per launch. */
+    /** The calls this profile joins; null without hashes of its own. */
     internal fun vkCallKey()=hashes.sorted().takeIf { hashSource!="auto" && hashSource!="auto_js" && it.isNotEmpty() }
     internal fun probeSessionKey() =
         if (carrierKind == CarrierKind.MRTT) mrttSessionKey(server, password, deviceId)
@@ -70,7 +70,7 @@ open class Qwdtt : Outbound("qwdtt"), tkm.vitamin.vpn.bg.carrier.NativeCarrier {
         password=if(obj.contains("password")) obj.string("password") else obj.string("pass")
         val h=if(obj.contains("hashes")) "hashes" else "vkHashes"
         val items=if(obj.isArray(h)) obj.array(h).strings() else listOf(obj.string(h))
-        hashes=items.flatMap { it.split(Regex("[,\\s]+")) }.map(VkCallHash::strip).filter { it.isNotBlank() }.distinct().take(MAX_HASHES)
+        hashes=items.flatMap { it.split(Regex("[,\\s]+")) }.map(CallHash::strip).filter { it.isNotBlank() }.distinct().take(MAX_HASHES)
         mode=when(val m=obj.string("mode").lowercase().ifEmpty { runCatching { tkm.vitamin.vpn.database.DataStore.relayDefaultQwdttMode }.getOrDefault("wg") }) {
             "raw","rawtun" -> "raw"; "","wg","vpn","socks" -> "wg"; else -> m }
         val rawKey=listOf("raw_port", "rawPort", "raw").firstOrNull(obj::isNumber)
@@ -157,8 +157,8 @@ open class Qwdtt : Outbound("qwdtt"), tkm.vitamin.vpn.bg.carrier.NativeCarrier {
         require(server.isNotBlank() && serverPort in 1..65535 && rawPort in 1..65535)
         require(password.isNotEmpty() && password.none { it=='|' || it=='\n' || it=='\r' })
         require(deviceId.isNotEmpty() && deviceId.none { it=='|' || it=='\n' || it=='\r' })
-        require(hashSource == "auto" || hashes.isNotEmpty()) { "Добавьте хеши VK в профиль или выберите автоматический источник" }
-        require((hashSource == "auto" || hashes.size in 1..MAX_HASHES) && workers in 1..MAX_WORKERS)
+        require(hashes.isNotEmpty()) { "Добавьте хеши звонков в профиль" }
+        require(hashes.size in 1..MAX_HASHES && workers in 1..MAX_WORKERS)
         require(mode in listOf("raw","wg") && obfs in listOf("audio","video"))
         require(vkAnonPath in listOf("vkcalls","legacy") && captchaMode in listOf("auto","wv","rjs"))
         return exportToJson().also {

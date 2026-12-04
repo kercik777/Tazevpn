@@ -4,14 +4,14 @@ import tkm.vitamin.vpn.outbound.json.JsonInput
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class VkCallHashTest {
+class CallHashTest {
     private val hash = "abcDEF123_-xyz789"
 
     @Test fun callLinksBecomeHashesLikeTheOriginalApps() {
         for (link in listOf(
             "https://vk.com/call/join/$hash", "http://m.vk.ru/call/join/$hash", "HTTPS://VK.RU/call/join/$hash",
             "vk.com/call/join/$hash", "m.vk.com/call/join/$hash/", "https://vk.com/call/join/$hash?from=chat#x", "  $hash  ",
-        )) assertEquals(link, hash, VkCallHash.strip(link))
+        )) assertEquals(link, hash, CallHash.strip(link))
     }
 
     @Test fun profilesAcceptFullCallLinks() {

@@ -318,8 +318,6 @@ class UiTourTest {
         },
         "routing-settings" to { screen("tkm.vitamin.vpn.ui.settings.RoutingSettingsFragment") },
         "logs" to { main(R.id.nav_settings); tap(R.string.qmobile_logs) },
-        "vk" to { open(VkRelayActivity::class.java) },
-        "vk-hashes" to { open(VkHashesActivity::class.java) },
         "happ-profile" to { open(ProviderRouteActivity::class.java) },
         "provider-routing" to { val (group, _) = fixtures(); open(ProviderRoutingActivity::class.java) { putExtra("groupId", group.id) } },
         "route-profile" to { RouteManager.ensureDefault(); open(RouteProfileActivity::class.java) { putExtra(RouteProfileActivity.EXTRA_PROFILE_ID, RouteManager.current().id) } },

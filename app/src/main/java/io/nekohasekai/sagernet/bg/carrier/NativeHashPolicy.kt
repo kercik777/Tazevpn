@@ -7,58 +7,28 @@ import tkm.vitamin.vpn.outbound.types.Mrtt
 import tkm.vitamin.vpn.outbound.OutboundFactory
 
 object NativeHashPolicy {
-    /** All three clients can share the qWDTT account binding. CSQTT also accepts a link's own token. */
+    /** The clients that could take their call hashes from an account. */
     fun supportsAutomatic(profile: Qwdtt) = profile.type in listOf("qwdtt", "csqtt", "mrtt", "wdttplus")
 
-    fun applyDefaultSource(profile: Qwdtt, source: String?) {
-        if (!supportsAutomatic(profile) || profile.hashSourceChosen) return
-        profile.hashSource = if (source == "auto") "auto" else "manual"
-        profile.hashSourceChosen = true
-    }
-
-    /** A launch-only copy keeps account calls out of stored profiles, exports and subscriptions. */
-    fun runtimeProfile(profile: Qwdtt, obtainHashes: (Int) -> List<String>): Qwdtt =
-        runtimeProfile(profile, obtainHashes) { VkRelayAccount.tokenForCalls() }
-
-    internal fun runtimeProfile(profile: Qwdtt, obtainHashes: (Int) -> List<String>, obtainToken: () -> String): Qwdtt =
-        runtimeProfile(profile, emptyList(), obtainHashes, obtainToken)
-
-    /** [picked]: the created hashes chosen for this server; none chosen takes the first ones and creates what is missing. */
-    internal fun runtimeProfile(profile: Qwdtt, picked: List<String>, obtainHashes: (Int) -> List<String>, obtainToken: () -> String): Qwdtt {
+    /**
+     * The profile as it is launched. No account is bound any more, so a profile that asked one for hashes or a token
+     * must carry its own: "auto" becomes "manual" with the hashes it has, and a missing one stops the launch with a
+     * message instead of a sign-in.
+     */
+    fun runtimeProfile(profile: Qwdtt): Qwdtt {
         if (!supportsAutomatic(profile)) return profile
-        // MAX and Jitsi have no VK hashes; MRTT's Auto JS is its own launch-only token, as in CSQTT.
+        // Jitsi has no call hashes.
         if(profile is Mrtt && profile.transport!="vk") return profile
-        if(profile is Mrtt && profile.hashSource=="auto_js") {
-            if(profile.vkAccessToken.isNotBlank()) return profile
-            val copy=Mrtt()
-            check(copy.parseFromJson(profile.exportToJson()))
-            copy.vkAccessToken=obtainToken()
-            check(copy.vkAccessToken.isNotBlank() && copy.vkAccessToken.length<=4096 && copy.vkAccessToken.none { it.isWhitespace() }) { "Не удалось получить токен привязанного аккаунта VK" }
-            return copy
-        }
-        if(profile is Csqtt && profile.hashSource=="auto_js") {
-            if(profile.vkAccessToken.isNotBlank()) return profile
-            val copy=Csqtt()
-            check(copy.parseFromJson(profile.exportToJson()))
-            copy.vkAccessToken=obtainToken()
-            check(copy.vkAccessToken.isNotBlank() && copy.vkAccessToken.length<=4096 && copy.vkAccessToken.none { it.isWhitespace() || it.isISOControl() }) {
-                "Не удалось получить токен привязанного аккаунта VK"
-            }
-            return copy
+        if(profile.hashSource=="auto_js") {
+            val token = when(profile) { is Mrtt -> profile.vkAccessToken; is Csqtt -> profile.vkAccessToken; else -> "" }
+            check(token.isNotBlank()) { "Профиль ждёт токен от аккаунта VK, а привязка аккаунта удалена: укажите токен в профиле" }
+            return profile
         }
         if (profile.hashSource != "auto") return profile
+        check(profile.hashes.isNotEmpty()) { "Профиль ждёт хеши звонков от аккаунта VK, а привязка аккаунта удалена: укажите хеши в профиле" }
         val copy = OutboundFactory.newByType(profile.type) as Qwdtt
         check(copy.parseFromJson(profile.exportToJson()))
-        val slots = profile.hashSlots
-        val count = (if(profile is Csqtt) (copy.workers+9)/10 else (copy.workers+26)/27).coerceIn(1, slots)
-        val hashes = picked.take(slots).ifEmpty { obtainHashes(count) }
-        check((picked.isNotEmpty() || hashes.size == count) && hashes.isNotEmpty() && hashes.distinct().size == hashes.size && hashes.all {
-            it.matches(Regex("[A-Za-z0-9_-]{16,512}"))
-        }) { "VK не вернул необходимые хеши звонков" }
-        copy.hashes = hashes.toList()
         copy.hashSource = "manual"
-        // Fewer chosen hashes than the workers were set for carry only what each hash can take.
-        if (picked.isNotEmpty() && copy !is WdttPlus) copy.workers = copy.workers.coerceAtMost(hashes.size * if (copy is Csqtt) 10 else 27)
         return copy
     }
 
@@ -104,7 +74,7 @@ object NativeHashPolicy {
             if(incoming is Mrtt && it is Mrtt) {
                 incoming.turnTransport=it.turnTransport;incoming.srtpMode=it.srtpMode;incoming.vkAnonPath=it.vkAnonPath
                 incoming.fingerprint=it.fingerprint;incoming.clientIds=it.clientIds;incoming.customTurnIps=it.customTurnIps
-                incoming.mtu=it.mtu;incoming.jitsiWorkers=it.jitsiWorkers;incoming.transport=it.transport;incoming.maxGroup=it.maxGroup
+                incoming.mtu=it.mtu;incoming.jitsiWorkers=it.jitsiWorkers;incoming.transport=it.transport
                 if(incoming.vkAccessToken.isBlank()) incoming.vkAccessToken=it.vkAccessToken
             }
             if(incoming is WdttPlus && it is WdttPlus) {

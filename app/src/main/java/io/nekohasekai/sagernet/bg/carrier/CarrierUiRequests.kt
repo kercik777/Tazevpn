@@ -20,7 +20,7 @@ internal object CarrierUiRequests {
             val lock=access.channel.lock()
             try { block() } finally { lock.release() }
         }
-    fun post(id: String,url: String,turn: Boolean=false,tokenState: String?=null,onlyIfIdle: Boolean=false,automatic: Boolean=false,client: String="qwdtt"): Boolean {
+    fun post(id: String,url: String,turn: Boolean=false,onlyIfIdle: Boolean=false,automatic: Boolean=false,client: String="qwdtt"): Boolean {
         var previousId: String? = null
         val posted = locked {
             val previous=runCatching { JSONObject(String(file().readFully(),Charsets.UTF_8)) }.getOrNull()
@@ -31,7 +31,6 @@ internal object CarrierUiRequests {
             val json=JSONObject().put("id",id).put("url",url).put("turn",turn).put("automatic",automatic).put("client",client)
                 .put("ownerPid",android.os.Process.myPid())
                 .put("expires",System.currentTimeMillis()+if(automatic) NativeCaptchaPolicy.automaticTimeout(client) else 5*60_000L)
-            if(tokenState!=null) json.put("tokenState",tokenState)
             val store=file();val out=store.startWrite()
             try { out.write(json.toString().toByteArray(Charsets.UTF_8));store.finishWrite(out) }
             catch(error: Throwable) { store.failWrite(out);throw error }
@@ -50,15 +49,15 @@ internal object CarrierUiRequests {
                 return@runCatching
             if(pending()?.getStringExtra("id")!=id) return@runCatching
             val manager=app.getSystemService(android.app.NotificationManager::class.java)
-            val channel="vk-confirmation"
+            val channel="connection-confirmation"
             if(android.os.Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(
-                android.app.NotificationChannel(channel,"Подтверждение VK",android.app.NotificationManager.IMPORTANCE_DEFAULT))
+                android.app.NotificationChannel(channel,"Подтверждение подключения",android.app.NotificationManager.IMPORTANCE_DEFAULT))
             val intent=Intent(app,MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val click=android.app.PendingIntent.getActivity(app,notificationId,intent,
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-            manager.notify(notificationId,NotificationCompat.Builder(app,channel).setSmallIcon(R.drawable.ic_mobile_vk)
-                .setContentTitle("Rawline · VK").setContentText("Откройте приложение для подтверждения подключения")
+            manager.notify(notificationId,NotificationCompat.Builder(app,channel).setSmallIcon(R.drawable.ic_baseline_vpn_key_24)
+                .setContentTitle(app.getString(R.string.app_name)).setContentText("Откройте приложение для подтверждения подключения")
                 .setContentIntent(click).setAutoCancel(true).build())
         }
         return true
@@ -82,7 +81,6 @@ internal object CarrierUiRequests {
             .putExtra("turn",json.optBoolean("turn"))
             .putExtra("automatic",json.optBoolean("automatic"))
             .putExtra("client",json.optString("client","qwdtt"))
-            .apply { json.optString("tokenState").takeIf { it.isNotEmpty() }?.let { putExtra("tokenState",it) } }
     }.getOrNull() }
     fun clear(id: String) {
         // Called while a request finishes on any thread; a failed lock must never end the VPN process.

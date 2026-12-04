@@ -4,7 +4,7 @@ import org.json.JSONObject
 import org.json.JSONArray
 
 /** Same private TURN_CREDS protocol as qWDTT; credentials never enter logs or profiles. */
-internal object VkTurnPayload {
+internal object CallJoinPayload {
     fun encode(hash: String, json: String): String? = runCatching {
         require(hash.matches(Regex("[A-Za-z0-9_-]{16,512}")) && json.length<=12000)
         val input=JSONObject(json)

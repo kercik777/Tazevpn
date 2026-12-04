@@ -22,7 +22,7 @@ class Freeturn : Outbound("freeturn"), NativeCarrier {
     override val carrierKind get() = if (tunnelMode == "tcp") CarrierKind.FREETURN_TCP else CarrierKind.FREETURN
 
     @JvmField var provider = "vk"
-    /** "auto": the linked VK account's call, made when connecting; "manual": the links below. */
+    /** Kept for imported profiles; only "manual" (the links below) works. */
     @JvmField var hashSource = "manual"
     @JvmField var links = ""
     @JvmField var threads = DEFAULT_THREADS
@@ -51,15 +51,6 @@ class Freeturn : Outbound("freeturn"), NativeCarrier {
 
     /** A bare hash from the hash screen is a call link too. */
     private fun linkList() = callLinks(links)
-
-    /** A launch-only copy, as for qWDTT: account calls stay out of stored profiles, exports and subscriptions. */
-    fun withCalls(hashes: List<String>): Freeturn {
-        val copy = Freeturn()
-        check(copy.parseFromJson(exportToJson()))
-        copy.links = hashes.joinToString("\n") { CALL_LINK + it }
-        copy.hashSource = "manual"
-        return copy
-    }
 
     private fun isValid() = server.isNotEmpty() && Hosts.normalizeHost(server, false) != null && serverPort in 1..65535 &&
         provider in listOf("vk", "direct") && relayTransport in listOf("tcp", "udp") && tunnelMode in listOf("udp", "tcp") &&
@@ -143,7 +134,7 @@ class Freeturn : Outbound("freeturn"), NativeCarrier {
     /** config.ClientJSON of the core: its decoder refuses unknown fields, so only these reach it. */
     override fun privateConfig(port: Int, udpPort: Int, credentials: CarrierBridgeCredentials): JsonObject {
         require(isValid()) { "Проверьте параметры профиля FreeTurn" }
-        require(provider == "direct" || hashSource == "auto" || linkList().isNotEmpty()) { "Добавьте ссылку на звонок VK в профиль" }
+        require(provider == "direct" || linkList().isNotEmpty()) { "Добавьте ссылку на звонок в профиль" }
         require(wgConfig.isEmpty() || wgConfig.contains("[Interface]", true)) { "Проверьте конфигурацию WireGuard или AmneziaWG" }
         val tcp = tunnelMode == "tcp"
         val tunnel = !tcp && wgConfig.isNotEmpty()

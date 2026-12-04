@@ -310,7 +310,7 @@
     <string name="navigation_back">Назад</string>
     <string name="navigation_close">Закрыть</string>
     <string name="navigation_cancel_selection">Отменить выбор</string>
-    <string name="action_auto_selector">Автовыбор</string>
+    <string name="action_auto_selector">Авто-Выбор</string>
     <string name="action_direct">Прямое</string>
     <string name="action_masque">MASQUE</string>
     <string name="action_openconnect">OpenConnect</string>
@@ -1750,9 +1750,9 @@
     <string name="provider_routing_proxy_ips">IP через прокси</string>
     <string name="provider_routing_block_sites">Блокируемые домены</string>
     <string name="provider_routing_block_ips">Блокируемые IP</string>
-    <string name="qmobile_vk_authorizing">Авторизация VK…</string>
-    <string name="qmobile_vk_captcha">Подтверждение VK…</string>
-    <string name="qmobile_vk_waiting">Ожидание VK…</string>
+    <string name="qmobile_native_authorizing">Авторизация…</string>
+    <string name="qmobile_native_captcha">Подтверждение…</string>
+    <string name="qmobile_native_waiting">Ожидание…</string>
     <string name="qmobile_reconnecting">Переподключение…</string>
     <string name="wg_obfs_settings">Обфускация</string>
     <string name="wg_obfs_type">Обфускатор</string>

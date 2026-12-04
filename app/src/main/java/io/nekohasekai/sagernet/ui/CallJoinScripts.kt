@@ -1,7 +1,7 @@
 // Adapted from SpaceNeuroX/proxy-turn-vk-android a296c57 (GPL-3.0).
 package tkm.vitamin.vpn.ui
 
-internal object VkTurnScripts {
+internal object CallJoinScripts {
     fun joinUrlCandidates(hash: String): List<String> = listOf(
         "https://m.vk.ru/call/join/$hash",
         "https://vk.ru/call/join/$hash",
@@ -11,8 +11,8 @@ internal object VkTurnScripts {
 
     const val INTERCEPTOR = """
         (function() {
-            if (window.__wdtt_vk_auth_installed) return;
-            window.__wdtt_vk_auth_installed = true;
+            if (window.__rawline_call_join_installed) return;
+            window.__rawline_call_join_installed = true;
 
             function tryEmitTurnServer(data) {
                 if (!data) return;
@@ -22,7 +22,7 @@ internal object VkTurnScripts {
                 }
                 if (ts && ts.username && ts.credential && ts.urls) {
                     window.__rawlineTurnServer=JSON.stringify(ts);
-                    if(window.RawlineVkTurn) window.RawlineVkTurn.postMessage(JSON.stringify(ts));
+                    if(window.RawlineCallJoin) window.RawlineCallJoin.postMessage(JSON.stringify(ts));
                 }
             }
 

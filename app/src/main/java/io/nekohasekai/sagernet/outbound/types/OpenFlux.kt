@@ -18,7 +18,7 @@ class OpenFlux:Outbound("openflux"),NativeCarrier {
 
     companion object {
         const val PREFIX="openflux://v1/"
-        /** share.knownTypes; MAX (oneme) belongs to one account and is never shared. */
+        /** share.knownTypes. */
         val TYPES=listOf("yandex","vyandex","boards","mailru","cupsonline","avito","telemost","direct")
         /** Carriers the phpbox stream mode rides. */
         val STREAM_TYPES=listOf("cupsonline","mailru")

@@ -775,7 +775,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 val pinnedServers=pinnedProfiles().also { pinnedProfileIds=it }
                 val groups=GroupRepo.all().sortedBy { if(it.id in pinned) 0 else 1 }.map {
                     // Pinned servers lead their group; the rest keep the group's order.
-                    it to if(it.id==focusedGroup) SagerDatabase.proxyDao.getByGroup(it.id).sortedBy { profile -> if(profile.id in pinnedServers) 0 else 1 } else emptyList()
+                    it to if(it.id==focusedGroup) SagerDatabase.proxyDao.getByGroup(it.id).sortedBy { profile -> if(profile.type=="autoselector") 0 else if(profile.id in pinnedServers) 1 else 2 } else emptyList()
                 }.filterNot { (group,profiles) ->
                     false
                 }
@@ -842,21 +842,34 @@ class MobileHomeFragment : ToolbarFragment() {
                 }
                 val extended=extendedTiles()
                 homeTitle=null;modeSwitches=emptyMap();groupChip=null
+                // The subscription's own actions: its heading is not shown, so the list keeps the room.
+                val subscriptionShown=groups.firstOrNull { it.first.id==focusedGroup }
+                fun subscriptionItems(popup: androidx.appcompat.widget.PopupMenu, anchor: View) {
+                    val group=subscriptionShown?.first ?: return
+                    val ids=subscriptionShown.second.map { it.id }.toLongArray()
+                    if(group.isSubscription) popup.menu.add(R.string.qmobile_refresh).setOnMenuItemClickListener { SubscriptionClient.refreshGroup(group.id,false); true }
+                    popup.menu.add(R.string.qmobile_tests).setOnMenuItemClickListener { testMenu(ids,group.displayName(),group.id,true); true }
+                    popup.menu.add(R.string.qmobile_search).setOnMenuItemClickListener { searchGroup(group); true }
+                    popup.menu.add(R.string.qmobile_more).setOnMenuItemClickListener { groupMenu(group,anchor); true }
+                }
                 val settingsTile=headerIcon(R.drawable.ic_mobile_settings, getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }
                 val addTile=headerIcon(R.drawable.ic_mobile_add, getString(R.string.qmobile_add)) { addMenu(it) }
                 val hiddenTiles=MobileHomeLayout.hiddenTiles
                 val quick = if(extended) listOfNotNull(
                     if("mode" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_tun, getString(R.string.service_mode)) { modeMenu(it) },
                     if("route" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_route, getString(R.string.route_profile_quick_switch)) { routingMenu(it) },
-                    if("groups" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_subscriptions, getString(R.string.qmobile_manage_groups)) { subscriptionsMenu(it) },
+                    if("groups" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_more, getString(R.string.qmobile_more)) { anchor ->
+                        val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
+                        subscriptionItems(popup,anchor)
+                        popup.show()
+                    },
                 ) else emptyList()
-                // The new style has no tile bar: a corner menu reaches the same three menus, adding sits with the subscriptions.
+                // The new style has no tile bar: a corner menu reaches the same menus.
                 val quickMenu=if(!extended) headerIcon(R.drawable.ic_mobile_more, getString(R.string.qmobile_quick_menu)) { anchor ->
                     val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
                     popup.menu.add(R.string.service_mode).setOnMenuItemClickListener { modeMenu(anchor); true }
                     popup.menu.add(R.string.route_profile_quick_switch).setOnMenuItemClickListener { routingMenu(anchor); true }
-                    // The menu has a width limit: the long label was cut short.
-                    popup.menu.add(R.string.qmobile_groups_menu).setOnMenuItemClickListener { subscriptionsMenu(anchor); true }
+                    subscriptionItems(popup,anchor)
                     popup.show()
                 } else null
                 val tiles = if(quickMenu!=null) listOf(quickMenu, settingsTile) else if(extended) listOf(settingsTile) + quick else listOf(settingsTile, addTile)
@@ -887,8 +900,9 @@ class MobileHomeFragment : ToolbarFragment() {
                 if(!tilesBottom && !tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2))
                 // The subscription in use, as one card with a list behind it, and adding beside it.
                 val chipBottom=chipAtBottom() && !landscape
-                if(MobileHomeLayout.chipHidden) groupChip=null
-                val chipRow=if(MobileHomeLayout.chipHidden) null else LinearLayout(requireContext()).apply {
+                val chipShown=MobileHomeLayout.SHOW_GROUP_CHIP && !MobileHomeLayout.chipHidden
+                if(!chipShown) groupChip=null
+                val chipRow=if(!chipShown) null else LinearLayout(requireContext()).apply {
                     gravity=Gravity.CENTER_VERTICAL;setTag(R.id.home_part,"chip")
                     groupChip=text("",16f).apply {
                         setTypeface(typeface,Typeface.BOLD);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;gravity=Gravity.CENTER_VERTICAL
@@ -1175,7 +1189,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     },LinearLayout.LayoutParams(dp(40),dp(40)))
                     body.addView(identity,LinearLayout.LayoutParams(-1,-2))
                     body.addView(text(getString(R.string.qmobile_empty),14f).apply { gravity=Gravity.CENTER; setPadding(dp(16),dp(16),dp(16),dp(12)) })
-                    body.addView(imports,LinearLayout.LayoutParams(-1,dp(48)))
+                    if (MobileHomeLayout.SHOW_ADD) body.addView(imports,LinearLayout.LayoutParams(-1,dp(48)))
                 }
                 if(chipBottom && chipNear) chipRow?.let { body.addView(it,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) }) }
                 if (tilesBottom && tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
@@ -1325,14 +1339,16 @@ class MobileHomeFragment : ToolbarFragment() {
                         if (index >= 0) siblings.getOrNull(index + direction)?.let { selectGroup(it.id) }
                     }
                 }
-                title.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
-                if (MobileHomeLayout.chipHidden) title.addView(subscriptionAction(R.drawable.ic_mobile_add,getString(R.string.qmobile_add)) { addMenu(title) },LinearLayout.LayoutParams(dp(40),dp(48)))
-                if (group.isSubscription) title.addView(subscriptionAction(R.drawable.ic_mobile_refresh,getString(R.string.qmobile_refresh)) { SubscriptionClient.refreshGroup(group.id,false) }.apply { isEnabled=!SubscriptionClient.states.value.containsKey(group.id); alpha=1f;nextRefreshButtons[group.id]=this },LinearLayout.LayoutParams(dp(40),dp(48)))
-                title.addView(subscriptionAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_tests)) { testMenu(profiles.map { it.id }.toLongArray(),group.displayName(),group.id,true) },LinearLayout.LayoutParams(dp(40),dp(48)))
-                lateinit var more: ImageButton
-                more=subscriptionAction(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { groupMenu(group,more) }
-                title.addView(more,LinearLayout.LayoutParams(dp(40),dp(48)))
-                head.addView(title)
+                if (MobileHomeLayout.SHOW_GROUP_HEADER) {
+                    title.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
+                    if (MobileHomeLayout.SHOW_ADD && MobileHomeLayout.chipHidden) title.addView(subscriptionAction(R.drawable.ic_mobile_add,getString(R.string.qmobile_add)) { addMenu(title) },LinearLayout.LayoutParams(dp(40),dp(48)))
+                    if (group.isSubscription) title.addView(subscriptionAction(R.drawable.ic_mobile_refresh,getString(R.string.qmobile_refresh)) { SubscriptionClient.refreshGroup(group.id,false) }.apply { isEnabled=!SubscriptionClient.states.value.containsKey(group.id); alpha=1f;nextRefreshButtons[group.id]=this },LinearLayout.LayoutParams(dp(40),dp(48)))
+                    title.addView(subscriptionAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_tests)) { testMenu(profiles.map { it.id }.toLongArray(),group.displayName(),group.id,true) },LinearLayout.LayoutParams(dp(40),dp(48)))
+                    lateinit var more: ImageButton
+                    more=subscriptionAction(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { groupMenu(group,more) }
+                    title.addView(more,LinearLayout.LayoutParams(dp(40),dp(48)))
+                    head.addView(title)
+                }
                 // Which routing this subscription's servers run with, one line above its card and notes.
                 // As wide as its text, so a press lights the line itself and not the whole width of the card.
                 if (signature.route.isNotEmpty()) head.addView(text(signature.route,11f,muted).apply {
@@ -1346,34 +1362,34 @@ class MobileHomeFragment : ToolbarFragment() {
                 },LinearLayout.LayoutParams(-2,-2).apply { marginStart=heading.paddingStart + names.paddingStart;bottomMargin=dp(4) })
                 if (group.isSubscription && group.subOptions.showInfoCard) {
                     val quota=group.subInfo
-                    val traffic=LinearLayout(requireContext()).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(12),0,dp(12),dp(8)) }
-                    traffic.addView(iconAction(R.drawable.ic_mobile_info,getString(R.string.qmobile_subscription_info)) {
-                        val url = quota.webUrl.ifBlank { group.url }
-                        val uri = android.net.Uri.parse(url)
-                        if (uri.scheme == "https" || uri.scheme == "http") runCatching {
-                            startActivity(Intent(Intent.ACTION_VIEW, uri))
-                        }
-                    },LinearLayout.LayoutParams(dp(32),dp(32)))
-                    val bar=FrameLayout(requireContext()).apply { background=GradientDrawable().apply { setColor(toolbarColor); cornerRadius=dp(MobilePalette.rowDp).toFloat(); setStroke(1,MobilePalette.outline) } }
-                    var usage=getString(R.string.qmobile_quota_unknown)
+                    // The traffic bar only when the provider sends a quota: "unknown" is a row of nothing.
                     if (quota.valid && quota.hasQuota) {
+                        val traffic=LinearLayout(requireContext()).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(12),0,dp(12),dp(8)) }
+                        traffic.addView(iconAction(R.drawable.ic_mobile_info,getString(R.string.qmobile_subscription_info)) {
+                            val url = quota.webUrl.ifBlank { group.url }
+                            val uri = android.net.Uri.parse(url)
+                            if (uri.scheme == "https" || uri.scheme == "http") runCatching {
+                                startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            }
+                        },LinearLayout.LayoutParams(dp(32),dp(32)))
+                        val bar=FrameLayout(requireContext()).apply { background=GradientDrawable().apply { setColor(toolbarColor); cornerRadius=dp(MobilePalette.rowDp).toFloat(); setStroke(1,MobilePalette.outline) } }
                         val upload=quota.upload.coerceAtLeast(0); val download=quota.download.coerceAtLeast(0)
                         val bytes=if(download>Long.MAX_VALUE-upload) Long.MAX_VALUE else upload+download
                         val used=TrafficFormat.format(bytes)
                         val total=if(quota.total>0) TrafficFormat.format(quota.total) else "\u221e"
-                        usage="$used / $total"
+                        val usage="$used / $total"
+                        bar.addView(text(usage,11f).apply {
+                            gravity=Gravity.CENTER; setPadding(dp(6),dp(2),dp(6),dp(2))
+                            setSingleLine(true)
+                            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+                        },FrameLayout.LayoutParams(-1,-1))
+                        traffic.addView(bar,LinearLayout.LayoutParams(0,dp(28),1f).apply { marginStart=dp(8) })
+                        if (quota.supportUrl.isNotBlank()) traffic.addView(iconAction(R.drawable.ic_mobile_globe,getString(R.string.qmobile_subscription_info)) {
+                            val uri = android.net.Uri.parse(quota.supportUrl)
+                            if (uri.scheme == "https" || uri.scheme == "http") runCatching { startActivity(Intent(Intent.ACTION_VIEW,uri)) }
+                        },LinearLayout.LayoutParams(dp(32),dp(32)))
+                        head.addView(traffic)
                     }
-                    bar.addView(text(usage,11f).apply {
-                        gravity=Gravity.CENTER; setPadding(dp(6),dp(2),dp(6),dp(2))
-                        setSingleLine(true)
-                        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP)
-                    },FrameLayout.LayoutParams(-1,-1))
-                    traffic.addView(bar,LinearLayout.LayoutParams(0,dp(28),1f).apply { marginStart=dp(8) })
-                    if (quota.supportUrl.isNotBlank()) traffic.addView(iconAction(R.drawable.ic_mobile_globe,getString(R.string.qmobile_subscription_info)) {
-                        val uri = android.net.Uri.parse(quota.supportUrl)
-                        if (uri.scheme == "https" || uri.scheme == "http") runCatching { startActivity(Intent(Intent.ACTION_VIEW,uri)) }
-                    },LinearLayout.LayoutParams(dp(32),dp(32)))
-                    head.addView(traffic)
                     if (quota.expire > 0) head.addView(text(getString(R.string.qmobile_expiry,java.text.DateFormat.getDateInstance().format(java.util.Date(quota.expire*1000))),11f,muted).apply { setPadding(dp(14),0,dp(14),dp(8)) })
                     if (quota.announce.isNotBlank()) head.addView(text(quota.announce,12f,muted).apply {
                         setPadding(dp(14),0,dp(14),dp(10))
@@ -1604,9 +1620,9 @@ class MobileHomeFragment : ToolbarFragment() {
         val stage=if(testing && test.testCurrent) null else snapshot?.stage
         val caption=if(state == tkm.vitamin.vpn.bg.BaseService.State.Stopping) getString(R.string.stopping)
         else if(testing || state.canStop || state.connected) getString(when(stage) {
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.AUTHORIZING -> R.string.qmobile_vk_authorizing
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CAPTCHA -> R.string.qmobile_vk_captcha
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.WAITING_VK -> R.string.qmobile_vk_waiting
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.AUTHORIZING -> R.string.qmobile_native_authorizing
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CAPTCHA -> R.string.qmobile_native_captcha
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.WAITING_VK -> R.string.qmobile_native_waiting
             tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.RECONNECTING -> R.string.qmobile_reconnecting
             tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.PREPARING, tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CONNECTING -> R.string.qmobile_connecting
             else -> if(testing || currentTestArmed) R.string.qmobile_ping_checking else if(state.connected) R.string.qmobile_connected else R.string.qmobile_connecting

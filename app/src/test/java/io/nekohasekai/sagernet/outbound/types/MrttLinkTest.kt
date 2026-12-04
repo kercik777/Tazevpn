@@ -20,7 +20,7 @@ class MrttLinkTest {
         assertEquals("jitsi",link.transport)
     }
     @Test fun writesTheOriginalLinkByteForByte() {
-        assertEquals(jitsiLink,Mrtt.formatLink("vpn.example.com",46000,"abc123",emptyList(),"","","meet.example.org/room",6,"jitsi"))
+        assertEquals(jitsiLink,Mrtt.formatLink("vpn.example.com",46000,"abc123",emptyList(),"","meet.example.org/room",6,"jitsi"))
     }
     @Test fun sharingADeployedClientUpdatesOnlyThePeerPort() {
         val stale = "connect?v=2&host=vpn.example.com&peer=43000&password=a%2Bb&future=%2B"
@@ -29,15 +29,12 @@ class MrttLinkTest {
         assertEquals(stale.replace("peer=43000", "peer=43817"), Mrtt.decrypt(updated.removePrefix(Mrtt.SCHEME)))
         assertEquals(updated, Mrtt.withPeerPort(updated, 43817))
     }
-    @Test fun aLinkChoosesVkOrJitsiAndMaxStaysLocal() {
+    @Test fun aLinkChoosesVkOrJitsi() {
         val hash = "a".repeat(16)
-        val vk = Mrtt().apply { assertTrue(parseFromLink(Mrtt.formatLink("h.example",46000,"p",listOf(hash),"","","",0,""))) }
+        val vk = Mrtt().apply { assertTrue(parseFromLink(Mrtt.formatLink("h.example",46000,"p",listOf(hash),"","",0,""))) }
         assertEquals("vk",vk.transport); assertEquals(listOf(hash),vk.hashes)
         val jitsi = Mrtt().apply { assertTrue(parseFromLink(jitsiLink)) }
         assertEquals("jitsi",jitsi.transport)
-        // A hand-chosen MAX never enters the link's transport field.
-        jitsi.transport = "max"
-        assertEquals("",Mrtt.parseLink(jitsi.exportToLink())!!.transport)
     }
     @Test fun refusesWhatTheOriginalRefuses() {
         for(plain in listOf("connect?v=2&host=127.0.0.1&peer=1&password=p","connect?v=2&host=h&peer=70000&password=p","connect?v=1&host=h&peer=1&password=p",
@@ -46,17 +43,15 @@ class MrttLinkTest {
             assertNull(plain,Mrtt.parseLink(Mrtt.SCHEME+Mrtt.encrypt(plain)))
         assertNull(Mrtt.parseLink("csqtt://x"))
     }
-    @Test fun hashlessPanelLinkCanUseTheConfiguredSource() {
+    @Test fun aHashlessLinkStaysManual() {
         val hash = "fixture_hash_123456789"
         val empty = Mrtt().apply {
-            assertTrue(parseFromLink(Mrtt.formatLink("vpn.example.com", 56800, "fixture", emptyList(), "", "", "", 0, "vk")))
+            assertTrue(parseFromLink(Mrtt.formatLink("vpn.example.com", 56800, "fixture", emptyList(), "", "", 0, "vk")))
         }
         val explicit = Mrtt().apply {
-            assertTrue(parseFromLink(Mrtt.formatLink("vpn.example.com", 56800, "fixture", listOf(hash), "", "", "", 0, "vk")))
+            assertTrue(parseFromLink(Mrtt.formatLink("vpn.example.com", 56800, "fixture", listOf(hash), "", "", 0, "vk")))
         }
-        NativeHashPolicy.applyDefaultSource(empty, "auto")
-        NativeHashPolicy.applyDefaultSource(explicit, "auto")
-        assertEquals("auto", empty.hashSource)
+        assertEquals("manual", empty.hashSource)
         assertEquals("manual", explicit.hashSource)
         assertEquals(listOf(hash), explicit.hashes)
     }
@@ -78,7 +73,7 @@ class MrttLinkTest {
         assertEquals(listOf("ok"),parsed.map { it.name })
         assertEquals("mrtt",parsed.single().type)
     }
-    @Test fun hashesCanBeAppliedLikeOtherVkProfiles() {
+    @Test fun hashesCanBeAppliedLikeOtherCallProfiles() {
         val profile = Mrtt()
         assertTrue(tkm.vitamin.vpn.bg.carrier.NativeHashPolicy.supportsAutomatic(profile))
         assertTrue(profile is Qwdtt)

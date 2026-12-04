@@ -270,6 +270,8 @@ object GroupSort {
         val level: Int = 0,
         val number: Double = 0.0,
         val text: String = "",
+        /** An auto selector: it leads its group whatever the method and the direction. */
+        var pinned: Boolean = false,
     )
 
     /** Group.cpp SortRule. */
@@ -294,7 +296,7 @@ object GroupSort {
 
         fun keyOf(profile: ProxyEntity?): SortKey {
             if (profile == null) return SortKey(missing = true)
-            return when {
+            val key = when {
                 method == GroupSortMethod.BY_TYPE -> SortKey(text = profile.outbound.displayType())
                 method == GroupSortMethod.BY_NAME -> SortKey(text = profile.outbound.name)
                 method == GroupSortMethod.BY_ADDRESS -> SortKey(text = profile.outbound.displayAddress())
@@ -317,10 +319,13 @@ object GroupSort {
 
                 else -> SortKey()
             }
+            key.pinned = profile.type == tkm.vitamin.vpn.group.SubscriptionRefresh.AUTOSELECTOR
+            return key
         }
 
-        /** A profile that cannot be loaded goes last in either direction. */
+        /** An auto selector goes first, a profile that cannot be loaded last in either direction. */
         fun less(a: SortKey, b: SortKey): Boolean {
+            if (a.pinned != b.pinned) return a.pinned
             if (a.missing != b.missing) return b.missing
             return if (descending) ascending(b, a) else ascending(a, b)
         }

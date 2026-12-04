@@ -1,7 +1,6 @@
 package tkm.vitamin.vpn.outbound.types
 
 import tkm.vitamin.vpn.bg.carrier.CarrierBridgeCredentials
-import tkm.vitamin.vpn.bg.carrier.MaxAccount
 import tkm.vitamin.vpn.outbound.json.*
 import tkm.vitamin.vpn.outbound.link.*
 import java.security.MessageDigest
@@ -11,16 +10,14 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The MRTT transport: its own client over VK, MAX or Jitsi. Rules and numbers are those of the original app
- * (UiUtils.kt, WorkerCountPolicy.kt, TunnelManager.startTunnel). It shares the hash fields and the one VK binding
- * of the client with the other VK transports; a link carries VK or Jitsi, MAX is private data of this client.
+ * The MRTT transport: its own client over a call or a Jitsi room. Rules and numbers are those of the original app
+ * (UiUtils.kt, WorkerCountPolicy.kt, TunnelManager.startTunnel). It shares the hash fields with the other call
+ * transports; a link carries the call or the Jitsi transport.
  */
 class Mrtt:Qwdtt() {
     override val carrierKind get() = tkm.vitamin.vpn.bg.carrier.CarrierKind.MRTT
     var transport="vk"
     var vkAccessToken=""
-    /** A link's group; empty takes the bound one. */
-    var maxGroup=""
     var jitsiRoom=""
     var jitsiSeats=0
     var jitsiWorkers=DEFAULT_JITSI_WORKERS
@@ -30,8 +27,8 @@ class Mrtt:Qwdtt() {
     var clientIds="8202606,6287487"
     var mtu=1280
     init { type="mrtt";serverPort=46000;workers=18;turnTcp=false;obfs="unified" }
-    override fun displayType()="MRTT ("+when(transport) { "max" -> "MAX";"jitsi" -> "Jitsi";else -> "VK" }+")"
-    private val anyCount get()=hashSource=="auto_js" || transport=="max"
+    override fun displayType()="MRTT ("+(if(transport=="jitsi") "Jitsi" else "VK")+")"
+    private val anyCount get()=hashSource=="auto_js"
     override fun parseFromJson(obj:JsonObject):Boolean {
         if(obj.string("type")!="mrtt") return false
         val copy=obj.copy();copy["type"]="qwdtt"
@@ -40,7 +37,6 @@ class Mrtt:Qwdtt() {
         hashSource=obj.string("hash_source").takeIf { it in listOf("manual","auto","auto_js") } ?: "manual"
         transport=obj.string("transport").ifEmpty { "vk" }
         vkAccessToken=obj.string("vk_access_token")
-        maxGroup=obj.string("max_group").trim()
         jitsiRoom=obj.string("jitsi_room").trim().lowercase()
         jitsiSeats=if(obj.contains("jitsi_seats")) obj.int("jitsi_seats").coerceIn(0,MAX_JITSI_WORKERS) else 0
         jitsiWorkers=(if(obj.contains("jitsi_workers")) obj.int("jitsi_workers") else DEFAULT_JITSI_WORKERS).coerceIn(MIN_JITSI_WORKERS,MAX_JITSI_WORKERS)
@@ -51,36 +47,36 @@ class Mrtt:Qwdtt() {
         customTurnIps=obj.string("custom_turn_ips")
         mtu=if(obj.contains("mtu")) obj.int("mtu") else 1280
         obfs="unified"
-        hashes=obj.array("hashes").strings().take(MAX_HASHES).map(VkCallHash::strip).filter { it.isNotEmpty() }
+        hashes=obj.array("hashes").strings().take(MAX_HASHES).map(CallHash::strip).filter { it.isNotEmpty() }
         workers=normalizeWorkers(if(obj.contains("workers")) obj.int("workers") else 18,hashes.size,anyCount || hashSource=="auto")
-        return transport in listOf("vk","max","jitsi") && turnTransport in listOf("udp","tcp_tls") &&
+        return transport in listOf("vk","jitsi") && turnTransport in listOf("udp","tcp_tls") &&
             srtpMode in listOf("auto","wrap","dtls") && vkAnonPath in listOf("vkcalls","legacy") && captchaMode in listOf("auto","wv","rjs") &&
-            mtu in listOf(1280,1400,1500) && (maxGroup.isEmpty() || validMaxGroup(maxGroup)) && (jitsiRoom.isEmpty() || validJitsiRoom(jitsiRoom)) &&
+            mtu in listOf(1280,1400,1500) && (jitsiRoom.isEmpty() || validJitsiRoom(jitsiRoom)) &&
             vkAccessToken.length<=4096 && vkAccessToken.none(Char::isWhitespace)
     }
     override fun parseFromLink(link:String):Boolean {
         val decoded=parseLink(link) ?: return false
         val json=jsonObjectOf("type" to "mrtt","tag" to decoded.host,"server" to decoded.host,"server_port" to decoded.port,"password" to decoded.password,
-            "hashes" to JsonArray.of(*decoded.hashes.toTypedArray()),"vk_access_token" to decoded.token,"max_group" to decoded.maxGroup,
+            "hashes" to JsonArray.of(*decoded.hashes.toTypedArray()),"vk_access_token" to decoded.token,
             "jitsi_room" to decoded.jitsiRoom,"jitsi_seats" to decoded.jitsiSeats,
-            // The transport comes from the link, VK when it names none; MAX is chosen by hand here.
+            // The transport comes from the link, VK when it names none.
             "transport" to decoded.transport.ifEmpty { "vk" })
         when {
             decoded.token.isNotEmpty() -> json["hash_source"] = "auto_js"
-            decoded.hashes.isNotEmpty() || decoded.transport == "jitsi" || decoded.maxGroup.isNotEmpty() ->
+            decoded.hashes.isNotEmpty() || decoded.transport == "jitsi" ->
                 json["hash_source"] = "manual"
         }
         return parseFromJson(json)
     }
     override fun exportToJson()=super.exportToJson().also {
         for(key in listOf("mode","raw_port","go_dns","device_id")) it.remove(key)
-        it["transport"]=transport;it["vk_access_token"]=vkAccessToken;it["max_group"]=maxGroup;it["jitsi_room"]=jitsiRoom
+        it["transport"]=transport;it["vk_access_token"]=vkAccessToken;it["jitsi_room"]=jitsiRoom
         it["jitsi_seats"]=jitsiSeats;it["jitsi_workers"]=jitsiWorkers;it["turn_transport"]=turnTransport;it["srtp_mode"]=srtpMode
         it["fingerprint"]=fingerprint;it["client_ids"]=clientIds;it["custom_turn_ips"]=customTurnIps;it["mtu"]=mtu
         it["device_id"]=deviceId
     }
     override fun exportToLink():String = formatLink(server,serverPort,password,if(hashSource=="manual") hashes else emptyList(),
-        if(hashSource=="auto_js") vkAccessToken else "",maxGroup,jitsiRoom,jitsiSeats,transport)
+        if(hashSource=="auto_js") vkAccessToken else "",jitsiRoom,jitsiSeats,transport)
     override fun privateConfig(port:Int,udpPort:Int,credentials:CarrierBridgeCredentials):JsonObject {
         require(server.isNotBlank() && serverPort in 1..65535)
         require(validPassword(password)) { "MRTT: пароль без пробелов и «|», не длиннее 128 байт" }
@@ -96,14 +92,8 @@ class Mrtt:Qwdtt() {
                 // A worker is a room participant: the seats the server named in the link, otherwise the own count.
                 config["workers"]=(if(jitsiSeats>0) jitsiSeats else jitsiWorkers).coerceIn(MIN_JITSI_WORKERS,MAX_JITSI_WORKERS)
             }
-            "max" -> {
-                val account=MaxAccount.current() ?: error("Чтобы подключиться через MAX, привяжите MAX в разделе «Деплой протоколов»")
-                config["max_token"]=account.token
-                config["max_group"]=maxGroup.ifEmpty { account.group }
-                config["workers"]=normalizeWorkers(workers,0,true)
-            }
             else -> {
-                require(hashSource=="auto_js" || hashes.size in 1..MAX_HASHES) { "Добавьте хеши VK в профиль или выберите автоматический источник" }
+                require(hashSource=="auto_js" || hashes.size in 1..MAX_HASHES) { "Добавьте хеши звонков в профиль" }
                 require(hashes.distinct().size==hashes.size && hashes.all { h -> h.length>=16 && h.none { it==',' || it=='|' || it.isWhitespace() } })
                 config["hashes"]=JsonArray.of(*hashes.toTypedArray())
                 if(hashSource=="auto_js") {
@@ -114,7 +104,7 @@ class Mrtt:Qwdtt() {
         }
         return config
     }
-    class Link(val host:String,val port:Int,val password:String,val hashes:List<String>,val token:String,val maxGroup:String,
+    class Link(val host:String,val port:Int,val password:String,val hashes:List<String>,val token:String,
         val jitsiRoom:String,val jitsiSeats:Int,val transport:String)
     companion object {
         const val WORKERS_PER_GROUP=9
@@ -127,14 +117,12 @@ class Mrtt:Qwdtt() {
         const val SCHEME="mrtt://"
         const val SUBSCRIPTION_SCHEME="mrttsub://"
         private val JITSI_ROOM=Regex("^[a-z0-9.:-]+/[a-z0-9]{1,64}$")
-        private val MAX_GROUP=Regex("^-?[0-9]{1,64}$")
         private val key by lazy { SecretKeySpec(MessageDigest.getInstance("SHA-256").digest("mrtt-chiper-key".toByteArray()),"AES") }
         fun maxWorkers(hashCount:Int,anyCount:Boolean)=if(anyCount) MAX_WORKERS/WORKERS_PER_GROUP*WORKERS_PER_GROUP
             else minOf(MAX_WORKERS,hashCount.coerceIn(1,MAX_HASHES)*GROUPS_PER_HASH*WORKERS_PER_GROUP)
         fun normalizeWorkers(requested:Int,hashCount:Int,anyCount:Boolean)=
             requested.coerceIn(WORKERS_PER_GROUP,maxWorkers(hashCount,anyCount))/WORKERS_PER_GROUP*WORKERS_PER_GROUP
         fun validJitsiRoom(value:String)=JITSI_ROOM.matches(value)
-        fun validMaxGroup(value:String)=MAX_GROUP.matches(value)
         fun validPassword(value:String)=value.isNotEmpty() && value.toByteArray(Charsets.UTF_8).size<=128 && value.none { it=='|' || it.isWhitespace() || it.isISOControl() }
         /** A conference link (https://meet.example.org/Room) as host/room; null when it is not one. */
         fun parseJitsiRoom(raw:String):String? = raw.trim().removePrefix("https://").removePrefix("http://")
@@ -209,24 +197,23 @@ class Mrtt:Qwdtt() {
             values["hashes"]?.let { joined ->
                 val parts=joined.split('+')
                 if(parts.size !in 1..MAX_HASHES || parts.any { it.isEmpty() }) return null
-                hashes=parts.map { VkCallHash.strip(component(it).orEmpty()) }
+                hashes=parts.map { CallHash.strip(component(it).orEmpty()) }
                 if(hashes.any { it.length<16 || it.any(Char::isWhitespace) } || hashes.distinct().size!=hashes.size) return null
             }
             val token=if("token" in values) value("token")?.trim().orEmpty().also { if(it.isEmpty() || it.length>4096 || it.any(Char::isWhitespace)) return null } else ""
             if(hashes.isNotEmpty() && token.isNotEmpty()) return null
-            val group=if("max" in values) value("max")?.trim().orEmpty().also { if(!validMaxGroup(it)) return null } else ""
-            if(group.isNotEmpty() && (hashes.isNotEmpty() || token.isNotEmpty())) return null
+            // MAX is gone: a link that names a MAX group is refused instead of imported as a broken call profile.
+            if("max" in values) return null
             val room=if("jitsi" in values) value("jitsi")?.trim()?.lowercase().orEmpty().also { if(!validJitsiRoom(it)) return null } else ""
             val seats=value("seats")?.toIntOrNull()?.coerceIn(1,MAX_JITSI_WORKERS) ?: 0
             val transport=value("transport")?.trim()?.lowercase().orEmpty().takeIf { it=="vk" || it=="jitsi" }.orEmpty()
-            return Link(host,port,password,hashes,token,group,room,seats,transport)
+            return Link(host,port,password,hashes,token,room,seats,transport)
         }
         /** formatMrttLink of the original. */
-        fun formatLink(host:String,peer:Int,password:String,hashes:List<String>,token:String,maxGroup:String,jitsiRoom:String,jitsiSeats:Int,transport:String):String {
+        fun formatLink(host:String,peer:Int,password:String,hashes:List<String>,token:String,jitsiRoom:String,jitsiSeats:Int,transport:String):String {
             fun encode(value:String)=java.net.URLEncoder.encode(value,"UTF-8")
             val query=mutableListOf("v=2","host=$host","peer=$peer","password="+encode(password))
-            if(maxGroup.isNotEmpty()) query+="max=$maxGroup"
-            else if(hashes.isNotEmpty()) query+="hashes="+hashes.joinToString("+")
+            if(hashes.isNotEmpty()) query+="hashes="+hashes.joinToString("+")
             else if(token.isNotEmpty()) query+="token=$token"
             if(jitsiRoom.isNotEmpty()) {
                 query+="jitsi="+encode(jitsiRoom)

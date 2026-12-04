@@ -5,25 +5,15 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Что собрать"
+        description: "Что собрать: all — приложение и KeyGen, apk — только приложение, keygen — только KeyGen"
         type: choice
-        options: [all, apk, keygen, core]
+        options: [all, apk, keygen]
         default: all
-      flavor:
-        description: "Вариант приложения"
-        type: choice
-        options: [oss, fdroid]
-        default: oss
       build_type:
         description: "Тип сборки"
         type: choice
         options: [release, debug]
         default: release
-      abis:
-        description: "Архитектуры (не используется: собирается только arm64-v8a)"
-        type: choice
-        options: [all, arm64-v8a]
-        default: all
       sign:
         description: "Подписать release APK"
         type: boolean
@@ -33,9 +23,9 @@ permissions:
   contents: read
 
 env:
-  FLAVOR: ${{ inputs.flavor || 'oss' }}
+  # The app has one variant; the core is built with the app, never on its own.
+  FLAVOR: oss
   BUILD_TYPE: ${{ inputs.build_type || 'release' }}
-  ABIS: ${{ inputs.abis || 'all' }}
   SIGN: ${{ inputs.sign || false }}
 
 jobs:
@@ -269,7 +259,7 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v7
         with:
-          name: vitamin-vpn-${{ env.FLAVOR }}-${{ env.BUILD_TYPE }}
+          name: vitamin-vpn-${{ env.BUILD_TYPE }}
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 30

@@ -123,6 +123,17 @@ object SubscriptionScheduler {
     fun followsServerInterval(group: ProxyGroup): Boolean =
         group.subOptions.respectServerInterval ?: DataStore.subRespectServerInterval
 
+    /**
+     * Whether [group]'s automatic update is due now: the app was opened after its period passed, so the poll that
+     * should have run in the background did not. Nothing is due while automatic updates are off.
+     */
+    fun isDue(group: ProxyGroup, now: Long = nowSeconds()): Boolean {
+        val interval = interval(group)
+        if (interval <= 0) return false
+        val last = maxOf(group.subLastUpdate, attempts[group.id] ?: 0L)
+        return last <= 0 || now - last >= interval
+    }
+
     /** autoUpdateDue (GroupUpdater.cpp:519-523): a failed attempt waits the interval too. */
     private fun due(group: ProxyGroup, interval: Long): Long {
         val last = maxOf(group.subLastUpdate, attempts[group.id] ?: 0L)

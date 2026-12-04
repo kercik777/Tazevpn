@@ -17,25 +17,17 @@ class CarrierPlan private constructor(
         it.username=credentials.username;it.password=credentials.password
     }
     companion object {
-        /**
-         * [withAccount] false checks the configuration only: automatic hashes are not requested from VK.
-         * [interactive] false (tests) never waits for a VK sign-in.
-         */
-        fun qwdtt(profileId:Long, profile:NativeCarrier, withAccount:Boolean=true, interactive:Boolean=true):CarrierPlan {
+        /** The profile as it is launched: its own hashes and token, no account behind it. */
+        fun qwdtt(profileId:Long, profile:NativeCarrier):CarrierPlan {
             val identity=(profile as tkm.vitamin.vpn.outbound.Outbound).exportToJson().also { it.remove("name");it.remove("tag") }.toCompact()
             val key=java.security.MessageDigest.getInstance("SHA-256").digest(identity.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
             CarrierPool.activePlan(key)?.let { return it }
-            val runtimeProfile = if(profile is Qwdtt && withAccount) NativeHashPolicy.runtimeProfile(profile, VkRelayAccount.selectedHashes(VkRelayAccount.selectionKey(profile.type,profile.server,profile.serverPort)), { VkRelayAccount.hashes(it, interactive) }) { VkRelayAccount.tokenForCalls(interactive) }
-                else if(profile is tkm.vitamin.vpn.outbound.types.Freeturn && withAccount && profile.provider!="direct" && profile.hashSource=="auto")
-                    profile.withCalls(VkRelayAccount.selectedHashes(VkRelayAccount.selectionKey(profile.type,profile.server,profile.serverPort)).ifEmpty { VkRelayAccount.hashes(1,interactive) })
-                else profile
+            val runtimeProfile = if(profile is Qwdtt) NativeHashPolicy.runtimeProfile(profile) else profile
             val loopback=InetAddress.getByName("127.0.0.1")
             val credentials=CarrierBridgeCredentials.fresh()
             return ServerSocket(0,1,loopback).use { tcp -> DatagramSocket(0,loopback).use { udp ->
                 CarrierPlan(profileId,profile.carrierKind,tcp.localPort,key,profile.isTcpOnlyBridge,credentials,
-                    runtimeProfile.privateConfig(tcp.localPort,udp.localPort,credentials).also {
-                        if(profile is Qwdtt && profile.type=="qwdtt" && profile.hashSource=="auto") it["vk_auth"]="account"
-                    }.toCompact())
+                    runtimeProfile.privateConfig(tcp.localPort,udp.localPort,credentials).toCompact())
             } }
         }
     }

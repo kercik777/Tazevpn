@@ -208,23 +208,6 @@ internal class ServerUi(private val context: Context) {
 
     fun heading(parent: LinearLayout, value: String) = parent.addView(text(value, 15f, bold = true).apply { setPadding(0, dp(14), 0, dp(2)) })
 
-    /** The calls made in the client from the linked VK account, to pick instead of copying them over by hand. */
-    fun pickCreatedCalls(limit: Int, chosen: (List<String>) -> Unit) {
-        val created = runCatching { tkm.vitamin.vpn.bg.carrier.VkRelayAccount.cachedHashes() }.getOrDefault(emptyList())
-        if (created.isEmpty()) {
-            android.widget.Toast.makeText(context, "Созданных звонков нет: создайте их в «Хешах» раздела «Деплой протоколов»", android.widget.Toast.LENGTH_LONG).show(); return
-        }
-        val checks = BooleanArray(created.size)
-        MobileAlertDialogBuilder(context).setTitle("Созданные звонки").setMultiChoiceItems(created.toTypedArray(), checks) { _, index, on -> checks[index] = on }
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton("Выбрать") { _, _ -> chosen(created.filterIndexed { index, _ -> checks[index] }.take(limit)) }.show()
-    }
-
-    /** Shown only with a linked VK account. */
-    fun createdCallsButton(parent: LinearLayout, limit: Int, chosen: (List<String>) -> Unit) {
-        if (tkm.vitamin.vpn.bg.carrier.VkRelayAccount.linked()) parent.addView(textButton("Выбрать из созданных в клиенте") { pickCreatedCalls(limit, chosen) })
-    }
-
     /** Label and value, the statistics row of an access card. */
     fun stat(label: String, value: String) = column().apply {
         addView(text(label, 12f, MobilePalette.muted)); addView(text(value, 15f, bold = true).apply { setPadding(0, dp(2), 0, 0) })

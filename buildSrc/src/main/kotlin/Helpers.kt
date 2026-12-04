@@ -178,10 +178,10 @@ fun Project.setupApp() {
             abis.forEach { include(it) }
         }
 
+        // One variant only: the two the upstream had were built from the same sources and dependencies.
         flavorDimensions += "vendor"
         productFlavors {
             create("oss")
-            create("fdroid")
         }
 
         // VitaminVpn-<versionName>[-<flavor>]-<abi>[-<buildType>][-unsigned].apk; oss release = VitaminVpn-<versionName>-<abi>.apk
@@ -192,12 +192,6 @@ fun Project.setupApp() {
                 outputFileName = "VitaminVpn-${variant.versionName}" + outputFileName.removePrefix(project.name)
                     .replace("-release", "")
                     .replace("-oss", "")
-            }
-        }
-
-        for (abi in listOf("Arm64", "Arm", "X64")) {
-            tasks.register("assemble" + abi + "FdroidRelease") {
-                dependsOn("assembleFdroidRelease")
             }
         }
     }

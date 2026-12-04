@@ -129,10 +129,6 @@ object ProfileManager {
 
     /** ProfilesRepo::AddProfile: appended to group [groupId], the current group when it is not a group id (<= 0). */
     private fun applyNativeDefaults(outbound: Outbound) {
-        if(outbound is tkm.vitamin.vpn.outbound.types.Qwdtt) {
-            tkm.vitamin.vpn.bg.carrier.NativeHashPolicy.applyDefaultSource(outbound,
-                DataStore.configurationStore.getString(tkm.vitamin.vpn.bg.carrier.VkRelayAccount.DEFAULT_SOURCE,"manual"))
-        }
         // One identity per phone, as the original apps send ANDROID_ID: servers bind passwords to it,
         // so a profile added again must not look like another device.
         if(outbound is tkm.vitamin.vpn.outbound.types.Qwdtt && !outbound.deviceIdProvided) {

@@ -91,9 +91,11 @@ object ProfileValidator {
 
         if(outbound is tkm.vitamin.vpn.bg.carrier.NativeCarrier) {
             return try {
-                tkm.vitamin.vpn.bg.carrier.CarrierPlan.qwdtt(profile.id,outbound,withAccount=false)
+                tkm.vitamin.vpn.bg.carrier.CarrierPlan.qwdtt(profile.id,outbound)
                 Verdict.VALID
             } catch(_:IllegalArgumentException) { invalid("Invalid native transport configuration") }
+            // A profile that waits for hashes or a token nobody supplies any more says so itself.
+            catch(e:IllegalStateException) { invalid(e.message ?: "Invalid native transport configuration") }
         }
         var fullConfig = false
         var conf = jsonObjectOf()

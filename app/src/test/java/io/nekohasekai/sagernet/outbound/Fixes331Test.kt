@@ -47,12 +47,23 @@ class Fixes331Test {
         assertEquals("", flagCountry("🏳️ Белый"))
     }
 
-    @Test fun pickedHashesReplaceTheFirstOnesAndLimitWorkers() {
-        val saved = Qwdtt().apply { server = "192.0.2.1"; password = "fixture"; hashSource = "auto"; workers = 108 }
-        val picked = listOf("a".repeat(16), "b".repeat(16))
-        val runtime = NativeHashPolicy.runtimeProfile(saved, picked, { error("Chosen hashes need no new ones") }, { "" })
-        assertEquals(picked, runtime.hashes)
-        assertEquals(54, runtime.workers)
+    @Test fun anAutoProfileLaunchesWithItsOwnHashes() {
+        val saved = Qwdtt().apply {
+            server = "192.0.2.1"; password = "fixture"; hashSource = "auto"; workers = 108
+            hashes = listOf("a".repeat(16), "b".repeat(16))
+        }
+        val runtime = NativeHashPolicy.runtimeProfile(saved)
+        assertEquals(saved.hashes, runtime.hashes)
         assertEquals("manual", runtime.hashSource)
+        // The stored profile is not rewritten by the launch.
+        assertEquals("auto", saved.hashSource)
+    }
+
+    @Test fun anAutoProfileWithoutHashesStopsTheLaunch() {
+        val saved = Qwdtt().apply { server = "192.0.2.1"; password = "fixture"; hashSource = "auto" }
+        try {
+            NativeHashPolicy.runtimeProfile(saved)
+            throw AssertionError("a profile without hashes must not launch")
+        } catch (_: IllegalStateException) {}
     }
 }

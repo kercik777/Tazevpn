@@ -1319,7 +1319,7 @@
 
     <!-- auto selector -->
     <!-- Add menu and editor (edit_autoselector.ui / .cpp) -->
-    <string name="action_auto_selector">Auto selector</string>
+    <string name="action_auto_selector">Авто-Выбор</string>
     <string name="autosel_title">Auto selector</string>
     <string name="autosel_group">Servers from</string>
     <string name="autosel_group_archived">%s (archived)</string>
@@ -1869,9 +1869,9 @@
     <string name="provider_routing_proxy_ips">Proxied IPs</string>
     <string name="provider_routing_block_sites">Blocked domains</string>
     <string name="provider_routing_block_ips">Blocked IPs</string>
-    <string name="qmobile_vk_authorizing">VK authorization…</string>
-    <string name="qmobile_vk_captcha">VK confirmation…</string>
-    <string name="qmobile_vk_waiting">Waiting for VK…</string>
+    <string name="qmobile_native_authorizing">Authorization…</string>
+    <string name="qmobile_native_captcha">Confirmation…</string>
+    <string name="qmobile_native_waiting">Waiting…</string>
     <string name="qmobile_reconnecting">Reconnecting…</string>
     <string name="wg_obfs_settings">Obfuscation</string>
     <string name="wg_obfs_type">Obfuscator</string>
@@ -2966,9 +2966,6 @@
     <string name="time_guard_message">Включите автоматическую дату и время</string>
     <string name="time_guard_open">Открыть настройки</string>
     <string name="license_card_label">Подписка</string>
-    <string name="license_state_active">Активна</string>
-    <string name="license_state_soon">Скоро закончится</string>
-    <string name="license_state_last_day">Последний день</string>
     <string name="license_last_day">Последний день</string>
     <string name="license_until">Действует до %1$s</string>
     <string name="license_activate_key">Активировать ключ</string>

@@ -1,7 +1,7 @@
 package tkm.vitamin.vpn.outbound.types
 
 /** stripVkUrlStatic of the original qWDTT and CSQTT apps: a VK call link becomes its hash. */
-object VkCallHash {
+object CallHash {
     private val prefixes = listOf(
         "https://vk.com/call/join/", "http://vk.com/call/join/",
         "https://m.vk.com/call/join/", "http://m.vk.com/call/join/",

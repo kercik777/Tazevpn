@@ -40,11 +40,6 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
                     return
                 }
                 val url=intent.getStringExtra("url") ?: return
-                val tokenState=intent.getStringExtra("tokenState")
-                if(tokenState!=null) {
-                    if(!allowed(url)) { reply(id,"error:invalid token address");return }
-                    show(id,url,oauthState=tokenState);return
-                }
                 if(intent.getBooleanExtra("turn",false)) {
                     if(!url.matches(Regex("[A-Za-z0-9_-]{16,512}"))) { reply(id,"error:invalid call hash");return }
                     show(id,url,true);return
@@ -78,11 +73,17 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
         host.lifecycle.addObserver(lifecycleObserver)
     }
     private fun allowed(value: String)=CaptchaAddressPolicy.allowed(value)
+    /** The call page's own message: https, a call host, no credentials or odd port in the address. */
+    private fun trustedCallOrigin(origin: Uri): Boolean {
+        val host=origin.host?.lowercase().orEmpty()
+        return origin.scheme=="https" && origin.userInfo==null && (origin.port==-1 || origin.port==443) &&
+            (host=="vk.com" || host.endsWith(".vk.com") || host=="vk.ru" || host.endsWith(".vk.ru"))
+    }
     private fun reply(id: String,result: String) {
         host.sendBroadcast(Intent(host.packageName+".CAPTCHA_RESULT").setPackage(host.packageName).putExtra("id",id).putExtra("result",result),host.packageName+".SERVICE")
     }
     @SuppressLint("SetJavaScriptEnabled")
-    private fun show(id: String,url: String,turn: Boolean=false,oauthState: String?=null,automatic: Boolean=false,client: String="qwdtt") {
+    private fun show(id: String,url: String,turn: Boolean=false,automatic: Boolean=false,client: String="qwdtt") {
         val plus=client=="wdttplus"
         if(tkm.vitamin.vpn.bg.carrier.CarrierUiRequests.pending()?.getStringExtra("id")!=id) return
         val previousSheet=dialog
@@ -94,7 +95,7 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
         dialog=sheet
         val body=LinearLayout(host).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(MobilePalette.solid) }
         val header=LinearLayout(host).apply { gravity=android.view.Gravity.CENTER_VERTICAL }
-        header.addView(TextView(host).apply { text=if(turn || oauthState!=null) "VK · Авторизация" else "VK · Captcha";textSize=19f;setTextColor(MobilePalette.text);setPadding(24,20,24,20) },LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(TextView(host).apply { text=if(turn) "Авторизация звонка" else "Captcha";textSize=19f;setTextColor(MobilePalette.text);setPadding(24,20,24,20) },LinearLayout.LayoutParams(0,-2,1f))
         header.addView(android.widget.ImageButton(host).apply {
             setImageResource(tkm.vitamin.vpn.R.drawable.ic_navigation_close)
             imageTintList=android.content.res.ColorStateList.valueOf(MobilePalette.accent(host))
@@ -120,17 +121,12 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
             settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if(automatic) settings.cacheMode=android.webkit.WebSettings.LOAD_NO_CACHE
             // The original qWDTT app shows both its captcha WebViews as desktop Chrome; CSQTT and WDTT Plus keep the WebView's own agent.
-            if(!turn && oauthState==null && client=="qwdtt")
+            if(!turn && client=="qwdtt")
                 settings.userAgentString=CaptchaAutoScripts.desktopUserAgent(android.webkit.WebSettings.getDefaultUserAgent(host))
             webChromeClient=android.webkit.WebChromeClient()
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,true)
-            if(turn || oauthState!=null) {
-                settings.userAgentString=tkm.vitamin.vpn.bg.carrier.VkRelayAccount.sessionUserAgent().ifBlank {
-                    tkm.vitamin.vpn.bg.carrier.VkRelayLogin.userAgent(android.webkit.WebSettings.getDefaultUserAgent(host),0)
-                }
-            }
-            val hook=if(turn) VkTurnScripts.INTERCEPTOR else CaptchaAutoScripts.intercept
-            if(!turn && oauthState==null && androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))
+            val hook=if(turn) CallJoinScripts.INTERCEPTOR else CaptchaAutoScripts.intercept
+            if(!turn && androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))
                 androidx.webkit.WebViewCompat.addWebMessageListener(this,"RawlineCaptcha",
                     setOf("https://vk.ru","https://*.vk.ru","https://vk.com","https://*.vk.com","https://ok.ru","https://*.ok.ru","https://*.okcdn.ru")) { _,message,origin,_,_ ->
                     val token=if(allowed(origin.toString())) runCatching { message.data }.getOrNull() else null
@@ -139,10 +135,9 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
                     }
                 }
             if(turn && androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))
-                androidx.webkit.WebViewCompat.addWebMessageListener(this,"RawlineVkTurn",
+                androidx.webkit.WebViewCompat.addWebMessageListener(this,"RawlineCallJoin",
                     setOf("https://vk.ru","https://*.vk.ru","https://vk.com","https://*.vk.com")) { _,message,origin,_,_ ->
-                    val trusted=runCatching { tkm.vitamin.vpn.bg.carrier.VkRelayOAuth.trustedHttps(java.net.URI(origin.toString())) }.getOrDefault(false)
-                    val payload=if(trusted) runCatching { message.data }.getOrNull()?.let { VkTurnPayload.encode(url,it) } else null
+                    val payload=if(trustedCallOrigin(origin)) runCatching { message.data }.getOrNull()?.let { CallJoinPayload.encode(url,it) } else null
                     if(payload!=null && currentId==id) {
                         reply(id,payload);currentId=null;cleanupWeb?.invoke();sheet.dismiss()
                     }
@@ -150,35 +145,23 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
             if(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT))
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(this,hook,setOf("https://vk.ru","https://*.vk.ru","https://vk.com","https://*.vk.com","https://ok.ru","https://*.ok.ru","https://*.okcdn.ru"))
             webViewClient=object: WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView,request: WebResourceRequest): Boolean {
-                    if(oauthState!=null && deliverToken(request.url.toString())) return true
-                    return !allowed(request.url.toString())
-                }
-                private fun deliverToken(address: String): Boolean {
-                    val state=oauthState ?: return false
-                    val token=tkm.vitamin.vpn.bg.carrier.VkRelayOAuth.tokenFields(address,state) ?: return false
-                    if(currentId==id) {
-                        reply(id,org.json.JSONObject().put("token",token.first).put("expires",token.second).toString())
-                        currentId=null;cleanupWeb?.invoke();sheet.dismiss()
-                    }
-                    return true
-                }
+                override fun shouldOverrideUrlLoading(view: WebView,request: WebResourceRequest): Boolean =
+                    !allowed(request.url.toString())
                 override fun onPageStarted(view: WebView,address: String,favicon: android.graphics.Bitmap?) {
                     if(allowed(address)) {
-                        if(turn) view.evaluateJavascript(VkTurnScripts.AUTO_JOIN_RESET,null)
+                        if(turn) view.evaluateJavascript(CallJoinScripts.AUTO_JOIN_RESET,null)
                         view.evaluateJavascript(hook,null)
                     }
                 }
                 override fun onPageFinished(view: WebView,address: String) {
-                    if(oauthState!=null && deliverToken(address)) return
                     if(allowed(address)) {
                         view.evaluateJavascript(hook,null)
                         if(turn) {
-                            view.evaluateJavascript(VkTurnScripts.AUTO_JOIN_SETUP,null)
-                            view.evaluateJavascript(VkTurnScripts.PAGE_404_CHECK) { value ->
-                                if(value=="\"404\"" && currentId==id && turnUrlIndex<VkTurnScripts.joinUrlCandidates(url).lastIndex) {
+                            view.evaluateJavascript(CallJoinScripts.AUTO_JOIN_SETUP,null)
+                            view.evaluateJavascript(CallJoinScripts.PAGE_404_CHECK) { value ->
+                                if(value=="\"404\"" && currentId==id && turnUrlIndex<CallJoinScripts.joinUrlCandidates(url).lastIndex) {
                                     turnUrlIndex++
-                                    view.loadUrl(VkTurnScripts.joinUrlCandidates(url)[turnUrlIndex])
+                                    view.loadUrl(CallJoinScripts.joinUrlCandidates(url)[turnUrlIndex])
                                 }
                             }
                         }
@@ -222,13 +205,13 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
                 if(automatic && onCaptcha && clickedAt>0 && android.os.SystemClock.uptimeMillis()-clickedAt<=5_400)
                     web.evaluateJavascript(if(plus) CaptchaAutoScripts.wdttPlusSliderAfterClick else CaptchaAutoScripts.sliderAfterClick) { raw ->
                         if(raw=="true") fail(if(plus) "error:slider_detected" else "error:slider detected") }
-                if(turn && onCaptcha) web.evaluateJavascript(VkTurnScripts.AUTO_JOIN_TRY,null)
+                if(turn && onCaptcha) web.evaluateJavascript(CallJoinScripts.AUTO_JOIN_TRY,null)
                 if(turn && onCaptcha) web.evaluateJavascript("window.__rawlineTurnServer || null") { raw ->
                     val token=runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull()
-                    val result=token?.let { VkTurnPayload.encode(url,it) }
+                    val result=token?.let { CallJoinPayload.encode(url,it) }
                     if(!result.isNullOrEmpty() && currentId==id) { reply(id,result);currentId=null;cleanupWeb?.invoke();sheet.dismiss() }
                 }
-                if(!turn && oauthState==null && onCaptcha) web.evaluateJavascript(CaptchaAutoScripts.state) { raw ->
+                if(!turn && onCaptcha) web.evaluateJavascript(CaptchaAutoScripts.state) { raw ->
                     if(currentId!=id) return@evaluateJavascript
                     val state=runCatching { org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String) }.getOrNull() ?: return@evaluateJavascript
                     val token=state.optString("token").takeIf { !state.isNull("token") && it.isNotEmpty() }
@@ -277,7 +260,7 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
         cleanupWeb=cleanup
         sheet.setOnDismissListener { cleanup() }
         // In the original only an explicit close declines a visible captcha; back or a swipe does not.
-        if(!automatic && !turn && oauthState==null) sheet.setCancelable(false)
+        if(!automatic && !turn) sheet.setCancelable(false)
         sheet.setContentView(body)
         // qWDTT first tries an invisible join for 22 seconds, then opens its WebView.
         if(automatic) {
@@ -292,31 +275,21 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
                     (host.resources.displayMetrics.heightPixels*.65f).toInt()))
             web.postDelayed(fallback,tkm.vitamin.vpn.bg.carrier.NativeCaptchaPolicy.automaticTimeout(client))
         } else if(turn) web.postDelayed(fallback,22_000) else {
-            if(oauthState==null) expiry.postDelayed(expire,tkm.vitamin.vpn.bg.carrier.NativeCaptchaPolicy.visibleTimeout(client))
+            expiry.postDelayed(expire,tkm.vitamin.vpn.bg.carrier.NativeCaptchaPolicy.visibleTimeout(client))
             showOnResume=true
             if(host.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) sheet.show()
         }
-        val startUrl=if(turn) VkTurnScripts.joinUrlCandidates(url).first() else url
+        val startUrl=if(turn) CallJoinScripts.joinUrlCandidates(url).first() else url
         web.onResume()
-        val cookiePairs=if(turn || oauthState!=null) tkm.vitamin.vpn.bg.carrier.VkRelayAccount.sessionCookies().filterKeys(::allowed)
-            .flatMap { (address,header) -> header.split(';').map { address to it.trim() }.filter { it.second.isNotEmpty() } } else emptyList()
-        // Original qWDTT clears VK's captcha cookies before every visible captcha (CSQTT does not); the account binding keeps its own.
-        val stale=if(!automatic && !turn && oauthState==null && client=="qwdtt") captchaCookieHosts.flatMap { address ->
+        // The original qWDTT clears the captcha cookies before every visible captcha (CSQTT does not).
+        val stale=if(!automatic && !turn && client=="qwdtt") captchaCookieHosts.flatMap { address ->
             android.webkit.CookieManager.getInstance().getCookie(address).orEmpty().split(';')
                 .map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.map { address to "$it=; Max-Age=0; Path=/" }
         } else emptyList()
-        if(stale.isNotEmpty()) {
+        if(stale.isEmpty()) web.loadUrl(startUrl) else {
             val pending=java.util.concurrent.atomic.AtomicInteger(stale.size)
             for((address,cookie) in stale) android.webkit.CookieManager.getInstance().setCookie(address,cookie) {
                 if(pending.decrementAndGet()==0 && currentId==id && !cleaned) { android.webkit.CookieManager.getInstance().flush();web.loadUrl(startUrl) }
-            }
-        } else if(cookiePairs.isEmpty()) web.loadUrl(startUrl) else {
-            val pending=java.util.concurrent.atomic.AtomicInteger(cookiePairs.size)
-            for((address,cookie) in cookiePairs) android.webkit.CookieManager.getInstance().setCookie(address,cookie) {
-                if(pending.decrementAndGet()==0 && currentId==id && !cleaned) {
-                    android.webkit.CookieManager.getInstance().flush()
-                    web.loadUrl(startUrl)
-                }
             }
         }
         web.postDelayed(polling,400)
