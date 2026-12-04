@@ -9,6 +9,7 @@ import com.google.android.material.color.MaterialColors
 /** Rawline's home layout with its selectable palettes. */
 object MobileStyle {
     val pastel get() = DataStore.uiStyle == "pastel"
+    /** No longer offered (the choice is OLED, White and the two Pastels): only a stored old value can say grey. */
     val grey get() = DataStore.uiStyle == "grey"
     /** The neutral palettes, including the stored "classic" from older versions. */
     val new get() = !pastel

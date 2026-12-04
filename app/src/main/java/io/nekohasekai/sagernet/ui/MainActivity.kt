@@ -33,7 +33,6 @@ import tkm.vitamin.vpn.activation.ActivationActivity
 import tkm.vitamin.vpn.activation.ActivationManager
 import tkm.vitamin.vpn.activation.TimeGuard
 import tkm.vitamin.vpn.group.BuiltInSubscription
-import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.vpn.aidl.ISagerNetService
 import tkm.vitamin.vpn.aidl.SpeedDisplayData
 import tkm.vitamin.vpn.aidl.TrafficDataBatch
@@ -155,7 +154,7 @@ class MainActivity : ThemedActivity(),
                         openActivation()
                         break
                     }
-                    if (!TimeGuard.showDialogIfNeeded(this@MainActivity)) updateLicenseBar(status)
+                    TimeGuard.showDialogIfNeeded(this@MainActivity)
                     kotlinx.coroutines.delay(status.time?.millisLeft?.plus(500)?.coerceIn(1_000L, 60_000L) ?: 60_000L)
                 }
             }
@@ -193,10 +192,8 @@ class MainActivity : ThemedActivity(),
         // The home screen has its own menus: the side menu stays closed.
         binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         navigation.visibility = View.GONE
-        setupLicenseBar()
         supportFragmentManager.addOnBackStackChangedListener {
             currentMainFragment = supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment
-            syncLicenseCard()
         }
         // NavigationView pads its header and menu itself (top/bottom); its side follows side bars and cutouts.
         ViewCompat.setOnApplyWindowInsetsListener(binding.drawerLayout) { _, insets ->
@@ -293,7 +290,6 @@ class MainActivity : ThemedActivity(),
             return
         }
         TimeGuard.showDialogIfNeeded(this)
-        updateLicenseBar()
         modeSwitchForeground = true
         finishModeSwitch(DataStore.serviceState)
         MessageStore.setCurrentActivity(this)
@@ -499,11 +495,6 @@ class MainActivity : ThemedActivity(),
         animate: Boolean,
     ) {
         val showControls = fragment is ConfigurationFragment
-        val showLicenseBar = fragment is MobileHomeFragment
-        if ((binding.licenseBar.root.visibility == View.VISIBLE) != showLicenseBar) {
-            binding.licenseBar.root.visibility = if (showLicenseBar) View.VISIBLE else View.GONE
-            ViewCompat.requestApplyInsets(binding.drawerLayout)
-        }
         // Hidden legacy controls must not intercept taps on the dashboard's bottom rows.
         binding.stats.visibility = if (showControls) View.VISIBLE else View.INVISIBLE
         binding.stats.useExternalScrollDriver = fragment is ConfigurationFragment
@@ -544,7 +535,6 @@ class MainActivity : ThemedActivity(),
         when (id) {
             R.id.nav_mobile_home, R.id.nav_configuration -> displayFragment(MobileHomeFragment())
 
-            R.id.nav_group -> displayFragment(GroupFragment())
             R.id.nav_route -> displayFragment(RouteFragment())
             R.id.nav_settings -> displayFragment(SettingsFragment())
             R.id.nav_traffic -> displayFragment(DashboardFragment())
@@ -725,91 +715,6 @@ class MainActivity : ThemedActivity(),
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         finish()
-    }
-
-    /** The subscription card above the home screen: the time left and the way to a new key. */
-    private fun setupLicenseBar() {
-        val bar = binding.licenseBar
-        val density = resources.displayMetrics.density
-        val padding = (6 * density).toInt()
-        bar.licenseCard.background = MobilePalette.cardShape(this)
-        bar.licenseTitle.setTextColor(MobilePalette.text)
-        bar.licenseUntil.setTextColor(MobilePalette.muted)
-        bar.licenseActivate.setTextColor(MobilePalette.text)
-        bar.licenseActivate.background = MobilePalette.subscriptionActionShape(this, verticalInsetDp = 2)
-        ContextCompat.getDrawable(this, R.drawable.ic_baseline_vpn_key_24)?.mutate()?.apply {
-            setTint(MobilePalette.text)
-            setBounds(0, 0, (16 * density).toInt(), (16 * density).toInt())
-        }?.let { bar.licenseActivate.setCompoundDrawablesRelative(it, null, null, null) }
-        bar.licenseActivate.setOnClickListener { askNewKey() }
-        // The card takes the status bar inset; the screen below it must not add that inset again.
-        ViewCompat.setOnApplyWindowInsetsListener(bar.root.parent as View) { _, insets ->
-            if (bar.root.visibility == View.VISIBLE) {
-                val top = insets.bars().top
-                bar.root.setPadding(bar.root.paddingLeft, top + padding, bar.root.paddingRight, padding)
-                insets.inset(0, top, 0, 0)
-            } else insets
-        }
-        updateLicenseBar()
-    }
-
-    /**
-     * The card belongs to the home screen. Its visibility used to be set only when a screen was opened, so it stayed
-     * hidden after any other screen was closed; it now follows the screen that is actually shown.
-     */
-    private fun syncLicenseCard() {
-        val bar = binding.licenseBar
-        val shown = supportFragmentManager.findFragmentById(R.id.fragment_holder)
-        val show = shown is MobileHomeFragment || (shown == null && currentMainFragment is MobileHomeFragment)
-        if ((bar.root.visibility == View.VISIBLE) != show) {
-            bar.root.visibility = if (show) View.VISIBLE else View.GONE
-            ViewCompat.requestApplyInsets(binding.drawerLayout)
-        }
-    }
-
-    private fun updateLicenseBar(status: ActivationManager.Status = ActivationManager.status(this)) {
-        val bar = binding.licenseBar
-        val density = resources.displayMetrics.density
-        syncLicenseCard()
-        val payload = status.payload ?: return
-        val time = status.time ?: return
-        val total = LicenseKeys.totalMillis(payload)
-        bar.licenseProgress.setProgress(time.millisLeft.coerceIn(0, total).toFloat() / total.toFloat())
-        // A key that works through a date counts whole days; an hour key counts hours and minutes.
-        bar.licenseTitle.text = if (!time.exact && time.days <= 0) getString(R.string.license_last_day) else time.text
-        bar.licenseUntil.text = getString(R.string.license_until, LicenseKeys.deadlineText(payload))
-        val lastDay = time.millisLeft <= 86_400_000L
-        val soon = time.millisLeft <= 3 * 86_400_000L
-        val stateColor = when {
-            lastDay -> 0xFFFF5A5F.toInt()
-            soon -> 0xFFFFB020.toInt()
-            else -> 0xFF34C759.toInt()
-        }
-        // The state is the dot and, when the key is about to end, the colour of the time left.
-        bar.licenseDot.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(stateColor)
-        }
-        bar.licenseTitle.setTextColor(if (soon) stateColor else MobilePalette.text)
-        bar.licenseWarning.setTextColor(stateColor)
-        bar.licenseWarning.text = getString(if (lastDay) R.string.license_warning_today else R.string.license_warning)
-        bar.licenseWarning.visibility = if (soon) View.VISIBLE else View.GONE
-        if (soon) bar.licenseProgress.setColors(stateColor, 0xFFFF7A59.toInt())
-        else bar.licenseProgress.setColors(0xFF7C6BF2.toInt(), 0xFF4FACFE.toInt())
-    }
-
-    /** A new key replaces the current one instead of adding to it, so the user is told before the key is entered. */
-    private fun askNewKey() {
-        val status = ActivationManager.status(this)
-        val time = status.time
-        val until = status.payload?.let { LicenseKeys.deadlineText(it) }.orEmpty()
-        if (time == null) {
-            openActivation()
-            return
-        }
-        LicenseKeyDialog.show(this, time.text, until) {
-            startActivity(ActivationActivity.renewIntent(this))
-        }
     }
 
     /** Wi-Fi rules of the routing profile the selected profile starts with ask for location access once before a start from here. */

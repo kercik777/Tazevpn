@@ -17,6 +17,14 @@ object MobileCountryFlags {
     // A ZWJ sequence takes only symbols after the joiner, so a flag inside a name never swallows the word after it.
     private val anyFlag = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}|[\\x{1F3F3}\\x{1F3F4}\\x{1F6A9}\\x{1F38C}\\x{2690}\\x{2691}]\\x{FE0F}?(?:(?:\\x{200D}\\p{So}\\x{FE0F}?)+|[\\x{E0061}-\\x{E007F}]+)?")
 
+    private val country = Regex("[a-z]{2}")
+
+    /** A two-letter country code in lowercase, or "" when the value is not one (a failed test leaves it empty). */
+    fun countryCode(value: String?): String {
+        val code = value.orEmpty().trim().lowercase(java.util.Locale.ROOT)
+        return if (country.matches(code)) code else ""
+    }
+
     /** The first flag anywhere in a profile name, country or not (white, pirate, rainbow), with where it stands. */
     fun first(name: String): MatchResult? = anyFlag.find(name)
 

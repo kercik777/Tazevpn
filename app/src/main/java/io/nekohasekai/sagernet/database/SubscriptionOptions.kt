@@ -126,7 +126,6 @@ data class SubscriptionOptions(
     var allowInsecureRequests: Boolean = false,
     var ignoreNameFilters: Boolean = false,
     var allowCollapse: Boolean = true,
-    var hideServerSettings: Boolean = false,
     /** Android-only (#53): name filters applied on every update; desktop's codec drops these keys. */
     var nameInclude: String = "",
     var nameExclude: String = "",
@@ -174,7 +173,6 @@ data class SubscriptionOptions(
         if (allowInsecureRequests) json["allow_insecure_requests"] = true
         if (ignoreNameFilters) json["ignore_name_filters"] = true
         if (!allowCollapse) json["allow_collapse"] = false
-        if (hideServerSettings) json["hide_server_settings"] = true
         if (nameInclude.isNotEmpty()) json["name_include"] = nameInclude
         if (nameExclude.isNotEmpty()) json["name_exclude"] = nameExclude
         if (!showInfoCard) json["show_info_card"] = false
@@ -226,7 +224,6 @@ data class SubscriptionOptions(
                 allowInsecureRequests = json.bool("allow_insecure_requests"),
                 ignoreNameFilters = json.bool("ignore_name_filters"),
                 allowCollapse = !json.isBool("allow_collapse") || json.bool("allow_collapse"),
-                hideServerSettings = json.bool("hide_server_settings"),
                 nameInclude = json.string("name_include"),
                 nameExclude = json.string("name_exclude"),
                 showInfoCard = !json.isBool("show_info_card") || json.bool("show_info_card"),

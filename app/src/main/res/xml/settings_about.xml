@@ -1,5 +1,4 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
     <Preference app:key="aboutVersion" app:icon="@drawable/ic_mobile_update" app:title="@string/app_version" />
-    <Preference app:key="aboutCore" app:icon="@drawable/ic_mobile_core" app:title="RawlineCore" />
-    <Preference app:key="aboutLicense" app:icon="@drawable/ic_mobile_info" app:title="@string/license" app:summary="GNU General Public License v3.0" />
+    <Preference app:key="aboutKey" app:icon="@drawable/ic_activation_key" app:title="@string/license" />
 </PreferenceScreen>

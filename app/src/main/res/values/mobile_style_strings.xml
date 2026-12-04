@@ -5,14 +5,12 @@
         <item>Vitamin Vpn White</item>
         <item>Vitamin Vpn Pastel Dark</item>
         <item>Vitamin Vpn Pastel Light</item>
-        <item>Vitamin Vpn Grey</item>
     </string-array>
     <string-array name="qmobile_surface_values_new" translatable="false">
         <item>oled</item>
         <item>light</item>
         <item>pastel-dark</item>
         <item>pastel-light</item>
-        <item>grey</item>
     </string-array>
     <string name="qmobile_quick_menu">Quick actions</string>
     <string name="qmobile_orb_idle">Tap to connect</string>

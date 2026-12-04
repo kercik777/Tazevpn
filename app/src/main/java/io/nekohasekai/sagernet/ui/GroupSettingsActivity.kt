@@ -98,7 +98,6 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         private const val KEY_INSECURE_REQUESTS = "groupSubInsecureRequests"
         private const val KEY_IGNORE_FILTERS = "groupSubIgnoreNameFilters"
         private const val KEY_ALLOW_COLLAPSE = "groupSubAllowCollapse"
-        private const val KEY_HIDE_SERVER_SETTINGS = "groupSubHideServerSettings"
         private const val KEY_NAME_INCLUDE = "groupSubNameInclude"
         private const val KEY_NAME_EXCLUDE = "groupSubNameExclude"
         private val NAME_FILTERS = listOf(
@@ -404,7 +403,6 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         store.putBoolean(KEY_INSECURE_REQUESTS, options.allowInsecureRequests)
         store.putBoolean(KEY_IGNORE_FILTERS, options.ignoreNameFilters)
         store.putBoolean(KEY_ALLOW_COLLAPSE, options.allowCollapse)
-        store.putBoolean(KEY_HIDE_SERVER_SETTINGS, options.hideServerSettings)
         store.putString(KEY_NAME_INCLUDE, options.nameInclude)
         store.putString(KEY_NAME_EXCLUDE, options.nameExclude)
     }
@@ -435,7 +433,6 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             allowInsecureRequests = flag(KEY_INSECURE_REQUESTS),
             ignoreNameFilters = flag(KEY_IGNORE_FILTERS),
             allowCollapse = store.getBoolean(KEY_ALLOW_COLLAPSE, true),
-            hideServerSettings = flag(KEY_HIDE_SERVER_SETTINGS),
             nameInclude = text(KEY_NAME_INCLUDE),
             nameExclude = text(KEY_NAME_EXCLUDE),
             showInfoCard = store.getBoolean(KEY_SHOW_INFO_CARD, true),

@@ -1,42 +1,42 @@
 package tkm.vitamin.vpn.ui.settings
 
-import android.os.Build
 import androidx.preference.Preference
-import tkm.vitamin.vpn.BuildConfig
+import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
-import tkm.vitamin.vpn.ktx.runOnLifecycleDispatcher
-import tkm.vitamin.vpn.ktx.onMainDispatcher
-import tkm.vitamin.vpn.ktx.snackbar
-import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder
+import tkm.vitamin.vpn.activation.ActivationActivity
+import tkm.vitamin.vpn.activation.ActivationManager
+import tkm.vitamin.vpn.ui.LicenseKeyDialog
 
-/** Version, sources and the GPL text, as GPL-3.0 asks an interactive program to show. */
+/**
+ * The version in use and the time left of the key. The key used to have a card above the home screen; it lives here
+ * now: a row that says how long the key lasts and opens the screen that replaces it.
+ */
 class AboutSettingsFragment : SettingsScreenFragment(R.xml.settings_about) {
     override fun bind() {
         pref<Preference>("aboutVersion").apply {
             summary = SagerNet.appVersionNameForDisplay
         }
-        pref<Preference>("aboutCore").apply {
-            val ref = BuildConfig.THRONE_CORE_REF
-            summary = if (ref.length == 40 && ref.all { it in '0'..'9' || it in 'a'..'f' }) ref.take(8) else ref
-            setOnPreferenceClickListener {
-                val copied = SagerNet.trySetPrimaryClip(ref)
-                // Android 13+ confirms a clipboard copy itself
-                if (!copied || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
-                    snackbar(if (copied) R.string.grp_copied else R.string.action_export_err).show()
-                true
-            }
-        }
-        pref<Preference>("aboutLicense").setOnPreferenceClickListener {
-            val context = requireContext()
-            runOnLifecycleDispatcher {
-                val text = context.assets.open("LICENSE").bufferedReader().use { it.readText() }
-                onMainDispatcher {
-                    MobileAlertDialogBuilder(context).setTitle(R.string.license)
-                        .setMessage(text).setPositiveButton(android.R.string.ok, null).show()
+        pref<Preference>("aboutKey").setOnPreferenceClickListener {
+            val activity = activity ?: return@setOnPreferenceClickListener false
+            val status = ActivationManager.status(activity)
+            val time = status.time
+            if (time == null) {
+                activity.startActivity(ActivationActivity.renewIntent(activity))
+            } else {
+                // A new key replaces the old one rather than adding to it: say so before it is entered.
+                val until = status.payload?.let { LicenseKeys.deadlineText(it) }.orEmpty()
+                LicenseKeyDialog.show(activity, time.text, until) {
+                    activity.startActivity(ActivationActivity.renewIntent(activity))
                 }
             }
             true
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val time = ActivationManager.status(requireContext()).time
+        pref<Preference>("aboutKey").summary = time?.text ?: getString(R.string.license_activate_key)
     }
 }

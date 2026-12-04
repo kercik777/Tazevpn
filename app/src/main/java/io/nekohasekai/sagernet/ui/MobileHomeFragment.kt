@@ -338,8 +338,12 @@ class MobileHomeFragment : ToolbarFragment() {
         }
     }
     private var chromeKey: String? = null
+    /** The provider's own name of the profiles on the page, what their flags are read from. */
+    private var providerTags: Map<Long, String> = emptyMap()
     private fun tilesAtBottom()=MobileHomeLayout.tilesBottom
-    private data class ProfileContent(val id: Long, val type: String, val name: String?, val json: String)
+    private data class ProfileContent(
+        val id: Long, val type: String, val name: String?, val json: String, val testCountry: String?,
+    )
     private data class GroupContent(val group: ProxyGroup, val profiles: List<ProfileContent>, val collapsed: Boolean, val page: Int, val colors: List<Int>, val route: String = "")
     private val groupViews = mutableMapOf<Long, Pair<GroupContent, View>>()
     private val profilePages = mutableMapOf<Long, Int>()
@@ -416,28 +420,47 @@ class MobileHomeFragment : ToolbarFragment() {
                 view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,target)
         }
         view.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> fit() }
-        view.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun afterTextChanged(s: android.text.Editable?) = fit() })
+        view.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) = fit()
+        })
     }
-    private fun flagBadge(displayName: String): ImageView {
-        val found=MobileCountryFlags.first(displayName)?.value.orEmpty()
-        val first=if(found.isNotEmpty()) found.codePointAt(0) else 0
-        val second=if(found.length>Character.charCount(first)) found.codePointAt(Character.charCount(first)) else 0
-        val country=first in 0x1f1e6..0x1f1ff && second in 0x1f1e6..0x1f1ff
-        val countryCode=if(country) "${('a'.code+first-0x1f1e6).toChar()}${('a'.code+second-0x1f1e6).toChar()}" else ""
-        val flag=(if(country) MobileCountryFlags.bitmap(requireContext(),countryCode) else null)
-            ?: if(found.isNotEmpty()) MobileCountryFlags.emoji(requireContext(),found) else null
+    /** The flag of a server: the country the last test found, else the one in the provider's own name. */
+    private fun flagBadge(source: String, testCountry: String?): ImageView {
+        // The name on the screen is numbered by the subscription's order and no longer says where the server is;
+        // the provider's tag, kept in the profile's JSON, does.
+        val tested = MobileCountryFlags.countryCode(testCountry)
+        val found = MobileCountryFlags.first(source)?.value.orEmpty()
+        val first = if (found.isNotEmpty()) found.codePointAt(0) else 0
+        val second = if (found.length > Character.charCount(first)) found.codePointAt(Character.charCount(first)) else 0
+        val country = first in 0x1f1e6..0x1f1ff && second in 0x1f1e6..0x1f1ff
+        var countryCode = ""
+        if (tested.isNotEmpty()) {
+            countryCode = tested
+        } else if (country) {
+            countryCode = "${('a'.code + first - 0x1f1e6).toChar()}${('a'.code + second - 0x1f1e6).toChar()}"
+        }
+        val picture = if (countryCode.isNotEmpty()) MobileCountryFlags.bitmap(requireContext(), countryCode) else null
+        val flag = picture ?: if (found.isNotEmpty()) MobileCountryFlags.emoji(requireContext(), found) else null
         return ImageView(requireContext()).apply {
-            if(flag!=null) {
-                setImageBitmap(flag);scaleType=ImageView.ScaleType.FIT_XY
-                contentDescription="Flag: ${countryCode.uppercase(java.util.Locale.ROOT).ifEmpty { found }}"
+            if (flag != null) {
+                setImageBitmap(flag)
+                scaleType = ImageView.ScaleType.FIT_XY
+                contentDescription = "Flag: ${countryCode.uppercase(java.util.Locale.ROOT).ifEmpty { found }}"
             } else {
                 setImageResource(R.drawable.ic_mobile_globe)
-                imageTintList=android.content.res.ColorStateList.valueOf(muted)
-                setPadding(dp(5),dp(5),dp(5),dp(5))
+                imageTintList = android.content.res.ColorStateList.valueOf(muted)
+                setPadding(dp(5), dp(5), dp(5), dp(5))
             }
-            background=GradientDrawable().apply { setColor(toolbarColor);cornerRadius=dp(10).toFloat() };clipToOutline=true
+            background = GradientDrawable().apply { setColor(toolbarColor); cornerRadius = dp(10).toFloat() }
+            clipToOutline = true
             // White in a flag would melt into a light theme without an edge, and black into a dark one.
-            if(flag!=null) foreground=GradientDrawable().apply { cornerRadius=dp(10).toFloat();setStroke(dp(1).coerceAtLeast(1),androidx.core.graphics.ColorUtils.setAlphaComponent(MobilePalette.muted,if(MobilePalette.light) 70 else 110)) }
+            if (flag != null) foreground = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1).coerceAtLeast(1), androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    MobilePalette.muted, if (MobilePalette.light) 70 else 110))
+            }
         }
     }
     private var groupChip: TextView? = null
@@ -458,7 +481,7 @@ class MobileHomeFragment : ToolbarFragment() {
             start()
         }
     }
-    /** The new style's subscriptions: one sheet to switch between them, add one, or manage them. */
+    /** The new style's subscriptions: one sheet to switch between them. */
     private fun groupPicker() {
         if (groupPickerSheet != null || !isResumed) return
         val sheet=MobileSheetDialog(requireContext())
@@ -499,14 +522,6 @@ class MobileHomeFragment : ToolbarFragment() {
             list.addView(swipe,LinearLayout.LayoutParams(-1,-2).apply { if(index>0) topMargin=dp(6) })
         }
         body.addView(scroller,LinearLayout.LayoutParams(-1,-2,1f))
-        body.addView(LinearLayout(requireContext()).apply {
-            isBaselineAligned=false
-            fun action(label: String, callback: (View) -> Unit)=text(label,14f).apply {
-                gravity=Gravity.CENTER;minHeight=dp(52);setPadding(dp(10),dp(8),dp(10),dp(8));background=tile();isFocusable=true
-                setOnClickListener(callback);MobileFeedback.apply(this)
-            }
-            addView(action(getString(R.string.qmobile_manage_groups)) { sheet.dismiss();host().displayFragmentWithId(R.id.nav_group) },LinearLayout.LayoutParams(-1,-1))
-        },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
         sheet.setContentView(body)
         sheet.show()
     }
@@ -620,9 +635,9 @@ class MobileHomeFragment : ToolbarFragment() {
             val state=event.localState as? MobileReorder ?: return@setOnDragListener false
             when(event.action) {
                 DragEvent.ACTION_DRAG_STARTED -> if(state.movable) {
+                    // A drag reorders the servers of the subscription in use. The strip of other subscriptions that
+                    // used to open for a drop no longer does: it covered the list the drag was about.
                     activeProfileDrag=state
-                    revealGroupTabs(true)
-                    groupDragPreview.start(renderedGroupId,serverScrollView?.scrollY ?: 0)
                 }
                 DragEvent.ACTION_DRAG_ENDED -> {
                     revealGroupTabs(false)
@@ -744,7 +759,7 @@ class MobileHomeFragment : ToolbarFragment() {
             try {
             val selected=withContext(Dispatchers.IO) { DataStore.selectedProxy }
             val focusedGroup=withContext(Dispatchers.IO) { previewGroup ?: GroupRepo.currentId() }
-            val (groups,structure,windows)=withContext(Dispatchers.IO) {
+            val (loaded,providerFlags)=withContext(Dispatchers.IO) {
                 val pinned=pinnedGroups()
                 val pinnedServers=pinnedProfiles().also { pinnedProfileIds=it }
                 val groups=GroupRepo.all().sortedBy { if(it.id in pinned) 0 else 1 }.map {
@@ -754,18 +769,24 @@ class MobileHomeFragment : ToolbarFragment() {
                     false
                 }
                 val windows=groups.associate { (group,profiles) -> group.id to MobileProfilePaging.window(profiles.map { it.id },pageSnapshot[group.id],selected) }
-                val keys=groups.map { (group,profiles) -> GroupContent(group.copy(subOptions=group.subOptions.copy()),profiles.map { ProfileContent(it.id,it.type,it.name,it.outboundJson) },false,windows.getValue(group.id).page,colors,
+                val keys=groups.map { (group,profiles) -> GroupContent(group.copy(subOptions=group.subOptions.copy()),profiles.map { ProfileContent(it.id,it.type,it.name,it.outboundJson,it.testCountry) },false,windows.getValue(group.id).page,colors,
                     // Only the cards on the screen carry the line: grouped, that is the focused subscription alone.
                     if(group.id==focusedGroup) routeLabel(group,profiles.firstOrNull { it.id==selected } ?: profiles.firstOrNull()) else "") }
                 // Parse only displayed profiles off the UI thread. A collapsed subscription creates no rows.
+                // The provider's own name goes with them: the numbered name on the screen no longer names a country.
+                val flags=mutableMapOf<Long,String>()
                 if(previousStructure != keys) groups.forEach { (group,profiles) ->
                     if(group.id==focusedGroup) {
                         val window=windows.getValue(group.id)
-                        profiles.subList(window.start,window.end).forEach { it.displayName();it.displayProtocol() }
+                        profiles.subList(window.start,window.end).forEach {
+                            it.displayName();it.displayProtocol();flags[it.id]=it.providerName()
+                        }
                     }
                 }
-                Triple(groups,keys,windows)
+                Triple(groups,keys,windows) to flags
             }
+            val (groups,structure,windows)=loaded
+            providerTags=providerFlags
             if((reordering && previewGroup==null) || (previewGroup!=null && previewGroup!=groupDragPreview.previewGroupId)) return@launch
             val column = content ?: return@launch
             groups.forEach { (group, _) -> knownGroups.add(group.id) }
@@ -809,9 +830,10 @@ class MobileHomeFragment : ToolbarFragment() {
                     column.addView(body,LinearLayout.LayoutParams(0,-1,1f).apply { marginStart=dp(12) })
                 }
                 openSwipe=null
-                val header = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setTag(R.id.home_part,"tiles") }
+                // A short row of small buttons at the top right: the server list is what the screen is for.
+                val header = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; setTag(R.id.home_part,"tiles") }
                 fun headerIcon(icon: Int, description: String, callback: (View) -> Unit) = ImageButton(requireContext()).apply {
-                    setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(foregroundColor); background = tile(); (if(MobileHomeLayout.compactTiles) dp(10) else dp(12)).let { setPadding(it,it,it,it) }
+                    setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(foregroundColor); background = tile(); setPadding(dp(9),dp(9),dp(9),dp(9))
                     contentDescription = description; setOnClickListener { callback(it) }; MobileFeedback.apply(this)
                 }
                 modeSwitches=emptyMap();groupChip=null
@@ -829,12 +851,12 @@ class MobileHomeFragment : ToolbarFragment() {
                 val pingTile=headerIcon(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping)) { shownGroup?.let(::pingGroup) }
                 val moreTile=headerIcon(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { anchor -> shownGroup?.let { groupMenu(it,anchor) } }
                 val settingsTile=headerIcon(R.drawable.ic_mobile_settings,getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }
-                // The home screen's four buttons: refresh, latency test, the menu, settings.
+                // The home screen's four buttons: refresh, latency test, the menu, settings. Fixed and small, so they
+                // take a corner rather than a row of their own.
                 val tiles=listOf(refreshTile,pingTile,moreTile,settingsTile)
                 tiles.forEachIndexed { index, button ->
-                    header.addView(button, LinearLayout.LayoutParams(0, dp(MobileHomeLayout.tileSize()), 1f).apply { if(index<tiles.lastIndex) marginEnd=dp(8) })
+                    header.addView(button, LinearLayout.LayoutParams(dp(40), dp(40)).apply { if(index<tiles.lastIndex) marginEnd=dp(6) })
                 }
-                header.gravity = Gravity.CENTER
                 if(!tilesBottom && !tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2))
                 // The subscription in use, as one card with a list behind it, and adding beside it.
                 val chipBottom=chipAtBottom() && !landscape
@@ -1275,7 +1297,7 @@ class MobileHomeFragment : ToolbarFragment() {
                         heading,
                         if (chipHidden) ::groupPicker else null,
                         { editGroup(group, true) },
-                        if (chipHidden) null else ({ host().displayFragmentWithId(R.id.nav_group) }),
+                        null,
                     ) { direction ->
                         val siblings = pickerGroups
                         val index = siblings.indexOfFirst { it.id == group.id }
@@ -1370,7 +1392,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     val displayName=profile.displayName().trim()
                     // The first flag of the name moves to the badge, wherever it stands.
                     val shownFlag=MobileCountryFlags.first(displayName)
-                    val badge=flagBadge(displayName)
+                    val badge=flagBadge(providerTags[profile.id].orEmpty().ifEmpty { displayName },profile.testCountry)
                     row.addView(badge,LinearLayout.LayoutParams(dp(28),dp(28)).apply { marginStart=dp(10) })
                     val labels = LinearLayout(requireContext()).apply {
                         orientation = LinearLayout.VERTICAL
@@ -1781,7 +1803,6 @@ class MobileHomeFragment : ToolbarFragment() {
         // The menus of the tiles that used to stand in the corners, in the order the home screen lists them.
         entry(getString(R.string.service_mode),R.drawable.ic_mobile_tun) { anchor.post { modeMenu(anchor) } }
         entry(getString(R.string.route_profile_quick_switch),R.drawable.ic_mobile_route) { anchor.post { routingMenu(anchor) } }
-        entry(getString(R.string.qmobile_groups_menu),R.drawable.ic_mobile_subscriptions) { host().displayFragmentWithId(R.id.nav_group) }
         entry(getString(R.string.qmobile_updates),R.drawable.ic_mobile_update) { updatesSheet() }
         val pinned=group.id in pinnedGroups()
         entry(getString(if(pinned) R.string.qmobile_unpin else R.string.qmobile_pin),R.drawable.ic_mobile_pin) { val ids=pinnedGroups().toMutableSet();if(pinned) ids.remove(group.id) else ids.add(group.id);DataStore.mobilePinnedGroups=ids.joinToString(",");refresh() }

@@ -15,7 +15,6 @@ class SubscriptionSettingsTest {
             allowInsecureRequests = true,
             ignoreNameFilters = true,
             allowCollapse = false,
-            hideServerSettings = true,
         )
         assertEquals(original, SubscriptionOptions.parse(original.toJsonString()))
         assertEquals("{}", SubscriptionOptions().toJsonString())

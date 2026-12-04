@@ -34,12 +34,11 @@ open class SettingsPreferenceFragment(private val advanced: Boolean = false) : P
             true
         }
 
-        findPreference<Preference>(KEY_BACKUP)!!.setOnPreferenceClickListener {
+        // Backup lives on the tools screen. The advanced settings still list it, the simple ones no longer do.
+        findPreference<Preference>(KEY_BACKUP)?.setOnPreferenceClickListener {
             (activity as? MainActivity)?.displayFragmentWithId(R.id.nav_tools)
             true
         }
-
-
     }
 
     private companion object {

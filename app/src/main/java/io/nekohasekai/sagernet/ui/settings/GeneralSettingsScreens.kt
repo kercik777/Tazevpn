@@ -132,15 +132,11 @@ class AppearanceSettingsFragment : SettingsScreenFragment(R.xml.settings_appeara
     }
 
     override fun bind() {
-        pref<Preference>("qmobileEditLayout").setOnPreferenceClickListener {
-            startActivity(android.content.Intent(requireContext(), tkm.vitamin.vpn.ui.MobileLayoutEditorActivity::class.java)); true
-        }
         pref<SimpleMenuPreference>("qmobileSurfaceTheme").apply {
             showSurfaceChoice(this)
             setOnPreferenceChangeListener { _, selected ->
                 DataStore.uiStyle = when (selected) {
                     "pastel-dark", "pastel-light" -> "pastel"
-                    "grey" -> "grey"
                     else -> "new"
                 }
                 DataStore.amoledTheme = false
@@ -218,7 +214,6 @@ class AppearanceSettingsFragment : SettingsScreenFragment(R.xml.settings_appeara
         preference.value = when {
             tkm.vitamin.vpn.ui.MobileStyle.pastel ->
                 if (tkm.vitamin.vpn.ui.MobilePalette.light) "pastel-light" else "pastel-dark"
-            tkm.vitamin.vpn.ui.MobileStyle.grey -> "grey"
             DataStore.nightTheme == 2 -> "light"
             else -> "oled"
         }

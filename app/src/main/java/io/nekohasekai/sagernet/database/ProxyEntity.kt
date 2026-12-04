@@ -127,6 +127,12 @@ data class ProxyEntity(
         return (o.displayName().ifEmpty { displayType } + "\n" + displayType + "\n" + o.displayAddress()).lowercase()
     }
 
+    /**
+     * The provider's own name for the profile: the tag it sent, which the stored [name] may have replaced
+     * ([SubscriptionRenamer] numbers the servers). The row uses it to find the server's country.
+     */
+    fun providerName(): String = (cachedOrNull() ?: parseOutbound(type, outboundJson)).name
+
     fun displayName(): String = outbound.displayName().ifEmpty { displayType() }
 
     fun displayAddress(): String = outbound.displayAddress()

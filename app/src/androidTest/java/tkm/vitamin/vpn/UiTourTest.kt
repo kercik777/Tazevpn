@@ -301,10 +301,9 @@ class UiTourTest {
         "home-more" to { home("groups"); tap(R.string.qmobile_more) },
         "settings" to { main(R.id.nav_settings) },
         "about" to { main(R.id.nav_about) },
-        "groups" to { fixtures(); main(R.id.nav_group) },
         "routes" to { main(R.id.nav_route) },
         "tools" to { main(R.id.nav_tools) },
-        "backup" to { main(R.id.nav_settings); tap(R.string.qmobile_backup); tap("Локально") },
+        "backup" to { main(R.id.nav_tools); tap("Локально") },
         "general" to { main(R.id.nav_settings); tap(R.string.qmobile_general) },
         "dns" to { screen("tkm.vitamin.vpn.ui.settings.DnsSettingsFragment") },
         "subscription-settings" to { screen("tkm.vitamin.vpn.ui.settings.SubscriptionSettingsFragment") },
@@ -633,7 +632,7 @@ class UiTourTest {
                 repeat(2) { activity.displayFragmentWithId(activity.homeId) }
                 fragments.executePendingTransactions()
                 check(fragments.findFragmentById(R.id.fragment_holder) === home && home.view === view)
-                activity.displayFragmentWithId(R.id.nav_group)
+                activity.displayFragmentWithId(R.id.nav_settings)
                 fragments.executePendingTransactions()
                 activity.displayFragmentWithId(activity.homeId)
                 fragments.executePendingTransactions()
