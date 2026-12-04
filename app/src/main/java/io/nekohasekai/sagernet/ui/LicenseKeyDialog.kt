@@ -58,7 +58,7 @@ object LicenseKeyDialog {
         }
         column.addView(icon, LinearLayout.LayoutParams(dp(60), dp(60)))
 
-        column.addView(label(getString(R.string.license_new_key_title), 20f, text, bold = true).apply {
+        column.addView(label(activity.getString(R.string.license_new_key_title), 20f, text, bold = true).apply {
             setPadding(0, dp(16), 0, 0)
         })
 
@@ -72,18 +72,19 @@ object LicenseKeyDialog {
             }
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
-        left.addView(label(getString(R.string.license_new_key_left), 11f, muted, bold = true, spacing = 0.12f))
+        left.addView(label(activity.getString(R.string.license_new_key_left), 11f, muted, bold = true, spacing = 0.12f))
         left.addView(label(remaining, 24f, text, bold = true).apply { setPadding(0, dp(4), 0, 0) })
-        left.addView(label(getString(R.string.license_new_key_until, until), 13f, muted).apply { setPadding(0, dp(2), 0, 0) })
+        left.addView(label(activity.getString(R.string.license_new_key_until, until), 13f, muted).apply { setPadding(0, dp(2), 0, 0) })
         column.addView(left, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
 
         fun paragraph(value: String) = label(value, 14f, muted).apply {
+            gravity = Gravity.START
             setLineSpacing(dp(3).toFloat(), 1f)
             setPadding(0, dp(12), 0, 0)
         }
-        column.addView(paragraph(getString(R.string.license_new_key_message)))
-        column.addView(paragraph(getString(R.string.license_new_key_advice)))
-        column.addView(paragraph(getString(R.string.license_new_key_keep)))
+        column.addView(paragraph(activity.getString(R.string.license_new_key_message)))
+        column.addView(paragraph(activity.getString(R.string.license_new_key_advice)))
+        column.addView(paragraph(activity.getString(R.string.license_new_key_keep)))
 
         val dialog = MobileAlertDialogBuilder(activity).setView(column).create()
 
@@ -111,11 +112,11 @@ object LicenseKeyDialog {
             setOnClickListener { action() }
         }
         column.addView(
-            button(getString(R.string.license_new_key_enter), primary = true) { dialog.dismiss(); onConfirm() },
+            button(activity.getString(R.string.license_new_key_enter), primary = true) { dialog.dismiss(); onConfirm() },
             LinearLayout.LayoutParams(MATCH_PARENT, dp(50)).apply { topMargin = dp(20) },
         )
         column.addView(
-            button(getString(R.string.license_new_key_wait), primary = false) { dialog.dismiss() },
+            button(activity.getString(R.string.license_new_key_wait), primary = false) { dialog.dismiss() },
             LinearLayout.LayoutParams(MATCH_PARENT, dp(50)).apply { topMargin = dp(8) },
         )
 

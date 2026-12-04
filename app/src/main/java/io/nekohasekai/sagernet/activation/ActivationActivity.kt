@@ -244,8 +244,8 @@ class ActivationActivity : ThemedActivity() {
     }
 
     private fun buildContent(renew: Boolean, status: ActivationManager.Status): View {
-        val text = MobilePalette.text
-        val muted = MobilePalette.muted
+        val textColor = MobilePalette.text
+        val mutedColor = MobilePalette.muted
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(28))
@@ -265,12 +265,12 @@ class ActivationActivity : ThemedActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             topMargin = dp(20)
         })
-        column.addView(label(getString(R.string.activation_app_name), 28f, text, bold = true).apply {
+        column.addView(label(getString(R.string.activation_app_name), 28f, textColor, bold = true).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(14), 0, 0)
         })
         column.addView(
-            label(getString(if (renew) R.string.activation_subtitle_renew else R.string.activation_subtitle), 14f, muted).apply {
+            label(getString(if (renew) R.string.activation_subtitle_renew else R.string.activation_subtitle), 14f, mutedColor).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, dp(4), 0, dp(24))
             }
@@ -281,9 +281,9 @@ class ActivationActivity : ThemedActivity() {
         if (renew && status.isActive && time != null) {
             val notice = card()
             notice.addView(heading(getString(R.string.activation_remaining_label)))
-            notice.addView(label(time.text, 24f, text, bold = true).apply { setPadding(0, dp(6), 0, 0) })
+            notice.addView(label(time.text, 24f, textColor, bold = true).apply { setPadding(0, dp(6), 0, 0) })
             notice.addView(
-                label(getString(R.string.activation_renew_note), 13f, muted).apply {
+                label(getString(R.string.activation_renew_note), 13f, mutedColor).apply {
                     setLineSpacing(dp(3).toFloat(), 1f)
                     setPadding(0, dp(6), 0, 0)
                 }
@@ -300,18 +300,18 @@ class ActivationActivity : ThemedActivity() {
             setPadding(0, dp(8), 0, 0)
         }
         deviceIdView = TextView(this).apply {
-            text = ActivationManager.deviceCode(this@ActivationActivity)
+            this.text = ActivationManager.deviceCode(this@ActivationActivity)
             typeface = Typeface.MONOSPACE
             setTypeface(typeface, Typeface.BOLD)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            setTextColor(text)
+            setTextColor(textColor)
             letterSpacing = 0.06f
             setTextIsSelectable(true)
         }
         deviceRow.addView(deviceIdView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         val copy = ImageView(this).apply {
             setImageResource(R.drawable.ic_activation_copy)
-            setColorFilter(text)
+            setColorFilter(textColor)
             background = shape(MobilePalette.well, 22)
             setPadding(dp(11), dp(11), dp(11), dp(11))
             isClickable = true
@@ -320,7 +320,7 @@ class ActivationActivity : ThemedActivity() {
         deviceRow.addView(copy, LinearLayout.LayoutParams(dp(44), dp(44)))
         deviceCard.addView(deviceRow)
         deviceCard.addView(
-            label(getString(R.string.activation_device_hint), 13f, muted).apply {
+            label(getString(R.string.activation_device_hint), 13f, mutedColor).apply {
                 setLineSpacing(dp(3).toFloat(), 1f)
                 setPadding(0, dp(10), 0, 0)
             }
@@ -345,8 +345,8 @@ class ActivationActivity : ThemedActivity() {
         keyCard.addView(keyHeader)
         keyInput = EditText(this).apply {
             hint = getString(R.string.activation_key_hint)
-            setHintTextColor(muted)
-            setTextColor(text)
+            setHintTextColor(mutedColor)
+            setTextColor(textColor)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 4
             maxLines = 8
@@ -374,9 +374,9 @@ class ActivationActivity : ThemedActivity() {
 
         // Where a key comes from, and the ways to reach the developer.
         val whereCard = card()
-        whereCard.addView(label(getString(R.string.activation_where_title), 17f, text, bold = true))
+        whereCard.addView(label(getString(R.string.activation_where_title), 17f, textColor, bold = true))
         whereCard.addView(
-            label(getString(R.string.activation_where_text), 14f, muted).apply {
+            label(getString(R.string.activation_where_text), 14f, mutedColor).apply {
                 setLineSpacing(dp(3).toFloat(), 1f)
                 setPadding(0, dp(6), 0, dp(6))
             }
@@ -387,7 +387,7 @@ class ActivationActivity : ThemedActivity() {
         column.addView(whereCard)
 
         column.addView(
-            label(getString(R.string.activation_offline_note), 12f, muted).apply {
+            label(getString(R.string.activation_offline_note), 12f, mutedColor).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(8), dp(18), dp(8), 0)
             }
