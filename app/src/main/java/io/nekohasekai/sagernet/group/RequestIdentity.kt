@@ -75,9 +75,8 @@ class RequestIdentity(
          */
         @JvmStatic
         fun resolve(group: ProxyGroup?): RequestIdentity {
-            // The default is a plain client name; a panel that wants another one can be answered by the retry in
-            // SubscriptionFetch, which only runs when the user has not set an agent of their own.
-            var userAgent = appUserAgent()
+            // Panels serving Happ's full Xray JSON otherwise omit protocols such as Hy2.
+            var userAgent = if (DataStore.userAgent2.isBlank()) "Happ/3.0 " + tkm.vitamin.vpn.ktx.USER_AGENT else appUserAgent()
             var sendHwid = DataStore.subSendHwid
             var device = applyCustomHwidParams(DeviceDetails.get(), DataStore.subCustomHwidParams)
             var tlsVersion = SubTlsVersion.of(DataStore.subTlsVersion) ?: SubTlsVersion.AUTO

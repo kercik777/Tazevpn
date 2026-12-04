@@ -10,7 +10,6 @@ import tkm.vitamin.vpn.database.preference.EditTextPreferenceModifiers
 import tkm.vitamin.vpn.group.DeviceDetails
 import tkm.vitamin.vpn.group.RequestIdentity
 import tkm.vitamin.vpn.group.SubscriptionScheduler
-import tkm.vitamin.vpn.ktx.USER_AGENT
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import kotlin.math.abs
 
@@ -21,11 +20,14 @@ import kotlin.math.abs
 class SubscriptionSettingsFragment : SettingsScreenFragment(R.xml.settings_subscriptions) {
 
     override fun bind() {
+        // Which agent the app sends by default is not the user's business to see: the row only says that the
+        // default one is in use.
         val userAgent = pref<EditTextPreference>(SettingsRegistry.USER_AGENT2.key)
-        userAgent.summaryProvider = DefaultSummaryProvider(USER_AGENT)
+        val defaultAgent = getString(R.string.setting_default)
+        userAgent.summaryProvider = DefaultSummaryProvider(defaultAgent)
         userAgent.setOnBindEditTextListener {
             it.setSingleLine()
-            it.hint = USER_AGENT
+            it.hint = defaultAgent
         }
         gateText(userAgent.key, SettingChecks::headerValue, reload = false)
 

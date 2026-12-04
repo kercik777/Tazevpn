@@ -2,6 +2,7 @@
 
 package tkm.vitamin.vpn.ktx
 
+import tkm.vitamin.vpn.BuildConfig
 import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.database.DataStore
@@ -367,5 +368,4 @@ fun isLoopbackPortFree(port: Int): Boolean = try {
     false
 }
 
-/** The app's own user agent: a plain client name that says nothing about this app. */
-const val USER_AGENT = "v2rayNG/1.10.16"
+const val USER_AGENT = "RawlineMobile/" + BuildConfig.VERSION_NAME + " (Android)"

@@ -143,7 +143,6 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
     override val isDialog get() = !settingsMode
 
     /** ResolveIdentity(nullptr), resolved while loading: the Advanced placeholders and the "Keep Default" state. */
-    private var defaultUserAgent = ""
     private var defaultDevice = DeviceDetails("", "", "", "")
     private var globalSendHwid = false
 
@@ -204,7 +203,6 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
                 } else originalSignature = savedInstanceState?.getString("originalSignature") ?: editSignature()
                 routeProfiles = tkm.vitamin.vpn.database.RouteManager.usable()
                 val identity = RequestIdentity.resolve(null)
-                defaultUserAgent = identity.userAgent
                 defaultDevice = identity.device
                 globalSendHwid = identity.sendHwid
                 for (key in listOf(KEY_FRONT, KEY_LANDING)) {
@@ -581,7 +579,8 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             setupProxyMenu(KEY_FRONT)
             setupProxyMenu(KEY_LANDING)
 
-            findPreference<EditTextPreference>(KEY_USER_AGENT)!!.placeholder(host.defaultUserAgent)
+            // The agent the subscription uses when this field is empty is not shown either.
+            findPreference<EditTextPreference>(KEY_USER_AGENT)!!.placeholder(getString(R.string.setting_default))
             findPreference<EditTextPreference>(KEY_TIMEOUT)!!.apply {
                 summaryProvider = Preference.SummaryProvider<EditTextPreference> {
                     val seconds = it.text?.toIntOrNull() ?: 0
