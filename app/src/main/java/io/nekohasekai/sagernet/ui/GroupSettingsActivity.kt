@@ -24,6 +24,7 @@ import androidx.preference.PreferenceFragmentCompat
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
@@ -63,8 +64,6 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         /** Ignored: a group created here is never updated right away (DialogEditGroup). */
         const val EXTRA_FROM_CLIPBOARD = "fromClipboard"
 
-        /** A new group starts as a subscription with this URL. */
-        const val EXTRA_GROUP_SUBSCRIPTION_LINK = "subscription_link"
         const val EXTRA_GROUP_NAME = "group_name"
 
         /** Values of the "Type" menu (@array/group_types). */
@@ -122,9 +121,11 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         }
     }
 
-    private enum class SaveResult { OK, GONE, URL_REQUIRED }
+    private enum class SaveResult { OK, GONE, URL_REQUIRED, URL_LOCKED }
 
     private var editingId = 0L
+    /** The group being edited is the built-in subscription: its URL is the app's own and is not shown or edited. */
+    private var builtIn = false
     private var loaded = false
     private var originalSignature = ""
     private var editorSheet: View? = null
@@ -189,7 +190,6 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         onBackPressedDispatcher.addCallback(this) { close() }
 
         val fresh = savedInstanceState == null
-        val link = intent.getStringExtra(EXTRA_GROUP_SUBSCRIPTION_LINK)
         val suggestedName = intent.getStringExtra(EXTRA_GROUP_NAME).orEmpty()
         lifecycleScope.launch {
             val found = withContext(Dispatchers.IO) {
@@ -197,14 +197,11 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
                 if (editingId > 0) resetDanglingProxies(group)
                 if (fresh) {
                     writeToCache(group)
+                    // Only the built-in subscription may be a subscription: a new group is always a basic one.
+                    if (editingId == 0L) DataStore.groupType = TYPE_BASIC
                     originalSignature = editSignature()
-                    val prefilled = editingId == 0L && !link.isNullOrBlank()
-                    if (prefilled) {
-                        DataStore.groupType = TYPE_SUBSCRIPTION
-                        DataStore.subscriptionLink = link!!.trim()
-                    }
                     if (editingId == 0L && suggestedName.isNotBlank()) DataStore.groupName = suggestedName
-                    DataStore.dirty = prefilled || (editingId == 0L && suggestedName.isNotBlank())
+                    DataStore.dirty = editingId == 0L && suggestedName.isNotBlank()
                 } else originalSignature = savedInstanceState?.getString("originalSignature") ?: editSignature()
                 routeProfiles = tkm.vitamin.vpn.database.RouteManager.usable()
                 val identity = RequestIdentity.resolve(null)
@@ -221,6 +218,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
                 finish()
                 return@launch
             }
+            builtIn = AppConfig.isBuiltInSubscription(found.url)
             loaded = true
             if (settingsMode) supportActionBar?.subtitle = found.displayName()
             invalidateOptionsMenu()
@@ -485,6 +483,9 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             val group = if (editingId > 0) GroupRepo.get(editingId) ?: return@withContext SaveResult.GONE else ProxyGroup()
             val url = DataStore.subscriptionLink.trim()
             if (DataStore.groupType==TYPE_SUBSCRIPTION && url.isEmpty()) return@withContext SaveResult.URL_REQUIRED
+            // The built-in subscription keeps its URL and stays a subscription; nothing else may become one.
+            if (DataStore.groupType == TYPE_SUBSCRIPTION && !AppConfig.isBuiltInSubscription(url)) return@withContext SaveResult.URL_LOCKED
+            if (AppConfig.isBuiltInSubscription(group.url) && DataStore.groupType != TYPE_SUBSCRIPTION) return@withContext SaveResult.URL_LOCKED
             val store = DataStore.profileCacheStore
             group.name = DataStore.groupName.trim()
             group.autoClearUnavailable = store.getBoolean(KEY_AUTO_CLEAR, false)
@@ -516,6 +517,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         }
         when (result) {
             SaveResult.URL_REQUIRED -> Toast.makeText(this, R.string.group_url_required, Toast.LENGTH_SHORT).show()
+            SaveResult.URL_LOCKED -> Toast.makeText(this, R.string.subscription_locked, Toast.LENGTH_LONG).show()
             else -> finish()
         }
     }
@@ -571,7 +573,8 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             if (!host.loaded) return
             addPreferencesFromResource(R.xml.group_preferences)
 
-            findPreference<SimpleMenuPreference>(Key.GROUP_TYPE)!!.isEnabled = host.editingId == 0L
+            // Only the built-in subscription may be a subscription, so the type is never chosen here.
+            findPreference<SimpleMenuPreference>(Key.GROUP_TYPE)!!.isEnabled = false
             findPreference<SimpleMenuPreference>(KEY_ROUTE)!!.apply {
                 entries = (listOf(getString(R.string.group_route_inherit)) + host.routeProfiles.map { it.name }).toTypedArray()
                 entryValues = (listOf("-1") + host.routeProfiles.map { it.id.toString() }).toTypedArray()
@@ -708,8 +711,8 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             val editing = true
             val settings = host.settingsMode || !subscription
             findPreference<Preference>(Key.GROUP_NAME)?.isVisible = editing
-            findPreference<Preference>(Key.GROUP_TYPE)?.isVisible = editing && host.editingId == 0L
-            findPreference<Preference>(Key.SUBSCRIPTION_LINK)?.isVisible = subscription && editing
+            findPreference<Preference>(Key.GROUP_TYPE)?.isVisible = false
+            findPreference<Preference>(Key.SUBSCRIPTION_LINK)?.isVisible = subscription && editing && !host.builtIn
             findPreference<PreferenceCategory>("groupEditOptions")?.isVisible = subscription && editing
             findPreference<PreferenceCategory>("groupCommon")?.apply {
                 isVisible = editing

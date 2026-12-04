@@ -5,6 +5,7 @@ import android.os.RemoteCallbackList
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.aidl.ISubscriptionCallback
 import tkm.vitamin.vpn.bg.test.TestEngine
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProxyGroup
@@ -177,8 +178,13 @@ object SubscriptionQueue {
      * SubscribeUrl (GroupUpdater.cpp) and the addsub deep link: a subscription group named [name] (the URL host when
      * blank) that skips automatic updates unless [autoUpdate]; its first refresh is queued without the change window,
      * its problems (a failed download included) go to a report popup. Returns the group id, -1 on failure.
+     * Only the built-in subscription is created: any other URL (a deep link, a pasted link, a restored backup) is refused.
      */
     fun subscribeUrl(url: String, name: String, autoUpdate: Boolean, allowInsecureRequests: Boolean = false): Long {
+        if (!AppConfig.isBuiltInSubscription(url)) {
+            Logs.w("Refused a subscription that is not the built-in one")
+            return -1L
+        }
         val wrapped = try { ProviderLinks.decodeChecked(url) } catch (_: Exception) { return -1L }
         val content = wrapped?.data ?: url.trim()
         if (!SubscriptionCrypto.isHttpUrl(content) && (wrapped != null || !content.startsWith("content://", true))) return -1L

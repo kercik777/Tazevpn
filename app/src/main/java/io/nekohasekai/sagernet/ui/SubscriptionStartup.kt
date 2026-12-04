@@ -9,6 +9,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import tkm.vitamin.vpn.aidl.ISubscriptionCallback
 import tkm.vitamin.vpn.bg.CoreServiceClient
 import tkm.vitamin.vpn.bg.test.TestSpec
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.GroupSort
@@ -64,7 +65,9 @@ class SubscriptionStartupViewModel : ViewModel() {
         if (!DataStore.subUpdateOnOpen && !DataStore.subPingOnOpen && !DataStore.subConnectOnOpen) return
         viewModelScope.launch {
             try {
-                val groups = withContext(Dispatchers.IO) { GroupRepo.all().filter { it.isSubscription && !it.archive } }
+                val groups = withContext(Dispatchers.IO) {
+                    GroupRepo.all().filter { it.isSubscription && !it.archive && AppConfig.isBuiltInSubscription(it.url) }
+                }
                 if (DataStore.subUpdateOnOpen) {
                     delay(5_000)
                     val ready = withTimeoutOrNull(60_000) {

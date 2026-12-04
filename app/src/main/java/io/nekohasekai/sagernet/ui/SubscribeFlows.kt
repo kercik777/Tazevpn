@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.FragmentActivity
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.databinding.LayoutRouteRemotePromptBinding
 import tkm.vitamin.vpn.databinding.LayoutSubscribeChoiceBinding
@@ -38,6 +39,7 @@ import com.king.zxing.util.CodeUtils
  * The desktop's import entry points (mainwindow_deeplink.cpp): pasted, scanned or shared text
  * (import_or_handle_deeplink, import_text), the rawline:// deep links and the "Add this subscription?" prompt.
  * Grouped imports use the current group; the combined list keeps loose profiles in the server list.
+ * Profiles import as before; a subscription other than the built-in one is refused.
  */
 object SubscribeFlows {
 
@@ -108,20 +110,17 @@ object SubscribeFlows {
         if (!content.contains('\n') && (content.startsWith("http://", true) || content.startsWith("https://", true))) {
             val uri=Uri.parse(content)
             val url=uri.buildUpon().fragment(null).build().toString()
-            val name=uri.fragment.orEmpty().ifBlank { hostOf(content) }
+            // A URL is imported once into the group or as a proxy; it never becomes a subscription.
             if (DataStore.mobileListMode == "groups") {
                 MobileAlertDialogBuilder(activity).setTitle(R.string.qmobile_import_url)
                     .setItems(arrayOf(activity.getString(R.string.qmobile_import_url_to_group),
-                        activity.getString(R.string.qmobile_import_url_subscription),
                         activity.getString(R.string.qmobile_import_url_proxy))) { _, choice ->
                         when (choice) {
                             0 -> SubscriptionClient.importUrl(url, gid)
-                            1 -> addSubscription(activity, url, name)
-                            2 -> importInto(activity, content, gid)
+                            1 -> importInto(activity, content, gid)
                         }
                     }.show()
-            } else if (isHttpProxy(content)) importInto(activity, content, gid)
-            else addSubscription(activity, url, name)
+            } else importInto(activity, content, gid)
             return
         }
         importInto(activity, content, gid)
@@ -160,8 +159,12 @@ object SubscribeFlows {
         if (batch.isNotEmpty()) importInto(activity, batch.joinToString("\n"), gid)
     }
 
-    /** Adds a subscription link (rawline://addsub, clash://install-config, a pasted URL) without asking. */
+    /** Adds the built-in subscription; any other link (rawline://addsub, clash://install-config, a pasted URL) is refused. */
     fun addSubscription(activity: FragmentActivity, url: String, name: String) {
+        if (!AppConfig.isBuiltInSubscription(url)) {
+            notify(activity, activity.getString(R.string.subscription_locked))
+            return
+        }
         runOnDefaultDispatcher {
             val id=SubscriptionClient.subscribeUrl(url, name, true)
             if (id > 0) {

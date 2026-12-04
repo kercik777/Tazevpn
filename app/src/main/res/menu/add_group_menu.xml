@@ -6,9 +6,4 @@
         android:icon="@drawable/ic_baseline_update_24"
         android:title="@string/update_all_subscription"
         app:showAsAction="always" />
-    <item
-        android:id="@+id/action_new_group"
-        android:icon="@drawable/ic_av_playlist_add"
-        android:title="@string/grp_new_group"
-        app:showAsAction="always" />
 </menu>

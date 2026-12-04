@@ -12,6 +12,10 @@ object AppConfig {
     /** The subscription that ships with the app. It is created on the first start after activation and downloaded at start and on "Обновить". */
     const val SUBSCRIPTION_URL = "https://pozor.bond/sub/ry2627uz9cp7"
 
+    /** The only subscription the app accepts: every other subscription URL is refused, wherever it comes from. */
+    fun isBuiltInSubscription(url: String?): Boolean =
+        SUBSCRIPTION_URL.isNotBlank() && url?.trim() == SUBSCRIPTION_URL
+
     /**
      * Public key of the KeyGen app: Base64 of the X.509 ECDSA P-256 key, exactly as KeyGen shows it
      * ("Скопировать публичный ключ"). Empty until the first key pair is generated.

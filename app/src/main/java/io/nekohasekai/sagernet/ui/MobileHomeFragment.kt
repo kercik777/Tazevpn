@@ -31,6 +31,7 @@ import tkm.vitamin.vpn.Action
 import tkm.vitamin.vpn.TrafficFormat
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.database.*
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.group.SubscriptionClient
 import tkm.vitamin.vpn.group.SubscriptionQueue
 import tkm.vitamin.vpn.ktx.confirmAction
@@ -496,6 +497,7 @@ class MobileHomeFragment : ToolbarFragment() {
             val swipe=MobileSwipeTile(requireContext(),row,null,
                 iconAction(R.drawable.ic_mobile_copy_outline,getString(R.string.action_copy),Color.rgb(60,132,190)) { opened?.let { shareGroup(group,it) } },
                 iconAction(R.drawable.ic_mobile_delete,getString(R.string.qmobile_delete),Color.rgb(220,66,61)) {
+                    if(AppConfig.isBuiltInSubscription(group.url)) { Toast.makeText(requireContext(),R.string.subscription_locked,Toast.LENGTH_LONG).show();return@iconAction }
                     val tile=opened
                     viewLifecycleOwner.lifecycleScope.launch {
                         val deleted=withContext(Dispatchers.IO) { GroupRepo.delete(group.id,groupAfterRemoval(renderedGroupOrder,group.id)) }
@@ -516,8 +518,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 gravity=Gravity.CENTER;minHeight=dp(52);setPadding(dp(10),dp(8),dp(10),dp(8));background=tile();isFocusable=true
                 setOnClickListener(callback);MobileFeedback.apply(this)
             }
-            addView(action(getString(R.string.qmobile_add_group)) { sheet.dismiss();addSubscription() },LinearLayout.LayoutParams(0,-1,1f).apply { marginEnd=dp(6) })
-            addView(action(getString(R.string.qmobile_manage_groups)) { sheet.dismiss();host().displayFragmentWithId(R.id.nav_group) },LinearLayout.LayoutParams(0,-1,1f).apply { marginStart=dp(6) })
+            addView(action(getString(R.string.qmobile_manage_groups)) { sheet.dismiss();host().displayFragmentWithId(R.id.nav_group) },LinearLayout.LayoutParams(-1,-1))
         },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
         sheet.setContentView(body)
         sheet.show()
@@ -1868,6 +1869,7 @@ class MobileHomeFragment : ToolbarFragment() {
         val pinned=group.id in pinnedGroups()
         entry(getString(if(pinned) R.string.qmobile_unpin else R.string.qmobile_pin),R.drawable.ic_mobile_pin) { val ids=pinnedGroups().toMutableSet();if(pinned) ids.remove(group.id) else ids.add(group.id);DataStore.mobilePinnedGroups=ids.joinToString(",");refresh() }
         entry(getString(R.string.qmobile_delete),R.drawable.ic_mobile_delete) {
+            if(AppConfig.isBuiltInSubscription(group.url)) { Toast.makeText(requireContext(),R.string.subscription_locked,Toast.LENGTH_LONG).show();return@entry }
             viewLifecycleOwner.lifecycleScope.launch {
                 val previous=groupAfterRemoval(renderedGroupOrder,group.id)
                 val deleted=withContext(Dispatchers.IO) { GroupRepo.delete(group.id,previous) }
@@ -1965,16 +1967,6 @@ class MobileHomeFragment : ToolbarFragment() {
         }
         popup.show()
     }
-    private fun addSubscription() {
-        addGroup.launch(Intent(requireContext(), SubscriptionEditorActivity::class.java))
-    }
-    private val addGroup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
-        val id=result.data?.getLongExtra(GroupSettingsActivity.EXTRA_GROUP_ID,0L) ?: 0L
-        if(result.resultCode==android.app.Activity.RESULT_OK && id>0) viewLifecycleOwner.lifecycleScope.launch {
-            val group=withContext(Dispatchers.IO) { GroupRepo.get(id) }
-            if(group?.isSubscription==true) SubscriptionClient.refreshGroup(id,false)
-        }
-    }
     private fun routingMenu(anchor: View) {
         viewLifecycleOwner.lifecycleScope.launch {
             val (routes,source)=withContext(Dispatchers.IO) { RouteManager.usable() to runCatching { tkm.vitamin.vpn.route.RouteSource.of(GroupRepo.get(GroupRepo.currentId())) }.getOrNull() }
@@ -2044,7 +2036,6 @@ class MobileHomeFragment : ToolbarFragment() {
             viewLifecycleOwner.lifecycleScope.launch { withContext(Dispatchers.IO) { GroupRepo.all().filter { it.isSubscription }.forEach { SubscriptionClient.refreshGroup(it.id,false) } } };true
         }
         popup.menu.add(R.string.qmobile_manage_groups).setOnMenuItemClickListener { host().displayFragmentWithId(R.id.nav_group);true }
-        popup.menu.add(R.string.qmobile_new_group).setOnMenuItemClickListener { addSubscription();true }
         popup.show()
     }
     private fun manualProfile() {

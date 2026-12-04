@@ -2962,4 +2962,5 @@
     <string name="license_refresh_started">Подписка обновляется</string>
     <string name="builtin_subscription_name">Подписка</string>
     <string name="subscription_from_cache">Сервер подписки недоступен, используется последний сохранённый ответ</string>
+    <string name="subscription_locked">Подписка задаётся разработчиком и не может быть изменена</string>
 </resources>

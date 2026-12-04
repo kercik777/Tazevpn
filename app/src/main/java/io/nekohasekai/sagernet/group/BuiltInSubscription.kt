@@ -24,6 +24,13 @@ object BuiltInSubscription {
     suspend fun ensure(): Long = withContext(Dispatchers.IO) {
         val url = AppConfig.SUBSCRIPTION_URL.trim()
         if (url.isEmpty()) return@withContext 0L
+        // It is the only subscription: one that came with a restored backup or an older database goes with its servers.
+        for (group in GroupRepo.all()) {
+            if (group.isSubscription && group.url.trim() != url) {
+                Logs.i("[Subscription] removed a subscription that is not the built-in one: ${group.displayName()}")
+                GroupRepo.delete(group.id)
+            }
+        }
         GroupRepo.all().firstOrNull { it.url.trim() == url }?.let { return@withContext it.id }
         val id = SubscriptionClient.subscribeUrl(url, app.getString(R.string.builtin_subscription_name), true)
         if (id > 0) GroupRepo.setCurrent(id)

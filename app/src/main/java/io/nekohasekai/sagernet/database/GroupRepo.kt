@@ -1,6 +1,7 @@
 package tkm.vitamin.vpn.database
 
 import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.ktx.Logs
 import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
@@ -140,11 +141,16 @@ object GroupRepo {
 
     /**
      * Stops a running member before deleting the group and its profiles, including the last group.
+     * The built-in subscription is the app's own and stays.
      */
     suspend fun delete(id: Long, preferredCurrentId: Long = 0L): Boolean {
         val (remaining, replacement) = SagerDatabase.instance.runInTransaction(Callable {
             val ids = dao.allIds()
             if (id !in ids) return@Callable null
+            if (AppConfig.isBuiltInSubscription(dao.getById(id)?.url)) {
+                Logs.w("The built-in subscription cannot be deleted")
+                return@Callable null
+            }
             (ids - id) to groupAfterRemoval(ids, id)
         }) ?: return false
         val running = ProfileManager.runningProfileId()

@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.room.InvalidationTracker
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
@@ -131,8 +132,6 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.action_new_group -> startActivity(Intent(requireContext(), SubscriptionEditorActivity::class.java))
-
             // dialog_manage_groups: every subscription, skip_auto_update included
             R.id.action_update_all -> requireContext().confirmAction(
                 getString(R.string.grp_update_all_confirm), null, R.string.group_update,
@@ -195,6 +194,10 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
 
     /** GroupItem::on_remove_clicked: never the last group; a running profile of the group is stopped first. */
     private fun confirmRemove(group: ProxyGroup) {
+        if (AppConfig.isBuiltInSubscription(group.url)) {
+            snackbar(R.string.subscription_locked).show()
+            return
+        }
         val remove = { runOnDefaultDispatcher { if (GroupRepo.delete(group.id)) SubscriptionScheduler.schedule() } }
         if (DataStore.skipDeleteConfirmation) {
             remove()
