@@ -86,6 +86,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .setOnLongClickAction(::copyCoreRef)
                                 .build())
                                 .build())
+                .build()
         }
 
         /** A commit hash is shortened to 8 characters, a branch or tag name stays as it is. */
