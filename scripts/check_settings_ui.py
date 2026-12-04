@@ -72,27 +72,6 @@ def assert_main():
 tap('Settings')
 find('Logs')
 capture('40-settings-logs-entry')
-tap('Деплой протоколов')
-assert_main()
-find('Деплой qWDTT')
-capture('41-protocol-deployment-settings')
-for title, name in [('Деплой qWDTT', 'qwdtt'), ('Деплой CSQTT', 'csqtt'), ('Деплой olcRTC', 'olcrtc')]:
-    tap(title)
-    assert_main()
-    find('Добавить VPS для деплоя')
-    assert 'Новый сервер' not in state(), 'Unsaved VPS appeared by default'
-    capture('42-deploy-' + name)
-    tap('Добавить VPS для деплоя')
-    assert 'DeployActivity' in shell('dumpsys', 'activity', 'top'), 'VPS editor did not open'
-    find('Название сервера')
-    if name == 'olcrtc':
-        find('Ссылка на комнату Jitsi')
-    back()
-    assert_main()
-    find('Добавить VPS для деплоя')
-    back()
-back()
-
 # No real credentials or connection: inject controlled log lines into this disposable emulator only.
 def append_log(text, replace=False):
     command = 'mkdir -p files; cat ' + ('>' if replace else '>>') + ' files/core.log'
@@ -128,5 +107,5 @@ tap('Cancel')
 assert 'UI-log-fixture-live-update' in state(), 'Cancelling clear removed the logs'
 back()
 find('Logs')
-(out / 'settings-check-result.txt').write_text('PASS: live logs, export, clear cancellation, settings navigation, qWDTT/CSQTT/olcRTC deployment lists within MainActivity, Jitsi room field, and no saved VPS when closing the editor.\n')
-print('PASS: logs and deployment settings UI', flush=True)
+(out / 'settings-check-result.txt').write_text('PASS: live logs, export, clear cancellation and settings navigation.\n')
+print('PASS: logs and settings UI', flush=True)

@@ -1,4 +1,4 @@
-package tkm.vitamin.vpn.deploy
+package tkm.vitamin.vpn.bg.carrier
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

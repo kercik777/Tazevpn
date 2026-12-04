@@ -1,8 +1,6 @@
 package tkm.vitamin.vpn.outbound.types
 
 import tkm.vitamin.vpn.bg.carrier.NativeHashPolicy
-import tkm.vitamin.vpn.deploy.DeployProtocol
-import tkm.vitamin.vpn.deploy.MrttBundle
 import tkm.vitamin.vpn.outbound.import.ProfileImport
 import tkm.vitamin.vpn.outbound.json.jsonObjectOf
 import org.junit.Assert.*
@@ -84,22 +82,5 @@ class MrttLinkTest {
         val profile = Mrtt()
         assertTrue(tkm.vitamin.vpn.bg.carrier.NativeHashPolicy.supportsAutomatic(profile))
         assertTrue(profile is Qwdtt)
-    }
-    @Test fun serverDeployMarkers() {
-        assertTrue(DeployProtocol.successful("mrtt",0,"x\nMRTT_DEPLOY_OK\n"))
-        assertFalse(DeployProtocol.successful("mrtt",0,"not MRTT_DEPLOY_OK"))
-        assertEquals(50 to "Шаг",DeployProtocol.progress("mrtt","MRTT_PROGRESS|0.5|Шаг"))
-        assertTrue(MrttBundle.failure(30,"").contains("восстановлена"))
-        assertTrue(MrttBundle.failure(1,"MRTT_DEPLOY_ERROR|x|порт занят").contains("порт занят"))
-        assertEquals("mrtt-linux-arm64",MrttBundle.serverAsset("aarch64\n"))
-    }
-    @Test fun readsPlainUstarEntries() {
-        val header = ByteArray(512)
-        "deploy.sh".toByteArray().copyInto(header)
-        "00000000003 ".toByteArray().copyInto(header,124)
-        header[156] = '0'.code.toByte()
-        val body = "abc".toByteArray().copyOf(512)
-        val files = MrttBundle.untar(header+body+ByteArray(1024))
-        assertEquals("abc",files.getValue("deploy.sh").toString(Charsets.UTF_8))
     }
 }

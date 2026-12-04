@@ -332,16 +332,6 @@ class UiTourTest {
         "profile-select" to { fixtures(); open(ProfileSelectActivity::class.java) },
         "webdav" to { open(WebDAVSettingsActivity::class.java) },
         "autoselector" to { open(AutoSelectorStatusActivity::class.java) },
-        "deploy" to { open(PanelDeployActivity::class.java) },
-        "deploy-server" to {
-            val server = tkm.vitamin.vpn.deploy.PanelCommands.newServer()
-            for ((key, value) in listOf("name" to "Amsterdam", "host" to "203.0.113.20", "connectedHost" to "203.0.113.20", "connectedPort" to "22",
-                "installedRole" to "combined", "mode" to "nginx", "installedDomain" to "panel.example.org", "panelUrl" to "https://panel.example.org/Abcdefghijklmnopq/",
-                "panelUser" to "admin", "panelPassword" to "example-password", "installedProtocols" to "wdtt,qwdtt,dnstt", "version" to "1.4.83")) server[key] = value
-            tkm.vitamin.vpn.deploy.DeployStore.save(server)
-            open(PanelDeployActivity::class.java) { putExtra("server", server.id) }
-            Thread.sleep(800)
-        },
         "home-sheet-delete" to { home("groups"); tap("ru-tcp-reality"); Thread.sleep(1500); swipe("fi-xhttp-tls", .8f, .3f) },
         "home-sheet-share" to { home("groups"); tap("ru-tcp-reality"); Thread.sleep(1500); swipe("fi-xhttp-tls", .2f, .8f) },
         "picker-share" to { home("groups"); tapTopmost("Sub 3"); swipe("Sub 3", .2f, .7f); tap(R.string.action_copy) },
@@ -572,24 +562,6 @@ class UiTourTest {
                 "input swipe ${(width * .15f).toInt()} ${next.centerY()} ${next.centerX()} ${next.centerY()} 300")).use { it.readBytes() }
             Thread.sleep(1500)
             check(topmost(context.getString(R.string.qmobile_layout_step_drag)) != null) { "a swipe to the right ending on Next did not go back to the first step" }
-        },
-        // Regression: a VPS leaves the list by a swipe, its delete button and the confirmation.
-        "deploy-remove" to {
-            val server = tkm.vitamin.vpn.deploy.PanelCommands.newServer()
-            for ((key, value) in listOf("name" to "Removable VPS", "host" to "203.0.113.30")) server[key] = value
-            tkm.vitamin.vpn.deploy.DeployStore.save(server)
-            open(VkRelayActivity::class.java)
-            press("Деплой")
-            val row = checkNotNull(centerOf("Removable VPS")) { "the saved VPS is not in the list" }
-            val width = context.resources.displayMetrics.widthPixels
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(
-                "input swipe ${(width * .85f).toInt()} ${row[1]} ${(width * .25f).toInt()} ${row[1]} 350")).use { it.readBytes() }
-            Thread.sleep(1200)
-            press("Удалить VPS из списка")
-            press("Удалить")
-            Thread.sleep(1000)
-            check(tkm.vitamin.vpn.deploy.DeployStore.all().none { it.id == server.id }) { "the swiped VPS is still stored" }
-            check(topmost("Removable VPS") == null) { "the removed VPS is still shown" }
         },
         "home-subscription-picker-once" to {
             layout()
