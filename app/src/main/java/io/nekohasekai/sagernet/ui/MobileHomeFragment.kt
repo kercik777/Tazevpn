@@ -822,6 +822,11 @@ class MobileHomeFragment : ToolbarFragment() {
             val previousScroll = serverScrollView
             val previousGroup = renderedGroupId
             val previousPosition = previousScroll?.scrollY
+            // A round button of the home screen: the subscription's four and the add button of the chip.
+            fun headerIcon(icon: Int, description: String, callback: (View) -> Unit) = ImageButton(requireContext()).apply {
+                setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(foregroundColor); background = tile(); setPadding(dp(9),dp(9),dp(9),dp(9))
+                contentDescription = description; setOnClickListener { callback(it) }; MobileFeedback.apply(this)
+            }
             if(chromeKey != nextChromeKey) {
                 chromeKey=nextChromeKey
                 groupReorder=null;nextProfileReorders.clear()
@@ -838,12 +843,6 @@ class MobileHomeFragment : ToolbarFragment() {
                     column.addView(body,LinearLayout.LayoutParams(0,-1,1f).apply { marginStart=dp(12) })
                 }
                 openSwipe=null
-                // The subscription in use and, at the right of its name, the four buttons: refresh, latency test, the
-                // menu and the settings. One row at the top, the way the original Rawline had it.
-                fun headerIcon(icon: Int, description: String, callback: (View) -> Unit) = ImageButton(requireContext()).apply {
-                    setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(foregroundColor); background = tile(); setPadding(dp(9),dp(9),dp(9),dp(9))
-                    contentDescription = description; setOnClickListener { callback(it) }; MobileFeedback.apply(this)
-                }
                 modeSwitches=emptyMap();groupChip=null
                 // The subscription in use, as one card with a list behind it, and adding beside it.
                 val chipBottom=chipAtBottom() && !landscape
