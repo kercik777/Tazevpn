@@ -851,7 +851,8 @@ class MobileHomeFragment : ToolbarFragment() {
                         setOnClickListener { groupPicker() };MobileFeedback.apply(this)
                     }
                     addView(groupChip,LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(8) })
-                    addView(addTile,LinearLayout.LayoutParams(dp(48),dp(48)))
+                    // Beside the subscription's name, never in the button row.
+                    addView(headerIcon(R.drawable.ic_mobile_add,getString(R.string.qmobile_add)) { addMenu(it) },LinearLayout.LayoutParams(dp(48),dp(48)))
                 }
                 val chipNear=chipNearList()
                 if(!chipBottom && !chipNear) chipRow?.let { side.addView(it,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(14) }) }
@@ -1292,7 +1293,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     head.addView(title)
                 }
                 // When the subscription's servers were last downloaded: the line above the routing.
-                if (group.isSubscription && group.subLastUpdate > 0 && !MobileHomeLayout.SHOW_GROUP_HEADER) head.addView(text(getString(R.string.qmobile_subscription_updated, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(group.subLastUpdate * 1000))), 11f, muted).apply {
+                if (group.isSubscription && group.subLastUpdate > 0 && !MobileHomeLayout.SHOW_GROUP_HEADER) head.addView(text(getString(R.string.qmobile_subscription_updated_at, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(group.subLastUpdate * 1000))), 11f, muted).apply {
                     maxLines = 1
                     setPaddingRelative(0, dp(4), dp(10), dp(2)); compoundDrawablePadding = dp(6)
                     val clock = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_mobile_clock)?.mutate()?.apply { setTint(muted); setBounds(0, 0, dp(14), dp(14)) }

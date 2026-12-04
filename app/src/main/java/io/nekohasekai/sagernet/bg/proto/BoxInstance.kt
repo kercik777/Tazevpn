@@ -248,7 +248,6 @@ abstract class BoxInstance(
         nativeWatchdog?.cancel();nativeWatchdog=null
         wakeCheck?.cancel();wakeCheck=null
         releaseLocks()
-        nativeStatus?.close();nativeStatus=null
         try {
             boxOrNull?.let(CoreRuntime::detachRunning)
             boxOrNull?.close()
