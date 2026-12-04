@@ -281,7 +281,7 @@ internal class TestSession(
             } else {
                 counted(ProxyEntity.isWorking(latency), ProxyEntity.isUnavailable(latency))
             }
-            if (ProxyEntity.isUnavailable(latency)) Logs.w("[${nameOf(result.profileId)}] test error: ${result.error}")
+            if (ProxyEntity.isUnavailable(latency)) Logs.w("[${labelOf(result.profileId)}] test error: ${result.error}")
             notifyClient { it.onUrlResult(result.profileId, latency, if (result.connectOnly) "" else result.error) }
         }
     }
@@ -302,7 +302,7 @@ internal class TestSession(
             val success = result.measured && result.error.isEmpty()
             val failure = result.measured && !success && !ProxyEntity.isTestAborted(result.error)
             counted(success, failure)
-            if (failure) Logs.w("[${nameOf(result.profileId)}] service check error: ${result.error}")
+            if (failure) Logs.w("[${labelOf(result.profileId)}] service check error: ${result.error}")
             val error = if (result.measured) result.error else notMeasured(result.error)
             notifyClient { it.onServiceResult(result.profileId, error) }
         }
@@ -314,7 +314,7 @@ internal class TestSession(
             val success = result.measured && result.error.isEmpty()
             val failure = result.measured && !success && !ProxyEntity.isTestAborted(result.error)
             counted(success, failure)
-            if (failure) Logs.w("[${nameOf(result.profileId)}] IP test error: ${result.error}")
+            if (failure) Logs.w("[${labelOf(result.profileId)}] IP test error: ${result.error}")
             val error = if (result.measured) result.error else notMeasured(result.error)
             notifyClient {
                 it.onIpResult(
@@ -333,7 +333,7 @@ internal class TestSession(
         val dl = result.dlSpeed.orEmpty()
         val ul = result.ulSpeed.orEmpty()
         val country = CountryNames.toCode(result.serverCountry)
-        if (error.isNotEmpty()) Logs.w("[${nameOf(profileId)}] speed test error: $error")
+        if (error.isNotEmpty()) Logs.w("[${labelOf(profileId)}] speed test error: $error")
         val stored = try {
             if (error.isEmpty()) {
                 ProfileManager.saveSpeedTestResult(profileId, dl, ul, result.latency, country, "")
@@ -389,10 +389,14 @@ internal class TestSession(
         }
     }
 
-    /** DisplayTypeAndName, as the desktop's result log lines name a profile. */
-    private fun nameOf(profileId: Long): String =
-        tested[profileId]?.let { ProxyEntity.parseOutbound(it.type, it.outboundJson).displayTypeAndName() }
-            ?: profileId.toString()
+    /**
+     * How a result line names a profile: its protocol and id. Names come from the provider or the user and end up in
+     * an exported log, so they stay out of it.
+     */
+    private fun labelOf(profileId: Long): String {
+        val protocol = tested[profileId]?.type.orEmpty().uppercase(java.util.Locale.ROOT)
+        return if (protocol.isEmpty()) "#$profileId" else "$protocol #$profileId"
+    }
 
     private fun counted(success: Boolean, failure: Boolean) {
         done.incrementAndGet()

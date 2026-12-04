@@ -1426,11 +1426,18 @@ class MobileHomeFragment : ToolbarFragment() {
                         // Nothing to swipe to on the auto selector: its row is plain.
                         rows.addView(row, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
                     } else {
-                        // A server swipes to its latency test, and to nothing else.
+                        // A server swipes to its latency test and to pinning it above the rest of the group.
+                        val pinLabel = if (pinnedServer) R.string.qmobile_unpin else R.string.qmobile_pin
                         val swipe = MobileSwipeTile(requireContext(), row, { listOf(
-                            iconAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping),Color.rgb(36,171,85)) { openSwipe?.closeActions(); testMenu(longArrayOf(profile.id),profile.displayName(),group.id) }
+                            iconAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping),Color.rgb(36,171,85)) { openSwipe?.closeActions(); testMenu(longArrayOf(profile.id),profile.displayName(),group.id) },
+                            iconAction(R.drawable.ic_mobile_pin,getString(pinLabel),Color.rgb(124,107,242)) {
+                                openSwipe?.closeActions()
+                                PinnedServers.toggle(profile.id)
+                                pinnedProfileIds = PinnedServers.ids()
+                                refresh()
+                            }
                         ) }).apply {
-                            trailingActionCount = 1
+                            trailingActionCount = 2
                             autoCloseMs = 3000
                             onOpened={ opened -> openSwipe?.takeIf { it!==opened }?.closeActions(); openSwipe=opened }
                         }
