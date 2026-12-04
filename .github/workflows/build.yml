@@ -28,10 +28,16 @@ on:
         description: "Подписать release APK"
         type: boolean
         default: true
+      # TEMPORARY (verification)
+      reuse_core:
+        description: "TEMPORARY: взять ядро из последнего полного запуска"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   checks: write # TEMPORARY (verification)
+  actions: read # TEMPORARY (verification)
 
 env:
   FLAVOR: ${{ inputs.flavor || 'oss' }}
@@ -42,7 +48,7 @@ env:
 jobs:
   core:
     name: VPN core (AAR)
-    if: inputs.target != 'keygen'
+    if: inputs.target != 'keygen' && !inputs.reuse_core # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -195,16 +201,27 @@ jobs:
   apk:
     name: App APK
     needs: core
-    if: inputs.target == 'all' || inputs.target == 'apk'
+    if: always() && (inputs.target == 'all' || inputs.target == 'apk') # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Download the core
+        if: ${{ !inputs.reuse_core }} # TEMPORARY (verification)
         uses: actions/download-artifact@v8
         with:
           name: core-aar
           path: core-artifact
+
+      # TEMPORARY (verification)
+      - name: Download the core from the last full run
+        if: inputs.reuse_core
+        uses: actions/download-artifact@v8
+        with:
+          name: core-aar
+          path: core-artifact
+          run-id: 47290690638
+          github-token: ${{ github.token }}
 
       - name: Stage generated assets
         shell: bash
@@ -277,7 +294,7 @@ jobs:
 
       # TEMPORARY (verification): the sandbox cannot read the run logs, so a failure publishes its tail as a check run.
       - name: Debug log
-        if: failure()
+        if: always()
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -286,6 +303,14 @@ jobs:
           import json, os, urllib.request, urllib.error
           path = os.path.join(os.environ["RUNNER_TEMP"], "step.log")
           text = open(path, "rb").read()[-60000:].decode("utf-8", "replace") if os.path.exists(path) else "(no step.log)"
+          apks = []
+          for root in ("app/build/outputs/apk", "keygen/build/outputs/apk"):
+              for dirpath, _, files in os.walk(root):
+                  for name in files:
+                      if name.endswith(".apk"):
+                          full = os.path.join(dirpath, name)
+                          apks.append(f"{full} {os.path.getsize(full)} bytes")
+          text = "APK files:\n" + ("\n".join(apks) or "(none)") + "\n\n" + text
           body = json.dumps({"name": "debug-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "failure",
                              "output": {"title": "debug log", "summary": "```\n" + text + "\n```"}}).encode()
           req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/check-runs", data=body,
@@ -347,7 +372,7 @@ jobs:
 
       # TEMPORARY (verification): the sandbox cannot read the run logs, so a failure publishes its tail as a check run.
       - name: Debug log
-        if: failure()
+        if: always()
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -356,6 +381,14 @@ jobs:
           import json, os, urllib.request, urllib.error
           path = os.path.join(os.environ["RUNNER_TEMP"], "step.log")
           text = open(path, "rb").read()[-60000:].decode("utf-8", "replace") if os.path.exists(path) else "(no step.log)"
+          apks = []
+          for root in ("app/build/outputs/apk", "keygen/build/outputs/apk"):
+              for dirpath, _, files in os.walk(root):
+                  for name in files:
+                      if name.endswith(".apk"):
+                          full = os.path.join(dirpath, name)
+                          apks.append(f"{full} {os.path.getsize(full)} bytes")
+          text = "APK files:\n" + ("\n".join(apks) or "(none)") + "\n\n" + text
           body = json.dumps({"name": "debug-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "failure",
                              "output": {"title": "debug log", "summary": "```\n" + text + "\n```"}}).encode()
           req = urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + "/check-runs", data=body,
