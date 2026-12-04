@@ -247,7 +247,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
 
         suspend fun reload() {
             val fresh = withContext(Dispatchers.IO) {
-                GroupRepo.all().map { Row(it, SagerDatabase.proxyDao.countByGroup(it.id)) }
+                // The local "list of servers" card is hidden for now: the screen is about subscriptions.
+                GroupRepo.all().filter { it.isSubscription }.map { Row(it, SagerDatabase.proxyDao.countByGroup(it.id)) }
             }
             if (dragging) {
                 reloadAfterDrag = true

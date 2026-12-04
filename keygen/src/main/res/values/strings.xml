@@ -68,6 +68,8 @@
     <string name="history_device_label">Устройство</string>
     <string name="history_issued_label">Выпущен</string>
     <string name="history_until_label">Действует до</string>
+    <string name="history_left">Осталось: %1$s</string>
+    <string name="history_expired">Срок действия истёк</string>
     <string name="history_copy">Скопировать ключ</string>
     <string name="history_delete">Удалить</string>
     <string name="clear_history">Очистить историю</string>

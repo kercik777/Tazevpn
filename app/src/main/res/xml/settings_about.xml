@@ -1,4 +1,3 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
     <Preference app:key="aboutVersion" app:icon="@drawable/ic_mobile_update" app:title="@string/app_version" />
-    <Preference app:key="aboutKey" app:icon="@drawable/ic_activation_key" app:title="@string/license" />
 </PreferenceScreen>

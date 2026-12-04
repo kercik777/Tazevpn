@@ -840,41 +840,11 @@ class MobileHomeFragment : ToolbarFragment() {
                 openSwipe=null
                 // The subscription in use and, at the right of its name, the four buttons: refresh, latency test, the
                 // menu and the settings. One row at the top, the way the original Rawline had it.
-                val header = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setTag(R.id.home_part,"tiles") }
                 fun headerIcon(icon: Int, description: String, callback: (View) -> Unit) = ImageButton(requireContext()).apply {
                     setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(foregroundColor); background = tile(); setPadding(dp(9),dp(9),dp(9),dp(9))
                     contentDescription = description; setOnClickListener { callback(it) }; MobileFeedback.apply(this)
                 }
                 modeSwitches=emptyMap();groupChip=null
-                // The subscription in use: the row's buttons act on its servers.
-                val shownGroup=groups.firstOrNull { it.first.id==focusedGroup }?.first
-                val refreshTile=headerIcon(R.drawable.ic_mobile_refresh,getString(R.string.qmobile_refresh)) {
-                    if(shownGroup!=null && shownGroup.isSubscription) SubscriptionClient.refreshGroup(shownGroup.id,false)
-                }.apply {
-                    // The arrow spins while the subscription is being updated; a group without a subscription has nothing to update.
-                    val glyph=drawable
-                    setImageDrawable(android.graphics.drawable.RotateDrawable().apply { drawable=glyph;fromDegrees=0f;toDegrees=360f })
-                    if(shownGroup!=null && shownGroup.isSubscription) { isEnabled=!SubscriptionClient.states.value.containsKey(shownGroup.id); alpha=1f; nextRefreshButtons[shownGroup.id]=this }
-                    else { isEnabled=false; alpha=.4f }
-                }
-                val pingTile=headerIcon(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping)) { shownGroup?.let(::pingGroup) }
-                val moreTile=headerIcon(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { anchor -> shownGroup?.let { groupMenu(it,anchor) } }
-                val settingsTile=headerIcon(R.drawable.ic_mobile_settings,getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }
-                val nameLabel = text(shownGroup?.displayName().orEmpty(),17f).apply {
-                    setTypeface(typeface,Typeface.BOLD);maxLines=1
-                    ellipsize=android.text.TextUtils.TruncateAt.END
-                    setPadding(dp(4),0,dp(6),0)
-                    isFocusable=true
-                    setOnClickListener { groupPicker() }
-                    MobileFeedback.apply(this)
-                }
-                header.addView(nameLabel, LinearLayout.LayoutParams(0, -2, 1f))
-                // The four buttons stand right of the name rather than in a row of their own.
-                val tiles=listOf(refreshTile,pingTile,moreTile,settingsTile)
-                tiles.forEachIndexed { index, button ->
-                    header.addView(button, LinearLayout.LayoutParams(dp(40), dp(40)).apply { if(index<tiles.lastIndex) marginStart=dp(5) })
-                }
-                if(!tilesBottom && !tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2))
                 // The subscription in use, as one card with a list behind it, and adding beside it.
                 val chipBottom=chipAtBottom() && !landscape
                 val chipShown=MobileHomeLayout.SHOW_GROUP_CHIP && !MobileHomeLayout.chipHidden
@@ -1094,7 +1064,6 @@ class MobileHomeFragment : ToolbarFragment() {
                     it.layoutParams=LinearLayout.LayoutParams(0,-1,1f); statusRow?.addView(it,0)
                     currentCheck?.let { check -> check.layoutParams=FrameLayout.LayoutParams(-1,-1); check.gravity=Gravity.START or Gravity.CENTER_VERTICAL; androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(check,8,12,1,android.util.TypedValue.COMPLEX_UNIT_SP) }
                 } else body.addView(it) }
-                if (!tilesBottom && tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
                 if(!chipBottom && chipNear) chipRow?.let { side.addView(it,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6);bottomMargin=dp(6) }) }
                 updateGeoStatus()
                 val serverPanel=LinearLayout(requireContext()).apply {
@@ -1170,14 +1139,8 @@ class MobileHomeFragment : ToolbarFragment() {
                     if (MobileHomeLayout.SHOW_ADD) body.addView(imports,LinearLayout.LayoutParams(-1,dp(48)))
                 }
                 if(chipBottom && chipNear) chipRow?.let { body.addView(it,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) }) }
-                if (tilesBottom && tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
                 if(dockBottom) body.addView(controlParent,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
                 if(chipBottom && !chipNear) chipRow?.let { body.addView(it,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) }) }
-                // Appearance: the tile bar at the very bottom, under the server list.
-                if(tilesBottom && !tilesNear) {
-                    if(landscape) side.addView(View(requireContext()),LinearLayout.LayoutParams(-1,0,1f))
-                    side.addView(header, LinearLayout.LayoutParams(-1, -2).apply { topMargin=dp(10) })
-                }
                 // With the switches the state line and the check-and-speed line are one row, without a second half-empty line:
                 // the state and the server on the left, the check and the speed on the right.
                 val status=statusRow
@@ -1332,15 +1295,18 @@ class MobileHomeFragment : ToolbarFragment() {
                     head.addView(title)
                 }
                 // When the subscription's servers were last downloaded: the line above the routing.
-                if (group.isSubscription && group.subLastUpdate > 0 && !MobileHomeLayout.SHOW_GROUP_HEADER) head.addView(text(getString(R.string.qmobile_subscription_updated_at, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(group.subLastUpdate * 1000))), 11f, muted).apply {
+                // The date the subscription was updated and, under it, the routing: the four buttons stand at their right,
+                // the way the original Rawline had them, rather than in a bar of their own at the top.
+                val meta = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+                if (group.isSubscription && group.subLastUpdate > 0 && !MobileHomeLayout.SHOW_GROUP_HEADER) meta.addView(text(getString(R.string.qmobile_subscription_updated_at, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(group.subLastUpdate * 1000))), 11f, muted).apply {
                     maxLines = 1
                     setPaddingRelative(0, dp(4), dp(10), dp(2)); compoundDrawablePadding = dp(6)
                     val clock = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_mobile_clock)?.mutate()?.apply { setTint(muted); setBounds(0, 0, dp(14), dp(14)) }
                     setCompoundDrawablesRelative(clock, null, null, null)
-                }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = heading.paddingStart + names.paddingStart; bottomMargin = dp(2) })
+                }, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(2) })
                 // Which routing this subscription's servers run with, one line above its card and notes.
                 // As wide as its text, so a press lights the line itself and not the whole width of the card.
-                if (signature.route.isNotEmpty()) head.addView(text(signature.route,11f,muted).apply {
+                if (signature.route.isNotEmpty()) meta.addView(text(signature.route,11f,muted).apply {
                     // Wraps rather than cutting the Xray part of the label off.
                     maxLines=3
                     setPaddingRelative(0,dp(4),dp(10),dp(4));compoundDrawablePadding=dp(6);gravity=Gravity.CENTER_VERTICAL
@@ -1348,7 +1314,26 @@ class MobileHomeFragment : ToolbarFragment() {
                     setCompoundDrawablesRelative(icon,null,null,null)
                     contentDescription=signature.route
                     isFocusable=true;setOnClickListener { routePicker() };MobileFeedback.apply(this,radius=12f)
-                },LinearLayout.LayoutParams(-2,-2).apply { marginStart=heading.paddingStart + names.paddingStart;bottomMargin=dp(4) })
+                },LinearLayout.LayoutParams(-2,-2).apply { bottomMargin=dp(4) })
+                // Refresh, latency test, the menu and the settings, right of the lines above.
+                val actions = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setTag(R.id.home_part,"tiles") }
+                actions.addView(headerIcon(R.drawable.ic_mobile_refresh,getString(R.string.qmobile_refresh)) { SubscriptionClient.refreshGroup(group.id,false) }.apply {
+                    // The arrow spins while the subscription is being updated; a group without a subscription has nothing to update.
+                    val glyph = drawable
+                    setImageDrawable(android.graphics.drawable.RotateDrawable().apply { drawable = glyph; fromDegrees = 0f; toDegrees = 360f })
+                    if (group.isSubscription) { isEnabled = !SubscriptionClient.states.value.containsKey(group.id); alpha = 1f; nextRefreshButtons[group.id] = this }
+                    else { isEnabled = false; alpha = .4f }
+                }, LinearLayout.LayoutParams(dp(38), dp(38)))
+                actions.addView(headerIcon(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping)) { pingGroup(group) }, LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginStart = dp(4) })
+                lateinit var groupMore: ImageButton
+                groupMore = headerIcon(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { groupMenu(group, groupMore) }
+                actions.addView(groupMore, LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginStart = dp(4) })
+                actions.addView(headerIcon(R.drawable.ic_mobile_settings,getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }, LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginStart = dp(4) })
+                // The lines keep the width, the buttons their place; a subscription without them still shows the buttons.
+                val metaRow = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(heading.paddingStart + names.paddingStart, 0, dp(6), 0) }
+                metaRow.addView(meta, LinearLayout.LayoutParams(0,-2,1f))
+                metaRow.addView(actions, LinearLayout.LayoutParams(-2,-2).apply { marginStart = dp(6) })
+                head.addView(metaRow, LinearLayout.LayoutParams(-1,-2))
                 if (group.isSubscription && group.subOptions.showInfoCard) {
                     val quota=group.subInfo
                     // The traffic bar only when the provider sends a quota: "unknown" is a row of nothing.

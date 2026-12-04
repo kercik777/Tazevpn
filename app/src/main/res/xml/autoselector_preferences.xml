@@ -8,6 +8,7 @@
 
     <MultiSelectListPreference
         app:icon="@drawable/ic_baseline_layers_24"
+        app:isPreferenceVisible="false"
         app:key="gids"
         app:title="@string/autosel_group" />
 

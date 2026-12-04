@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.widget.LinearLayout.HORIZONTAL
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
@@ -84,6 +85,8 @@ class HistoryActivity : KeygenActivity() {
         box.addView(detailRow(getString(R.string.history_device_label), item.device))
         box.addView(detailRow(getString(R.string.history_issued_label), LicenseDates.displayDateTime(item.issuedAt)))
         box.addView(detailRow(getString(R.string.history_until_label), item.untilText()))
+        // How much of the key is left, with the bar the app shows on its own card.
+        box.addView(timeLeft(item), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         box.addView(
             mono(item.key).apply {
                 maxLines = 2
@@ -102,6 +105,57 @@ class HistoryActivity : KeygenActivity() {
         )
         box.addView(actions, LinearLayout.LayoutParams(MATCH_PARENT, dp(40)).apply { topMargin = dp(10) })
         return box
+    }
+
+    /** The last moment the key works: an hour key's deadline, or the end of the day a date names. */
+    private fun deadlineOf(item: KeyState.Issued): Long =
+        if (item.expiresAt > 0) item.expiresAt * 1000
+        else runCatching { LicenseDates.endOfDay(item.expires) }.getOrDefault(0L)
+
+    /** The time left of a key: a dot with its state, the words, and the bar under them. */
+    private fun timeLeft(item: KeyState.Issued): View {
+        val deadline = deadlineOf(item)
+        val left = (deadline - System.currentTimeMillis()).coerceAtLeast(0L)
+        // A key issued before the deadline fills from its issue; an imported one without an issue date from a month back.
+        val start = if (item.issuedAt in 1 until deadline) item.issuedAt else deadline - THIRTY_DAYS
+        val total = (deadline - start).coerceAtLeast(1L)
+        val fraction = left.toFloat() / total.toFloat()
+        val lastDay = left <= DAY_MS
+        val soon = left <= 3 * DAY_MS
+        val state = when {
+            lastDay -> 0xFFFF5A5F.toInt()
+            soon -> 0xFFFFB020.toInt()
+            else -> 0xFF34C759.toInt()
+        }
+        val dot = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(state)
+            }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
+        val words = if (left <= 0L) getString(R.string.history_expired) else getString(R.string.history_left, LicenseDates.durationText(left))
+        // The words take the colour of the state only when the key is about to end, the way the card does it.
+        row.addView(label(words, 12f, if (soon) state else mutedColor, bold = soon), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val bar = TimeLeftBar(this).apply {
+            trackColor = outlineColor
+            if (lastDay) {
+                setColors(state, state)
+            } else {
+                setColors(0xFF7C6BF2.toInt(), 0xFF4FACFE.toInt())
+            }
+            setProgress(fraction)
+        }
+        val block = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, dp(4)).apply { topMargin = dp(6) })
+        }
+        return block
     }
 
     private fun buildContent(): View {
@@ -133,5 +187,10 @@ class HistoryActivity : KeygenActivity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(list)
         return screenView(column)
+    }
+
+    private companion object {
+        const val DAY_MS = 86_400_000L
+        const val THIRTY_DAYS = 30 * DAY_MS
     }
 }
