@@ -35,6 +35,7 @@ on:
 permissions:
   contents: read
   checks: write # TEMPORARY (verification)
+  actions: read # TEMPORARY (verification)
 
 env:
   TARGET: ${{ inputs.target || 'all' }}
@@ -46,7 +47,7 @@ env:
 jobs:
   core:
     name: VPN core (AAR)
-    if: inputs.target != 'keygen'
+    if: inputs.target != 'keygen' && github.event_name == 'workflow_dispatch' # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -199,16 +200,27 @@ jobs:
   apk:
     name: App APK
     needs: core
-    if: inputs.target == 'all' || inputs.target == 'apk' || github.event_name == 'push' # TEMPORARY (verification)
+    if: always() && (inputs.target == 'all' || inputs.target == 'apk' || github.event_name == 'push') # TEMPORARY (verification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Download the core
+        if: github.event_name != 'push' # TEMPORARY (verification)
         uses: actions/download-artifact@v8
         with:
           name: core-aar
           path: core-artifact
+
+      # TEMPORARY (verification): a push only rebuilds the app against the core AAR of the last full run.
+      - name: Download the core from the last full run
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@v8
+        with:
+          name: core-aar
+          path: core-artifact
+          run-id: 47214611016
+          github-token: ${{ github.token }}
 
       - name: Stage generated assets
         shell: bash
@@ -306,7 +318,7 @@ jobs:
 
   keygen:
     name: KeyGen APK
-    if: inputs.target == 'all' || inputs.target == 'keygen' || github.event_name == 'push' # TEMPORARY (verification)
+    if: inputs.target == 'all' || inputs.target == 'keygen'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
