@@ -303,9 +303,9 @@ object SettingsRegistry {
     @JvmField val NET_USE_PROXY = bool("net_use_proxy", false)
     @JvmField val NET_INSECURE = bool("net_insecure", false)
     /** Sign-encoded minutes like [ROUTE_AUTO_UPDATE]. */
-    @JvmField val SUB_AUTO_UPDATE = int("sub_auto_update", -30)
+    @JvmField val SUB_AUTO_UPDATE = int("sub_auto_update", 60)
     /** Opt-in: a subscription's profile-update-interval header replaces the common period (a group's own one still wins). */
-    @JvmField val SUB_SERVER_INTERVAL = bool("sub_server_interval", false)
+    @JvmField val SUB_SERVER_INTERVAL = bool("sub_server_interval", true)
     /** Epoch seconds. */
     @JvmField val SUB_AUTO_UPDATE_LAST = long("sub_auto_update_last", 0L) { it >= 0 }
     @JvmField val SUB_CLEAR = bool("sub_clear", false)

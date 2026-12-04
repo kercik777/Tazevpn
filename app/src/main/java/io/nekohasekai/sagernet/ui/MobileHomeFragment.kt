@@ -1450,7 +1450,7 @@ class MobileHomeFragment : ToolbarFragment() {
                                 val result=withContext(Dispatchers.IO) { ProfileManager.batchDeleteProfiles(listOf(profile.id),stopRunning=true) }
                                 if(!result.ok) Toast.makeText(requireContext(),R.string.qmobile_delete_failed,Toast.LENGTH_LONG).show()
                                 else if(profile.type=="qwdtt" && profile.id !in result.kept) tkm.vitamin.vpn.ktx.runOnDefaultDispatcher {
-                                    if(tkm.vitamin.vpn.deploy.QwdttProfileApi.releaseDeleted(listOf(profile))>0) withContext(Dispatchers.Main) {
+                                    if(tkm.vitamin.vpn.bg.carrier.QwdttProfileApi.releaseDeleted(listOf(profile))>0) withContext(Dispatchers.Main) {
                                         Toast.makeText(tkm.vitamin.vpn.ktx.app,"Устройство отвязано от сервера",Toast.LENGTH_SHORT).show()
                                     }
                                 }

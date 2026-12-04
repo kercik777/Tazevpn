@@ -752,7 +752,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             setOnPreferenceClickListener {
                 summary="Проверка…"
                 lifecycleScope.launch {
-                    val status=withContext(Dispatchers.IO) { tkm.vitamin.vpn.deploy.QwdttProfileApi.status(qwdtt) }
+                    val status=withContext(Dispatchers.IO) { tkm.vitamin.vpn.bg.carrier.QwdttProfileApi.status(qwdtt) }
                     if(status==null) { summary="Сервер не сообщает об устройствах для этого пароля";return@launch }
                     summary="Привязано ${status.boundDevices} из ${status.maxDevices}, активно ${status.activeDevices}"+
                         if(status.currentBound) ". Это устройство привязано" else ". Это устройство не привязано"
@@ -761,7 +761,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                         .setMessage("Отвязать это устройство от пароля? Место на сервере освободится, а следующее подключение привяжет устройство снова, если место будет свободно.")
                         .setPositiveButton("Отвязать") { _,_ ->
                             lifecycleScope.launch {
-                                val ok=withContext(Dispatchers.IO) { tkm.vitamin.vpn.deploy.QwdttProfileApi.unbind(qwdtt) }
+                                val ok=withContext(Dispatchers.IO) { tkm.vitamin.vpn.bg.carrier.QwdttProfileApi.unbind(qwdtt) }
                                 Toast.makeText(requireContext(),if(ok) "Устройство отвязано" else "Не удалось отвязать устройство",Toast.LENGTH_SHORT).show()
                                 if(ok) summary="Это устройство отвязано"
                             }

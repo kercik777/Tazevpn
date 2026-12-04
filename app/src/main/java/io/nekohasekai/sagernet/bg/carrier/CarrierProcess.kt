@@ -64,7 +64,6 @@ class CarrierProcess private constructor(private val process: Process, private v
         freeTurn=kind.isFreeTurn,
     )
     private var wdttLifecycle: WdttPlusLifecycle? = null
-    private var wdttBootstrap: WdttPlusBootstrapRelay? = null
     private var wdttDeadSince=0L
     fun recoveryFailure(): Pair<String,Boolean>? {
         if(closed.get() || captcha.waiting) return null
@@ -86,7 +85,6 @@ class CarrierProcess private constructor(private val process: Process, private v
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         wdttLifecycle?.close(); wdttLifecycle = null
-        wdttBootstrap?.close(); wdttBootstrap = null
         captcha.close()
         runCatching { process.outputStream.write("STOP\n".toByteArray()); process.outputStream.flush() }
         runCatching { process.outputStream.close() }
@@ -173,7 +171,6 @@ class CarrierProcess private constructor(private val process: Process, private v
             // withContext may discard a successful return when cancellation wins the
             // dispatcher hand-off. Keep ownership outside it so that process is closed too.
             var owner: CarrierProcess? = null
-            var pendingBootstrap: WdttPlusBootstrapRelay? = null
             try {
                 return withContext(Dispatchers.IO) {
                     require(apiLevel >= kind.minimumApi) { "Transport requires Android API ${kind.minimumApi}" }
@@ -208,14 +205,7 @@ class CarrierProcess private constructor(private val process: Process, private v
                                 val state = File(tkm.vitamin.vpn.ktx.app.noBackupFilesDir,"wdttplus")
                                 check(state.isDirectory || state.mkdirs()) { "Cannot create private WDTT Plus state" }
                                 val masqueConfig=File(state,"rt-masque-v1.json")
-                                val bootstrap = if(WdttPlusBootstrapPolicy.needed(true,launchConfig.optBoolean("masque_server_bootstrap"),masqueConfig.exists())) {
-                                    val peerIndex=flags.indexOf("-peer")
-                                    val peer=tkm.vitamin.vpn.outbound.link.LinkParser.parse("udp://"+flags.getOrNull(peerIndex+1).orEmpty())
-                                    if(peerIndex >= 0 && peer.isValid) WdttPlusBootstrapRelay.start(peer.host,peer.port(56000)) else null
-                                } else null
-                                pendingBootstrap=bootstrap
-                                listOf("-rt-masque-config",masqueConfig.absolutePath,"-rt-masque-accept-tos=true") +
-                                    WdttPlusBootstrapPolicy.arguments(true,launchConfig.optBoolean("masque_server_bootstrap"),masqueConfig.exists(),bootstrap?.address)
+                                listOf("-rt-masque-config",masqueConfig.absolutePath,"-rt-masque-accept-tos=true")
                             } else emptyList()
                             listOf(executable.absolutePath) + flags + masque
                         } else listOf(executable.absolutePath, kind.configFlag, config.absolutePath)
@@ -243,7 +233,6 @@ class CarrierProcess private constructor(private val process: Process, private v
                         }
                         val running = CarrierProcess(child, config,allowInteractions,kind,onStatus)
                         owner = running
-                        running.wdttBootstrap=pendingBootstrap; pendingBootstrap=null
                         onCreated?.invoke(running)
                         if (launchConfig != null) {
                             val start = android.util.Base64.encodeToString(launchConfig.getJSONObject("start").toString().toByteArray(Charsets.UTF_8),
@@ -335,7 +324,6 @@ class CarrierProcess private constructor(private val process: Process, private v
                             owner = null
                             throw error
                         }
-                        pendingBootstrap?.close(); pendingBootstrap=null
                         owner?.close()
                         config.parentFile?.deleteRecursively()
                         throw error
@@ -346,7 +334,6 @@ class CarrierProcess private constructor(private val process: Process, private v
                     owner = null
                     throw error
                 }
-                pendingBootstrap?.close()
                 owner?.close()
                 throw error
             }

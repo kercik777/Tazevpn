@@ -72,8 +72,9 @@ object ActivationManager {
 
     fun activate(context: Context, key: String): ActivationResult {
         val input = key.trim()
-        val valid = LicenseKeys.verify(input, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context)) as? VerifyResult.Valid
-            ?: return ActivationResult.Failure("Неверный формат ключа")
+        val verified = LicenseKeys.verify(input, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context))
+        val valid = verified as? VerifyResult.Valid
+            ?: return ActivationResult.Failure((verified as VerifyResult.Invalid).message)
         val payload = valid.payload
         val current = status(context)
         val currentPayload = current.payload

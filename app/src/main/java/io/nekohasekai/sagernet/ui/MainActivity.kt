@@ -196,6 +196,7 @@ class MainActivity : ThemedActivity(),
         setupLicenseBar()
         supportFragmentManager.addOnBackStackChangedListener {
             currentMainFragment = supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment
+            syncLicenseCard()
         }
         // NavigationView pads its header and menu itself (top/bottom); its side follows side bars and cutouts.
         ViewCompat.setOnApplyWindowInsetsListener(binding.drawerLayout) { _, insets ->
@@ -726,42 +727,93 @@ class MainActivity : ThemedActivity(),
         finish()
     }
 
-    /** The remaining subscription time and "Обновить", shown above the home screen. */
+    /** The subscription card above the home screen: the time left and the way to a new key. */
     private fun setupLicenseBar() {
         val bar = binding.licenseBar
         val density = resources.displayMetrics.density
-        val padding = (6 * density).toInt()
-        bar.licenseRefresh.setOnClickListener { refreshSubscription() }
-        // The bar takes the status bar inset; the screen below it must not add that inset again.
+        val padding = (8 * density).toInt()
+        bar.licenseCard.background = MobilePalette.cardShape(this)
+        bar.licenseLabel.setTextColor(MobilePalette.muted)
+        bar.licenseTitle.setTextColor(MobilePalette.text)
+        bar.licenseUntil.setTextColor(MobilePalette.muted)
+        bar.licenseActivate.setTextColor(MobilePalette.text)
+        bar.licenseActivate.background = MobilePalette.subscriptionActionShape(this)
+        ContextCompat.getDrawable(this, R.drawable.ic_baseline_vpn_key_24)?.mutate()?.apply { setTint(MobilePalette.text) }
+            ?.let { bar.licenseActivate.setCompoundDrawablesRelativeWithIntrinsicBounds(it, null, null, null) }
+        bar.licenseActivate.setOnClickListener { askNewKey() }
+        // The card takes the status bar inset; the screen below it must not add that inset again.
         ViewCompat.setOnApplyWindowInsetsListener(bar.root.parent as View) { _, insets ->
             if (bar.root.visibility == View.VISIBLE) {
                 val top = insets.bars().top
-                bar.root.setPadding(0, top + padding, 0, padding)
+                bar.root.setPadding(bar.root.paddingLeft, top + padding, bar.root.paddingRight, padding)
                 insets.inset(0, top, 0, 0)
             } else insets
         }
         updateLicenseBar()
     }
 
-    private fun updateLicenseBar(status: ActivationManager.Status = ActivationManager.status(this)) {
+    /**
+     * The card belongs to the home screen. Its visibility used to be set only when a screen was opened, so it stayed
+     * hidden after any other screen was closed; it now follows the screen that is actually shown.
+     */
+    private fun syncLicenseCard() {
         val bar = binding.licenseBar
-        val payload = status.payload ?: return
-        val time = status.time ?: return
-        // A key that works through a date counts whole days; an hour key counts hours and minutes.
-        bar.licenseTitle.text = if (!time.exact && time.days <= 0) getString(R.string.license_remaining_today)
-        else getString(R.string.license_remaining_time, time.text)
-        val total = LicenseKeys.totalMillis(payload)
-        bar.licenseProgress.progress = (time.millisLeft.coerceIn(0, total) * 1000L / total).toInt()
-        bar.licenseWarning.visibility = if (time.millisLeft <= 3 * 86_400_000L) View.VISIBLE else View.GONE
+        val shown = supportFragmentManager.findFragmentById(R.id.fragment_holder)
+        val show = shown is MobileHomeFragment || (shown == null && currentMainFragment is MobileHomeFragment)
+        if ((bar.root.visibility == View.VISIBLE) != show) {
+            bar.root.visibility = if (show) View.VISIBLE else View.GONE
+            ViewCompat.requestApplyInsets(binding.drawerLayout)
+        }
     }
 
-    private fun refreshSubscription() {
+    private fun updateLicenseBar(status: ActivationManager.Status = ActivationManager.status(this)) {
         val bar = binding.licenseBar
-        bar.licenseRefresh.isEnabled = false
-        android.widget.Toast.makeText(this, R.string.license_refresh_started, android.widget.Toast.LENGTH_SHORT).show()
-        lifecycleScope.launch {
-            BuiltInSubscription.refresh()
-            bar.licenseRefresh.isEnabled = true
+        val density = resources.displayMetrics.density
+        syncLicenseCard()
+        val payload = status.payload ?: return
+        val time = status.time ?: return
+        val total = LicenseKeys.totalMillis(payload)
+        bar.licenseProgress.setProgress(time.millisLeft.coerceIn(0, total).toFloat() / total.toFloat())
+        // A key that works through a date counts whole days; an hour key counts hours and minutes.
+        bar.licenseTitle.text = if (!time.exact && time.days <= 0) getString(R.string.license_last_day) else time.text
+        bar.licenseUntil.text = getString(R.string.license_until, LicenseKeys.deadlineText(payload))
+        val lastDay = time.millisLeft <= 86_400_000L
+        val soon = time.millisLeft <= 3 * 86_400_000L
+        val stateColor = when {
+            lastDay -> 0xFFFF5A5F.toInt()
+            soon -> 0xFFFFB020.toInt()
+            else -> 0xFF34C759.toInt()
+        }
+        bar.licenseState.text = getString(
+            when {
+                lastDay -> R.string.license_state_last_day
+                soon -> R.string.license_state_soon
+                else -> R.string.license_state_active
+            }
+        )
+        bar.licenseState.setTextColor(stateColor)
+        bar.licenseState.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 999 * density
+            setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(stateColor, 38))
+        }
+        bar.licenseWarning.setTextColor(stateColor)
+        bar.licenseWarning.text = getString(if (lastDay) R.string.license_warning_today else R.string.license_warning)
+        bar.licenseWarning.visibility = if (soon) View.VISIBLE else View.GONE
+        if (soon) bar.licenseProgress.setColors(stateColor, 0xFFFF7A59.toInt())
+        else bar.licenseProgress.setColors(0xFF7C6BF2.toInt(), 0xFF4FACFE.toInt())
+    }
+
+    /** A new key replaces the current one instead of adding to it, so the user is told before the key is entered. */
+    private fun askNewKey() {
+        val status = ActivationManager.status(this)
+        val time = status.time
+        val until = status.payload?.let { LicenseKeys.deadlineText(it) }.orEmpty()
+        if (time == null) {
+            openActivation()
+            return
+        }
+        LicenseKeyDialog.show(this, time.text, until) {
+            startActivity(ActivationActivity.renewIntent(this))
         }
     }
 
