@@ -168,7 +168,7 @@ class ActivationActivity : ThemedActivity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = MobilePalette.cardShape(this@ActivationActivity)
-        setPadding(dp(20), dp(18), dp(20), dp(18))
+        setPadding(dp(16), dp(12), dp(16), dp(12))
     }
 
     private fun button(text: String, onClick: () -> Unit) = TextView(this).apply {
@@ -196,12 +196,13 @@ class ActivationActivity : ThemedActivity() {
         Contact(getString(R.string.activation_email), AppConfig.EMAIL, R.drawable.ic_activation_email, 0xFFEA4335.toInt()),
     )
 
-    private fun contactRow(contact: Contact): View {
-        val row = LinearLayout(this).apply {
+    /** One way to reach the developer, as a tile of the grid: the icon and the name. */
+    private fun contactTile(contact: Contact): View {
+        val tile = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = shape(MobilePalette.well, 18)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = shape(MobilePalette.well, 16)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             isClickable = true
             setOnClickListener {
                 if (contact.link.isBlank()) Toast.makeText(this@ActivationActivity, R.string.activation_contact_soon, Toast.LENGTH_SHORT).show()
@@ -215,32 +216,18 @@ class ActivationActivity : ThemedActivity() {
                 shape = GradientDrawable.OVAL
                 setColor(contact.color)
             }
-            setPadding(dp(9), dp(9), dp(9), dp(9))
+            setPadding(dp(7), dp(7), dp(7), dp(7))
         }
-        row.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
-        val names = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-        }
-        names.addView(label(contact.name, 15f, MobilePalette.text, bold = true))
-        names.addView(
-            label(
-                getString(if (contact.link.isBlank()) R.string.activation_contact_soon else R.string.activation_contact_open),
-                12f,
-                MobilePalette.muted,
-            )
+        tile.addView(icon, LinearLayout.LayoutParams(dp(30), dp(30)))
+        tile.addView(
+            label(contact.name, 13f, MobilePalette.text, bold = true).apply {
+                setPadding(dp(8), 0, 0, 0)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
         )
-        row.addView(names, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        if (contact.link.isNotBlank()) {
-            row.addView(
-                ImageView(this).apply {
-                    setImageResource(R.drawable.ic_activation_arrow)
-                    setColorFilter(MobilePalette.muted)
-                },
-                LinearLayout.LayoutParams(dp(22), dp(22)),
-            )
-        }
-        return row
+        return tile
     }
 
     private fun buildContent(renew: Boolean, status: ActivationManager.Status): View {
@@ -248,33 +235,8 @@ class ActivationActivity : ThemedActivity() {
         val mutedColor = MobilePalette.muted
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(28))
+            setPadding(dp(16), dp(8), dp(16), dp(20))
         }
-
-        // The monogram of the app, its name and what this screen is for.
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_activation_logo)
-            background = GradientDrawable().apply {
-                setColor(0xFF0B0B0E.toInt())
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(1).coerceAtLeast(1), MobilePalette.outline)
-            }
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-        column.addView(logo, LinearLayout.LayoutParams(dp(84), dp(84)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(20)
-        })
-        column.addView(label(getString(R.string.activation_app_name), 28f, textColor, bold = true).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(14), 0, 0)
-        })
-        column.addView(
-            label(getString(if (renew) R.string.activation_subtitle_renew else R.string.activation_subtitle), 14f, mutedColor).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(4), 0, dp(24))
-            }
-        )
 
         // A new key while the current one still runs: what is left of it, and what a new key does to it.
         val time = status.time
@@ -288,12 +250,11 @@ class ActivationActivity : ThemedActivity() {
                     setPadding(0, dp(6), 0, 0)
                 }
             )
-            column.addView(notice, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
+            column.addView(notice, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
         }
 
         // The code the developer issues a key for.
         val deviceCard = card()
-        deviceCard.addView(heading(getString(R.string.activation_device_id)))
         val deviceRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -303,7 +264,7 @@ class ActivationActivity : ThemedActivity() {
             this.text = ActivationManager.deviceCode(this@ActivationActivity)
             typeface = Typeface.MONOSPACE
             setTypeface(typeface, Typeface.BOLD)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             setTextColor(textColor)
             letterSpacing = 0.06f
             setTextIsSelectable(true)
@@ -317,15 +278,15 @@ class ActivationActivity : ThemedActivity() {
             isClickable = true
             setOnClickListener { copyDeviceCode() }
         }
-        deviceRow.addView(copy, LinearLayout.LayoutParams(dp(44), dp(44)))
-        deviceCard.addView(deviceRow)
+        deviceRow.addView(copy, LinearLayout.LayoutParams(dp(40), dp(40)))
+        deviceCard.addView(deviceRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
         deviceCard.addView(
-            label(getString(R.string.activation_device_hint), 13f, mutedColor).apply {
-                setLineSpacing(dp(3).toFloat(), 1f)
-                setPadding(0, dp(10), 0, 0)
+            label(getString(R.string.activation_device_hint), 12f, mutedColor).apply {
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setPadding(0, dp(8), 0, 0)
             }
         )
-        column.addView(deviceCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
+        column.addView(deviceCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         // The key itself.
         val keyCard = card()
@@ -348,8 +309,8 @@ class ActivationActivity : ThemedActivity() {
             setHintTextColor(mutedColor)
             setTextColor(textColor)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            minLines = 4
-            maxLines = 8
+            minLines = 2
+            maxLines = 6
             gravity = Gravity.TOP or Gravity.START
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -368,30 +329,26 @@ class ActivationActivity : ThemedActivity() {
         keyCard.addView(messageView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         keyCard.addView(
             button(getString(R.string.activation_activate)) { activate() },
-            LinearLayout.LayoutParams(MATCH_PARENT, dp(54)).apply { topMargin = dp(14) },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(50)).apply { topMargin = dp(12) },
         )
-        column.addView(keyCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
+        column.addView(keyCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
-        // Where a key comes from, and the ways to reach the developer.
+        // Where a key comes from: the ways to reach the developer, two to a row.
         val whereCard = card()
-        whereCard.addView(label(getString(R.string.activation_where_title), 17f, textColor, bold = true))
-        whereCard.addView(
-            label(getString(R.string.activation_where_text), 14f, mutedColor).apply {
-                setLineSpacing(dp(3).toFloat(), 1f)
-                setPadding(0, dp(6), 0, dp(6))
+        whereCard.addView(heading(getString(R.string.activation_where_title)))
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        contacts().chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { index, contact ->
+                row.addView(
+                    contactTile(contact),
+                    LinearLayout.LayoutParams(0, dp(46), 1f).apply { if (index == 0) marginEnd = dp(8) },
+                )
             }
-        )
-        for (contact in contacts()) {
-            whereCard.addView(contactRow(contact), LinearLayout.LayoutParams(MATCH_PARENT, dp(60)).apply { topMargin = dp(8) })
+            grid.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (grid.childCount > 0) topMargin = dp(8) })
         }
+        whereCard.addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         column.addView(whereCard)
-
-        column.addView(
-            label(getString(R.string.activation_offline_note), 12f, mutedColor).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(8), dp(18), dp(8), 0)
-            }
-        )
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true

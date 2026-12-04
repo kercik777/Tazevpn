@@ -20,6 +20,9 @@ import kotlin.math.abs
 class SubscriptionSettingsFragment : SettingsScreenFragment(R.xml.settings_subscriptions) {
 
     override fun bind() {
+        pref<Preference>("subManageGroups").setOnPreferenceClickListener {
+            (activity as? tkm.vitamin.vpn.ui.MainActivity)?.displayFragmentWithId(R.id.nav_group); true
+        }
         // Which agent the app sends by default is not the user's business to see: the row only says that the
         // default one is in use.
         val userAgent = pref<EditTextPreference>(SettingsRegistry.USER_AGENT2.key)

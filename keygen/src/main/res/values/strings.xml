@@ -3,6 +3,8 @@
     <string name="app_name">Vitamin KeyGen</string>
     <string name="app_subtitle">Панель администратора</string>
     <string name="clock_label">СЕЙЧАС</string>
+    <string name="back">‹ Назад</string>
+    <string name="history_screen">История</string>
     <string name="copy">Копировать</string>
     <string name="cancel">Отмена</string>
 

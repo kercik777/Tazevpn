@@ -522,6 +522,14 @@ class MobileHomeFragment : ToolbarFragment() {
             list.addView(swipe,LinearLayout.LayoutParams(-1,-2).apply { if(index>0) topMargin=dp(6) })
         }
         body.addView(scroller,LinearLayout.LayoutParams(-1,-2,1f))
+        body.addView(LinearLayout(requireContext()).apply {
+            isBaselineAligned=false
+            fun action(label: String, callback: (View) -> Unit)=text(label,14f).apply {
+                gravity=Gravity.CENTER;minHeight=dp(52);setPadding(dp(10),dp(8),dp(10),dp(8));background=tile();isFocusable=true
+                setOnClickListener(callback);MobileFeedback.apply(this)
+            }
+            addView(action(getString(R.string.qmobile_manage_groups)) { sheet.dismiss();host().displayFragmentWithId(R.id.nav_group) },LinearLayout.LayoutParams(-1,-1))
+        },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
         sheet.setContentView(body)
         sheet.show()
     }
@@ -830,8 +838,9 @@ class MobileHomeFragment : ToolbarFragment() {
                     column.addView(body,LinearLayout.LayoutParams(0,-1,1f).apply { marginStart=dp(12) })
                 }
                 openSwipe=null
-                // A short row of small buttons at the top right: the server list is what the screen is for.
-                val header = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; setTag(R.id.home_part,"tiles") }
+                // The subscription in use and, at the right of its name, the four buttons: refresh, latency test, the
+                // menu and the settings. One row at the top, the way the original Rawline had it.
+                val header = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setTag(R.id.home_part,"tiles") }
                 fun headerIcon(icon: Int, description: String, callback: (View) -> Unit) = ImageButton(requireContext()).apply {
                     setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(foregroundColor); background = tile(); setPadding(dp(9),dp(9),dp(9),dp(9))
                     contentDescription = description; setOnClickListener { callback(it) }; MobileFeedback.apply(this)
@@ -851,11 +860,19 @@ class MobileHomeFragment : ToolbarFragment() {
                 val pingTile=headerIcon(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping)) { shownGroup?.let(::pingGroup) }
                 val moreTile=headerIcon(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { anchor -> shownGroup?.let { groupMenu(it,anchor) } }
                 val settingsTile=headerIcon(R.drawable.ic_mobile_settings,getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }
-                // The home screen's four buttons: refresh, latency test, the menu, settings. Fixed and small, so they
-                // take a corner rather than a row of their own.
+                val nameLabel = text(shownGroup?.displayName().orEmpty(),17f).apply {
+                    setTypeface(typeface,Typeface.BOLD);maxLines=1
+                    ellipsize=android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(4),0,dp(6),0)
+                    isFocusable=true
+                    setOnClickListener { groupPicker() }
+                    MobileFeedback.apply(this)
+                }
+                header.addView(nameLabel, LinearLayout.LayoutParams(0, -2, 1f))
+                // The four buttons stand right of the name rather than in a row of their own.
                 val tiles=listOf(refreshTile,pingTile,moreTile,settingsTile)
                 tiles.forEachIndexed { index, button ->
-                    header.addView(button, LinearLayout.LayoutParams(dp(40), dp(40)).apply { if(index<tiles.lastIndex) marginEnd=dp(6) })
+                    header.addView(button, LinearLayout.LayoutParams(dp(40), dp(40)).apply { if(index<tiles.lastIndex) marginStart=dp(5) })
                 }
                 if(!tilesBottom && !tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2))
                 // The subscription in use, as one card with a list behind it, and adding beside it.
@@ -1297,7 +1314,7 @@ class MobileHomeFragment : ToolbarFragment() {
                         heading,
                         if (chipHidden) ::groupPicker else null,
                         { editGroup(group, true) },
-                        null,
+                        if (chipHidden) null else ({ host().displayFragmentWithId(R.id.nav_group) }),
                     ) { direction ->
                         val siblings = pickerGroups
                         val index = siblings.indexOfFirst { it.id == group.id }
@@ -1810,6 +1827,7 @@ class MobileHomeFragment : ToolbarFragment() {
         // The menus of the tiles that used to stand in the corners, in the order the home screen lists them.
         entry(getString(R.string.service_mode),R.drawable.ic_mobile_tun) { anchor.post { modeMenu(anchor) } }
         entry(getString(R.string.route_profile_quick_switch),R.drawable.ic_mobile_route) { anchor.post { routingMenu(anchor) } }
+        entry(getString(R.string.qmobile_groups_menu),R.drawable.ic_mobile_subscriptions) { host().displayFragmentWithId(R.id.nav_group) }
         entry(getString(R.string.qmobile_updates),R.drawable.ic_mobile_update) { updatesSheet() }
         val pinned=group.id in pinnedGroups()
         entry(getString(if(pinned) R.string.qmobile_unpin else R.string.qmobile_pin),R.drawable.ic_mobile_pin) { val ids=pinnedGroups().toMutableSet();if(pinned) ids.remove(group.id) else ids.add(group.id);DataStore.mobilePinnedGroups=ids.joinToString(",");refresh() }

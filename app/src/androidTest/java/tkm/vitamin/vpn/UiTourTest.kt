@@ -301,6 +301,7 @@ class UiTourTest {
         "home-more" to { home("groups"); tap(R.string.qmobile_more) },
         "settings" to { main(R.id.nav_settings) },
         "about" to { main(R.id.nav_about) },
+        "groups" to { fixtures(); main(R.id.nav_group) },
         "routes" to { main(R.id.nav_route) },
         "tools" to { main(R.id.nav_tools) },
         "backup" to { main(R.id.nav_tools); tap("Локально") },

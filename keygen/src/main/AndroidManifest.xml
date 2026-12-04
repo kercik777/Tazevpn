@@ -9,6 +9,15 @@
         android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
         <activity
+            android:name=".KeysActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".HistoryActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">

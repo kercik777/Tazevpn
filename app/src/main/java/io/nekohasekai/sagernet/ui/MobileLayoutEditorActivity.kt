@@ -106,5 +106,6 @@ object MobileHomeLayout {
 
     /** The subscription's heading (its name, the update time and its buttons); its actions live in the quick menu. */
     const val SHOW_GROUP_HEADER = false
-    fun orbSize(new: Boolean) = if (compactControl) 148 else if (new) 190 else 188
+    /** The connect button keeps the size it always had, whatever the switches around it do. */
+    fun orbSize(new: Boolean) = if (new) 190 else 188
 }

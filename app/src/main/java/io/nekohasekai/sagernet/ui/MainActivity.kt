@@ -535,6 +535,7 @@ class MainActivity : ThemedActivity(),
         when (id) {
             R.id.nav_mobile_home, R.id.nav_configuration -> displayFragment(MobileHomeFragment())
 
+            R.id.nav_group -> displayFragment(GroupFragment())
             R.id.nav_route -> displayFragment(RouteFragment())
             R.id.nav_settings -> displayFragment(SettingsFragment())
             R.id.nav_traffic -> displayFragment(DashboardFragment())
