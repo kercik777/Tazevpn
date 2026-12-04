@@ -1,0 +1,326 @@
+name: Build
+
+# Manual builds only: nothing runs on push, on a schedule or on a release.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Что собрать"
+        type: choice
+        options: [all, apk, keygen, core]
+        default: all
+      flavor:
+        description: "Вариант приложения"
+        type: choice
+        options: [oss, fdroid]
+        default: oss
+      build_type:
+        description: "Тип сборки"
+        type: choice
+        options: [release, debug]
+        default: release
+      abis:
+        description: "Архитектуры (all = arm64-v8a, armeabi-v7a, x86_64 + universal)"
+        type: choice
+        options: [all, arm64-v8a]
+        default: all
+      sign:
+        description: "Подписать release APK"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  FLAVOR: ${{ inputs.flavor || 'oss' }}
+  BUILD_TYPE: ${{ inputs.build_type || 'release' }}
+  ABIS: ${{ inputs.abis || 'all' }}
+  SIGN: ${{ inputs.sign || false }}
+
+jobs:
+  core:
+    name: VPN core (AAR)
+    if: inputs.target != 'keygen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare the vendored core
+        shell: bash
+        run: |
+          set -euo pipefail
+          CORE_DIR="$RUNNER_TEMP/core"
+          rm -rf "$CORE_DIR"
+          mkdir -p "$CORE_DIR"
+          cp -a rawline-core/. "$CORE_DIR/"
+          # the Auto Selector / system TUN patch is applied with git apply
+          git -C "$CORE_DIR" init -q
+          git -C "$CORE_DIR" add -f -A
+          git -C "$CORE_DIR" -c user.name=ci -c user.email=ci@localhost commit -qm "vendored core"
+          echo "CORE_DIR=$CORE_DIR" >> "$GITHUB_ENV"
+
+      - name: Apply mobile core dependency pins
+        shell: bash
+        run: python3 scripts/prepare_mobile_core.py "$CORE_DIR/core"
+
+      - name: Apply auto-selection and Android system TUN fixes
+        shell: bash
+        run: git -C "$CORE_DIR" apply --whitespace=error "$GITHUB_WORKSPACE/core-patches/auto-selection-and-system-tun.patch"
+
+      - name: Install Golang
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.0'
+          cache: false
+
+      - name: Go module cache
+        uses: actions/cache@v6
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ hashFiles('rawline-core/core/go.mod', 'rawline-core/core/go.sum') }}
+          restore-keys: |
+            go-mod-
+
+      - name: Apply mobile patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in patch_mobile_trusttunnel patch_mobile_socks patch_mobile_xray_socks patch_mobile_obfs patch_mobile_warp; do
+            echo "== $script"
+            python3 "scripts/$script.py" "$CORE_DIR/core"
+          done
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install gomobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Android protocol dependencies
+        shell: bash
+        working-directory: ${{ env.CORE_DIR }}/core
+        run: |
+          set -euo pipefail
+          TAGS=$(sed -n 's/^TAGS="\(.*\)"$/\1/p' ../script/build_android.sh)
+          test -n "$TAGS"
+          for ARCH in arm64 arm amd64; do
+            GOOS=android GOARCH="$ARCH" CGO_ENABLED=1 go list -mod=readonly -deps -tags "$TAGS" ./mobile > /dev/null
+          done
+
+      - name: Build the core AAR
+        shell: bash
+        working-directory: ${{ env.CORE_DIR }}
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          DEST="$GITHUB_WORKSPACE/app/libs" bash script/build_android.sh 2>&1 | tail -n 400
+
+      - name: TrustTunnel connection regression
+        shell: bash
+        working-directory: ${{ env.CORE_DIR }}/core
+        run: CGO_ENABLED=0 go test -tags with_quic,with_utls,with_purego github.com/xchacha20-poly1305/sing-trusttunnel ./mobile ./internal/warp -count=1
+
+      - name: Local SOCKS UDP source isolation regression
+        shell: bash
+        working-directory: ${{ env.CORE_DIR }}/core
+        run: CGO_ENABLED=0 go test github.com/sagernet/sing/protocol/socks github.com/xtls/xray-core/proxy/socks -count=1
+
+      - name: Obfuscator wire compatibility
+        shell: bash
+        working-directory: ${{ env.CORE_DIR }}/core
+        run: CGO_ENABLED=0 go test -tags with_purego ./internal/obfs ./internal/ssr ./internal/providergeo -count=1
+
+      # Same registries as the AAR: the Android TAGS of script/build_android.sh. with_purego and CGO_ENABLED=0
+      # only keep cronet-go from linking its static library; option registration does not depend on them.
+      - name: Generate sing-box schema
+        shell: bash
+        working-directory: ${{ env.CORE_DIR }}/core
+        run: |
+          set -euo pipefail
+          TAGS=$(sed -n 's/^TAGS="\(.*\)"$/\1/p' ../script/build_android.sh)
+          test -n "$TAGS"
+          OUT="$GITHUB_WORKSPACE/app/src/main/assets/schema/sing-box.json"
+          mkdir -p "$(dirname "$OUT")"
+          CGO_ENABLED=0 go run -trimpath -ldflags=-checklinkname=0 -tags "$TAGS,with_purego" ./cmd/schemagen -o "$OUT"
+
+      - name: Verify the core AAR and schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/libs/RawlineCore.aar
+          unzip -l app/libs/RawlineCore.aar > "$RUNNER_TEMP/core-aar.txt"
+          unzip -p app/libs/RawlineCore.aar classes.jar > "$RUNNER_TEMP/core-classes.jar"
+          unzip -l "$RUNNER_TEMP/core-classes.jar" > "$RUNNER_TEMP/core-classes.txt"
+          grep -q 'app/rawline/core/mobile/Mobile.class' "$RUNNER_TEMP/core-classes.txt"
+          grep -q 'app/rawline/core/mobile/ResolveRequest.class' "$RUNNER_TEMP/core-classes.txt"
+          javap -classpath "$RUNNER_TEMP/core-classes.jar" app.rawline.core.mobile.Mobile > "$RUNNER_TEMP/core-api.txt"
+          grep -q 'fetchThroughProxy(' "$RUNNER_TEMP/core-api.txt"
+          grep -q 'resolveDomains(' "$RUNNER_TEMP/core-api.txt"
+          grep -q 'validateGeoFile(' "$RUNNER_TEMP/core-api.txt"
+          grep -q 'go/Seq.class' "$RUNNER_TEMP/core-classes.txt"
+          # the APK splits (buildSrc Helpers.kt) must match the core targets
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            grep -q "jni/$abi/librawline.so" "$RUNNER_TEMP/core-aar.txt" \
+              || { echo "::error::the core AAR has no jni/$abi/librawline.so"; exit 1; }
+          done
+          python3 -c 'import json, sys; json.load(open(sys.argv[1]))' app/src/main/assets/schema/sing-box.json
+
+      - name: Upload the core
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-aar
+          path: |
+            app/libs/RawlineCore.aar
+            app/src/main/assets/schema/sing-box.json
+          if-no-files-found: error
+          retention-days: 7
+
+  apk:
+    name: App APK
+    needs: core
+    if: inputs.target == 'all' || inputs.target == 'apk'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the core
+        uses: actions/download-artifact@v8
+        with:
+          name: core-aar
+          path: core-artifact
+
+      - name: Stage generated assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs app/src/main/assets/schema
+          cp core-artifact/libs/RawlineCore.aar app/libs/RawlineCore.aar
+          cp core-artifact/src/main/assets/schema/sing-box.json app/src/main/assets/schema/sing-box.json
+          python3 scripts/stage_assets.py
+
+      - name: Fetch sing-box dashboard
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEST=app/src/main/assets/sb-dashboard
+          rm -rf "$DEST"
+          mkdir -p "$DEST"
+          curl -fsSL --retry 3 https://codeload.github.com/SagerNet/sing-box-dashboard/tar.gz/d77c2f016a7681aa1704e9f83c69139edb230c97 \
+            | tar -xz --strip-components=1 -C "$DEST"
+          # aapt leaves out dot files and directories starting with "_" without failing the build.
+          find "$DEST" -type f -name '.*' -delete
+          if [ -n "$(find "$DEST" -type d -name '_*')" ]; then
+            echo "::error::the sing-box dashboard has directories starting with _, which the APK would lack"
+            exit 1
+          fi
+          test -s "$DEST/index.html"
+          # Media range syntax needs Chromium 104; older Android System WebViews would miss the phone layout.
+          python3 buildScript/dashboard_css.py "$DEST"
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Signing key
+        shell: bash
+        env:
+          ENABLED: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+          SECRET_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci_signing_key.sh
+
+      - name: Gradle build
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLAVOR="$FLAVOR"
+          TYPE="$BUILD_TYPE"
+          TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}$(tr '[:lower:]' '[:upper:]' <<< "${TYPE:0:1}")${TYPE:1}"
+          if [ "$ABIS" = "arm64-v8a" ]; then
+            ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a
+          else
+            ./gradlew --stacktrace "$TASK"
+          fi
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitamin-vpn-${{ env.FLAVOR }}-${{ env.BUILD_TYPE }}
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  keygen:
+    name: KeyGen APK
+    if: inputs.target == 'all' || inputs.target == 'keygen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Signing key
+        shell: bash
+        env:
+          ENABLED: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+          SECRET_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci_signing_key.sh
+
+      - name: Gradle build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$BUILD_TYPE" = "release" ]; then
+            ./gradlew --stacktrace :keygen:assembleRelease
+          else
+            ./gradlew --stacktrace :keygen:assembleDebug
+          fi
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitamin-keygen-${{ env.BUILD_TYPE }}
+          path: keygen/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
