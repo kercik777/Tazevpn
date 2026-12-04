@@ -335,7 +335,7 @@ class ActivationActivity : ThemedActivity() {
         }
         keyHeader.addView(heading(getString(R.string.activation_key)), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         keyHeader.addView(
-            label(getString(R.string.activation_paste), 12f, muted, bold = true).apply {
+            label(getString(R.string.activation_paste), 12f, mutedColor, bold = true).apply {
                 setPadding(dp(12), dp(6), dp(12), dp(6))
                 background = shape(MobilePalette.well, 14)
                 isClickable = true
