@@ -75,6 +75,8 @@ fun Project.setupCommon() {
                     "/META-INF/native/**",
                     "/META-INF/native-image/**",
                     "/META-INF/INDEX.LIST",
+                    // jsch and jspecify (pulled in by security-crypto) both ship this OSGi manifest.
+                    "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
                     "DebugProbesKt.bin",
                     "com/**",
                     "org/**",

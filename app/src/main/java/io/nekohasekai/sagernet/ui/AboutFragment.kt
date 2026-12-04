@@ -85,7 +85,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .setOnClickAction(::copyCoreRef)
                                 .setOnLongClickAction(::copyCoreRef)
                                 .build())
-                                .build())
+                        .build())
                 .build()
         }
 
