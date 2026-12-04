@@ -13,11 +13,10 @@ import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
 
 /** Why a key was rejected. */
-enum class Reason { NOT_CONFIGURED, FORMAT, SIGNATURE, DEVICE, ACTIVATE_BY, EXPIRED }
+enum class Reason { NOT_CONFIGURED, FORMAT, SIGNATURE, DEVICE, EXPIRED }
 
 sealed class VerifyResult {
-    /** [daysLeft] counts the days from today to the expiry date; 0 on the last day. */
-    data class Valid(val payload: LicensePayload, val daysLeft: Int) : VerifyResult()
+    data class Valid(val payload: LicensePayload, val time: LicenseTime) : VerifyResult()
     data class Invalid(val reason: Reason, val message: String) : VerifyResult()
 }
 
@@ -27,6 +26,7 @@ object LicenseKeys {
     const val ALGORITHM = "SHA256withECDSA"
     const val CURVE = "secp256r1"
 
+    private const val DAY_MS = 86_400_000L
     private const val ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     private val random = SecureRandom()
 
@@ -74,16 +74,41 @@ object LicenseKeys {
         return LicenseCodec.encode(bytes) + "." + LicenseCodec.encode(signature)
     }
 
+    /** The moment the key was issued: its own for an hour key, the start of its issue day otherwise. */
+    fun issuedMillis(payload: LicensePayload): Long =
+        if (payload.expiresAt > 0) payload.createdAt * 1000 else LicenseDates.startOfDay(payload.created)
+
+    /** The moment the key stops working: its own for an hour key, the end of its last day otherwise. */
+    fun deadlineMillis(payload: LicensePayload): Long =
+        if (payload.expiresAt > 0) payload.expiresAt * 1000 else LicenseDates.endOfDay(payload.expires)
+
+    /** The whole lifetime of the key, in milliseconds. */
+    fun totalMillis(payload: LicensePayload): Long =
+        (deadlineMillis(payload) - issuedMillis(payload)).coerceAtLeast(1L)
+
+    fun timeLeft(payload: LicensePayload, nowMillis: Long = System.currentTimeMillis()): LicenseTime {
+        val left = (deadlineMillis(payload) - nowMillis).coerceAtLeast(0L)
+        return if (payload.expiresAt > 0) {
+            LicenseTime(true, left, (left / DAY_MS).toInt(), LicenseDates.durationText(left))
+        } else {
+            val days = LicenseDates.daysBetween(LicenseDates.dateOf(nowMillis), payload.expires).coerceAtLeast(0)
+            LicenseTime(false, left, days, "$days ${LicenseDates.daysWord(days)}")
+        }
+    }
+
+    /** The last moment of the key as text: `dd.MM.yyyy` or, for an hour key, `dd.MM.yyyy HH:mm`. */
+    fun deadlineText(payload: LicensePayload): String =
+        if (payload.expiresAt > 0) LicenseDates.displayDateTime(payload.expiresAt * 1000) else LicenseDates.display(payload.expires)
+
     /**
-     * Checks the key against [publicKeyBase64], the device's [androidId] and [today].
-     * [checkActivateBy] is true when the key is being entered; a stored key only has to be valid and unexpired.
+     * Checks the key against [publicKeyBase64], the device's [androidId] and the current time.
+     * A key works until its deadline whenever it is activated: it has no activation period of its own.
      */
     fun verify(
         key: String,
         publicKeyBase64: String,
         androidId: String,
-        today: String = LicenseDates.today(),
-        checkActivateBy: Boolean = true,
+        nowMillis: Long = System.currentTimeMillis(),
     ): VerifyResult {
         val publicKey = publicKey(publicKeyBase64)
             ?: return VerifyResult.Invalid(Reason.NOT_CONFIGURED, "Приложение не настроено: в конфигурации нет публичного ключа")
@@ -105,12 +130,9 @@ object LicenseKeys {
         if (!payload.androidId.equals(androidId.trim(), ignoreCase = true)) {
             return VerifyResult.Invalid(Reason.DEVICE, "Ключ выдан для другого устройства")
         }
-        if (checkActivateBy && today > payload.activateBy) {
-            return VerifyResult.Invalid(Reason.ACTIVATE_BY, "Срок активации ключа истёк (до ${LicenseDates.display(payload.activateBy)})")
+        if (deadlineMillis(payload) - nowMillis <= 0L) {
+            return VerifyResult.Invalid(Reason.EXPIRED, "Срок действия ключа истёк (${deadlineText(payload)})")
         }
-        if (today > payload.expires) {
-            return VerifyResult.Invalid(Reason.EXPIRED, "Срок действия ключа истёк (${LicenseDates.display(payload.expires)})")
-        }
-        return VerifyResult.Valid(payload, LicenseDates.daysBetween(today, payload.expires))
+        return VerifyResult.Valid(payload, timeLeft(payload, nowMillis))
     }
 }

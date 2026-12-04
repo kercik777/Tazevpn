@@ -22,7 +22,6 @@ import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.ui.MainActivity
 import tkm.vitamin.vpn.ui.ThemedActivity
-import tkm.vitamin.license.LicenseDates
 
 /** The only screen of an app without a valid key: device code, key input and the developer's contacts. */
 class ActivationActivity : ThemedActivity() {
@@ -33,11 +32,16 @@ class ActivationActivity : ThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (ActivationManager.status(this).isActive) {
+        val status = ActivationManager.status(this)
+        if (status.isActive) {
             openMain()
             return
         }
         setContentView(buildContent())
+        // The key that was here has run out.
+        if (status.state == ActivationManager.State.EXPIRED) {
+            showMessage(status.message.ifEmpty { getString(R.string.activation_expired) }, error = true)
+        }
     }
 
     override fun onResume() {
@@ -54,11 +58,11 @@ class ActivationActivity : ThemedActivity() {
         when (val result = ActivationManager.activate(this, keyInput.text?.toString().orEmpty())) {
             is ActivationManager.ActivationResult.Failure -> showMessage(result.message, error = true)
             is ActivationManager.ActivationResult.AlreadyActive -> {
-                Toast.makeText(this, getString(R.string.activation_already, result.daysLeft, LicenseDates.daysWord(result.daysLeft)), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.activation_already, result.time.text), Toast.LENGTH_LONG).show()
                 openMain()
             }
             is ActivationManager.ActivationResult.Activated -> {
-                Toast.makeText(this, getString(R.string.activation_activated, result.daysLeft, LicenseDates.daysWord(result.daysLeft)), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.activation_activated, result.time.text), Toast.LENGTH_LONG).show()
                 openMain()
             }
         }

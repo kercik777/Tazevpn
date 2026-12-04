@@ -9,12 +9,14 @@ data class LicensePayload(
     val id: String,
     /** Android ID of the device the key was issued for, lower case. */
     val androidId: String,
-    /** Last day the key works (`yyyy-MM-dd`). */
+    /** Last day the key works (`yyyy-MM-dd`); an hour key names the day of its [expiresAt]. */
     val expires: String,
-    /** Last day the key can be activated for the first time (`yyyy-MM-dd`). */
-    val activateBy: String,
+    /** An hour key: the moment it stops working, epoch seconds. 0 for a key that works through the whole [expires] day. */
+    val expiresAt: Long = 0L,
     /** Day the key was issued (`yyyy-MM-dd`). */
     val created: String,
+    /** An hour key: the moment it was issued, epoch seconds. 0 for a key that works through a date. */
+    val createdAt: Long = 0L,
 )
 
 /**
@@ -22,6 +24,8 @@ data class LicensePayload(
  * The payload is UTF-8 JSON with a fixed field order; the signature covers exactly those bytes.
  */
 object LicenseCodec {
+
+    private const val VERSION = 2
 
     private const val FLAGS = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
 
@@ -39,12 +43,13 @@ object LicenseCodec {
     }
 
     fun payloadBytes(payload: LicensePayload): ByteArray = JSONObject().apply {
-        put("v", 1)
+        put("v", VERSION)
         put("id", payload.id)
         put("aid", payload.androidId)
         put("exp", payload.expires)
-        put("act", payload.activateBy)
+        put("at", payload.expiresAt)
         put("iat", payload.created)
+        put("iatAt", payload.createdAt)
     }.toString().toByteArray(Charsets.UTF_8)
 
     fun parsePayload(bytes: ByteArray): LicensePayload? = try {
@@ -53,12 +58,15 @@ object LicenseCodec {
             id = json.getString("id"),
             androidId = json.getString("aid"),
             expires = json.getString("exp"),
-            activateBy = json.getString("act"),
+            expiresAt = json.getLong("at"),
             created = json.getString("iat"),
+            createdAt = json.getLong("iatAt"),
         )
-        val wellFormed = json.optInt("v", 1) == 1 && payload.id.isNotEmpty() && payload.androidId.isNotEmpty() &&
-            LicenseDates.isValid(payload.expires) && LicenseDates.isValid(payload.activateBy) &&
-            LicenseDates.isValid(payload.created)
+        val wellFormed = json.optInt("v", 0) == VERSION && payload.id.isNotEmpty() && payload.androidId.isNotEmpty() &&
+            LicenseDates.isValid(payload.expires) && LicenseDates.isValid(payload.created) &&
+            payload.expiresAt >= 0 && payload.createdAt >= 0 &&
+            // An hour key names both of its moments, and it is issued before it runs out.
+            (payload.expiresAt == 0L || payload.createdAt in 1..payload.expiresAt)
         if (wellFormed) payload else null
     } catch (_: Exception) {
         null

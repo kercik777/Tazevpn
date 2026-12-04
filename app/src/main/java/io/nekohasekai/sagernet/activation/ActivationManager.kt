@@ -6,6 +6,7 @@ import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.license.LicensePayload
+import tkm.vitamin.license.LicenseTime
 import tkm.vitamin.license.Reason
 import tkm.vitamin.license.VerifyResult
 import java.util.Locale
@@ -15,14 +16,14 @@ object ActivationManager {
 
     enum class State { ACTIVE, NOT_ACTIVATED, EXPIRED, INVALID }
 
-    class Status(val state: State, val payload: LicensePayload?, val daysLeft: Int, val message: String) {
+    class Status(val state: State, val payload: LicensePayload?, val time: LicenseTime?, val message: String) {
         val isActive: Boolean get() = state == State.ACTIVE
     }
 
     sealed class ActivationResult {
-        data class Activated(val daysLeft: Int) : ActivationResult()
+        data class Activated(val time: LicenseTime) : ActivationResult()
         /** The same key again, or one that would not last longer: nothing is extended. */
-        data class AlreadyActive(val daysLeft: Int) : ActivationResult()
+        data class AlreadyActive(val time: LicenseTime) : ActivationResult()
         data class Failure(val message: String) : ActivationResult()
     }
 
@@ -54,15 +55,15 @@ object ActivationManager {
         return generated
     }
 
+    /** A key works until its own deadline, however late it is activated; the time left is what it shows. */
     fun status(context: Context): Status {
         val key = store(context).key
-        if (key.isEmpty()) return Status(State.NOT_ACTIVATED, null, 0, "")
-        val result = LicenseKeys.verify(key, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context), checkActivateBy = false)
-        return when (result) {
-            is VerifyResult.Valid -> Status(State.ACTIVE, result.payload, result.daysLeft, "")
+        if (key.isEmpty()) return Status(State.NOT_ACTIVATED, null, null, "")
+        return when (val result = LicenseKeys.verify(key, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context))) {
+            is VerifyResult.Valid -> Status(State.ACTIVE, result.payload, result.time, "")
             is VerifyResult.Invalid -> Status(
                 if (result.reason == Reason.EXPIRED) State.EXPIRED else State.INVALID,
-                null, 0, result.message,
+                null, null, result.message,
             )
         }
     }
@@ -71,18 +72,22 @@ object ActivationManager {
 
     fun activate(context: Context, key: String): ActivationResult {
         val input = key.trim()
-        val result = LicenseKeys.verify(input, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context), checkActivateBy = true)
-        if (result is VerifyResult.Invalid) return ActivationResult.Failure(result.message)
-        val payload = (result as VerifyResult.Valid).payload
+        val valid = LicenseKeys.verify(input, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context)) as? VerifyResult.Valid
+            ?: return ActivationResult.Failure("Неверный формат ключа")
+        val payload = valid.payload
         val current = status(context)
-        if (current.isActive && current.payload != null && payload.expires <= current.payload.expires) {
-            return ActivationResult.AlreadyActive(current.daysLeft)
+        val currentPayload = current.payload
+        // A new key replaces the old one only when it lasts longer.
+        if (current.isActive && currentPayload != null &&
+            LicenseKeys.deadlineMillis(payload) <= LicenseKeys.deadlineMillis(currentPayload)
+        ) {
+            return ActivationResult.AlreadyActive(current.time ?: valid.time)
         }
         store(context).apply {
             this.key = input
             keyId = payload.id
             expiry = payload.expires
         }
-        return ActivationResult.Activated(result.daysLeft)
+        return ActivationResult.Activated(valid.time)
     }
 }

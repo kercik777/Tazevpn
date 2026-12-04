@@ -163,13 +163,14 @@ fun Project.setupApp() {
             }
         }
 
-        // RawlineCore is built for android/arm64, android/arm and android/amd64 only.
-        // -PrawlineAbis=arm64-v8a builds just that split and skips the universal APK.
+        // RawlineCore is built for android/arm64, android/arm and android/amd64, but the app ships arm64-v8a only.
+        // -PrawlineAbis=armeabi-v7a,x86_64 builds other splits as well (several ABIs also add a universal APK).
         val abis = (findProperty("rawlineAbis") as String?)
             ?.split(',')
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
-            ?: listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOf("arm64-v8a")
         splits.abi {
             reset()
             isEnable = true

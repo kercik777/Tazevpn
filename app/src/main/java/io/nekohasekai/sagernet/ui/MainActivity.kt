@@ -33,7 +33,7 @@ import tkm.vitamin.vpn.activation.ActivationActivity
 import tkm.vitamin.vpn.activation.ActivationManager
 import tkm.vitamin.vpn.activation.TimeGuard
 import tkm.vitamin.vpn.group.BuiltInSubscription
-import tkm.vitamin.license.LicenseDates
+import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.vpn.aidl.ISagerNetService
 import tkm.vitamin.vpn.aidl.SpeedDisplayData
 import tkm.vitamin.vpn.aidl.TrafficDataBatch
@@ -146,16 +146,17 @@ class MainActivity : ThemedActivity(),
             openActivation()
             return
         }
-        // While the app is on screen the key and the clock are checked once a minute.
+        // While the app is on screen the key and the clock are checked at least once a minute, and exactly when the key runs out.
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 while (true) {
-                    kotlinx.coroutines.delay(60_000)
-                    if (!ActivationManager.isActive(this@MainActivity)) {
+                    val status = ActivationManager.status(this@MainActivity)
+                    if (!status.isActive) {
                         openActivation()
                         break
                     }
-                    if (!TimeGuard.showDialogIfNeeded(this@MainActivity)) updateLicenseBar()
+                    if (!TimeGuard.showDialogIfNeeded(this@MainActivity)) updateLicenseBar(status)
+                    kotlinx.coroutines.delay(status.time?.millisLeft?.plus(500)?.coerceIn(1_000L, 60_000L) ?: 60_000L)
                 }
             }
         }
@@ -742,15 +743,16 @@ class MainActivity : ThemedActivity(),
         updateLicenseBar()
     }
 
-    private fun updateLicenseBar() {
+    private fun updateLicenseBar(status: ActivationManager.Status = ActivationManager.status(this)) {
         val bar = binding.licenseBar
-        val payload = ActivationManager.status(this).payload ?: return
-        val daysLeft = ActivationManager.status(this).daysLeft
-        bar.licenseTitle.text = if (daysLeft <= 0) getString(R.string.license_remaining_today)
-        else getString(R.string.license_remaining, daysLeft, LicenseDates.daysWord(daysLeft))
-        val total = LicenseDates.daysBetween(payload.created, payload.expires).coerceAtLeast(1)
-        bar.licenseProgress.progress = (daysLeft.coerceIn(0, total) * 1000L / total).toInt()
-        bar.licenseWarning.visibility = if (daysLeft <= 3) View.VISIBLE else View.GONE
+        val payload = status.payload ?: return
+        val time = status.time ?: return
+        // A key that works through a date counts whole days; an hour key counts hours and minutes.
+        bar.licenseTitle.text = if (!time.exact && time.days <= 0) getString(R.string.license_remaining_today)
+        else getString(R.string.license_remaining_time, time.text)
+        val total = LicenseKeys.totalMillis(payload)
+        bar.licenseProgress.progress = (time.millisLeft.coerceIn(0, total) * 1000L / total).toInt()
+        bar.licenseWarning.visibility = if (time.millisLeft <= 3 * 86_400_000L) View.VISIBLE else View.GONE
     }
 
     private fun refreshSubscription() {

@@ -775,15 +775,15 @@ class BaseService {
             data.activationWatch?.cancel()
             data.activationWatch = CoroutineScope(Dispatchers.Main).launch {
                 while (isActive) {
-                    delay(60_000)
-                    val trusted = withContext(Dispatchers.IO) {
-                        ActivationManager.isActive(context) && TimeGuard.isTrustworthy(context)
-                    }
-                    if (trusted) TimeGuard.remember(context)
-                    else {
+                    val status = withContext(Dispatchers.IO) { ActivationManager.status(context) }
+                    val trusted = status.isActive && withContext(Dispatchers.IO) { TimeGuard.isTrustworthy(context) }
+                    if (!trusted) {
                         stopRunner(false, context.getString(R.string.activation_required))
                         break
                     }
+                    TimeGuard.remember(context)
+                    // The next check is due when the key runs out, at the latest in a minute.
+                    delay(status.time?.millisLeft?.plus(500)?.coerceIn(1_000L, 60_000L) ?: 60_000L)
                 }
             }
             // startForeground before anything can stop the service (see the link above).
