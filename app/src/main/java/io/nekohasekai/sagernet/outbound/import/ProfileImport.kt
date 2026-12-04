@@ -465,13 +465,6 @@ object ProfileImport {
         }
 
         private fun documentBody(text: String, needParse: Boolean, depth: Int, overrideName: String) {
-            // CSQTT's /sub endpoint serves the same QR landing page to apps and browsers.
-            if (text.startsWith("<!doctype html", true) || text.startsWith("<html", true)) {
-                val links = CSQTT_HTML_LINK.findAll(text).map { it.groupValues[1].replace("&amp;", "&") }.distinct()
-                for (item in links) link(item, depth + 1, overrideName)
-                return
-            }
-
             if (ProviderLinks.isProviderLink(text)) {
                 val link = runCatching { ProviderLinks.decodeChecked(text) }.getOrNull()
                 if (link == null) log("Cannot decode encrypted provider configuration")
@@ -593,16 +586,10 @@ object ProfileImport {
                     if(outbound.parseFromJson(copy)) produce(outbound) else log("Invalid ShadowsocksR profile")
                     return
                 }
-                if (type in listOf("qwdtt","wdtt","csqtt","mrtt","wdttplus","freeturn","openflux","openfluxkey","olcrtc","dnstt","vaydns","slipstream","masterdns","cottendns","soar","s3bypass","aivpn","sstp",
+                if (type in listOf("openflux","openfluxkey","olcrtc","dnstt","vaydns","slipstream","masterdns","cottendns","soar","s3bypass","aivpn","sstp",
                         "chain","autoselector","custom","xrayvless","ssr","shadowsocksr")) {
                     val outbound=OutboundFactory.newByType(type)
                     if(outbound.parseFromJson(doc)) produce(outbound) else log("Invalid $type profile")
-                    return
-                }
-                if (type.isEmpty() && doc.contains("peer")) {
-                    val copy=doc.copy();copy["type"]="qwdtt"
-                    val outbound=OutboundFactory.newByType("qwdtt")
-                    if(outbound.parseFromJson(copy)) produce(outbound) else log("Invalid qwdtt profile")
                     return
                 }
                 // Re-import our own exported profiles as editable native objects, but keep arbitrary
@@ -992,13 +979,7 @@ object ProfileImport {
          */
         private fun link(line: String, depth: Int, overrideName: String) {
             try {
-                // Bot exports wrap qWDTT share links in Markdown code spans.
-                var body = line
-                if (body.length >= 2 && body.first() == '`' && body.last() == '`') {
-                    val unwrapped = body.substring(1, body.length - 1).trim()
-                    if (OutboundFactory.typeForScheme(unwrapped) in listOf("qwdtt", "wdttplus")) body = unwrapped
-                }
-                linkBody(body, depth, overrideName)
+                linkBody(line, depth, overrideName)
             } catch (e: Exception) {
                 report({ linkSource(line, null) }, false, listOf(parserError(unreadable(e))))
             }
@@ -1016,15 +997,6 @@ object ProfileImport {
             }
             if (line.startsWith("phobos://", ignoreCase = true)) {
                 phobosLink(line)
-                return
-            }
-            if (line.startsWith(tkm.vitamin.vpn.outbound.types.Mrtt.SUBSCRIPTION_SCHEME, ignoreCase = true)) {
-                val links = tkm.vitamin.vpn.outbound.types.Mrtt.decodeSubscription(line)
-                if (links == null) log("Invalid MRTT subscription")
-                else for ((name, link) in links) {
-                    val outbound = OutboundFactory.newByType("mrtt")
-                    if (outbound.parseFromLink(link)) { outbound.name = name; produce(outbound) }
-                }
                 return
             }
             if (line.startsWith("vpn://", ignoreCase = true)) {
@@ -1242,7 +1214,6 @@ object ProfileImport {
         }
     }
 
-    private val CSQTT_HTML_LINK = Regex("""<(?:a|input)\b[^<>]*?\b(?:href|value)\s*=\s*["'](csqtt://[^"'<>\s]+)["'][^<>]*>""", RegexOption.IGNORE_CASE)
     private val OPENCONNECT_CLI = Regex("""(?:^|\s)--protocol[= ](?:anyconnect|nc|gp|pulse|f5|fortinet)\b""")
     private val OPENCONNECT_FILE = Regex("""[ \t]*protocol[ \t]*=[ \t]*(?:anyconnect|nc|gp|pulse|f5|fortinet)[ \t]*""")
 

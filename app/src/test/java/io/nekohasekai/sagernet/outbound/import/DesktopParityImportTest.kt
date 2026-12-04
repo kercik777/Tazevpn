@@ -2,23 +2,12 @@ package tkm.vitamin.vpn.outbound.`import`
 
 import tkm.vitamin.vpn.outbound.common.Tls
 import tkm.vitamin.vpn.outbound.common.XrayTls
-import tkm.vitamin.vpn.outbound.types.Csqtt
 import tkm.vitamin.vpn.outbound.types.Custom
-import tkm.vitamin.vpn.outbound.types.Qwdtt
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Import rules shared with the desktop parser (SubscriptionParser.cpp). */
 class DesktopParityImportTest {
-    @Test fun qwdttAndCsqttSchemesInAnyCaseAndBacktickedBotLinks() {
-        val qwdtt = ProfileImport.parse("QWDTT://config?peer=192.0.2.1%3A56000&pass=secret&hashes=exampleHash123456789")
-        assertTrue(qwdtt.messages.toString(), qwdtt.outbounds.single() is Qwdtt)
-        val csqtt = ProfileImport.parse("Csqtt://connect?v=2&host=192.0.2.2&peer=46000&password=secret")
-        assertTrue(csqtt.messages.toString(), csqtt.outbounds.single() is Csqtt)
-        val bot = ProfileImport.parse("`qwdtt://config?peer=192.0.2.1%3A56000&pass=secret&hashes=exampleHash123456789`")
-        assertEquals("192.0.2.1", (bot.outbounds.single() as Qwdtt).server)
-    }
-
     @Test fun certificatePinAliasMatchesPcsInBothTlsParsers() {
         val endpoint = "trojan://password@example.test:443?security=tls"
         val primary = "ab".repeat(32)

@@ -195,7 +195,7 @@ internal class ChainBuilder(
         // A native transport is a SOCKS bridge on this phone's loopback: a hop in front of it would dial that address
         // from its own server, so it only works as the entry hop (the front proxy).
         if (scan.nativeCount > 1 || (scan.nativeCount == 1 && scan.hopCount > 1 && scan.nativeIdx != scan.hopCount - 1))
-            return "Нативный транспорт (qWDTT, CSQTT, WDTT Plus, OpenFlux, DNS-туннели и другие) может быть только первым звеном цепочки: фронтовым прокси группы или верхним профилем в цепочке"
+            return "Нативный транспорт (OpenFlux, olcRTC, DNS-туннели и другие) может быть только первым звеном цепочки: фронтовым прокси группы или верхним профилем в цепочке"
         if (scan.coreTransitions > 2)
             return "Too many core transitions, the valid sequence is: (optional sing-box chain)->(optional xray chain)->(optional sing-box chain)"
         return ""
@@ -239,7 +239,7 @@ internal class ChainBuilder(
             }
             val outbound = if(stored is tkm.vitamin.vpn.bg.carrier.NativeCarrier) {
                 try {
-                    state.carrierPlans.getOrPut(id) { tkm.vitamin.vpn.bg.carrier.CarrierPlan.qwdtt(id,stored) }.outbound()
+                    state.carrierPlans.getOrPut(id) { tkm.vitamin.vpn.bg.carrier.CarrierPlan.of(id,stored) }.outbound()
                 } catch(_:IllegalArgumentException) { return "Native transport: invalid configuration" }
                 catch(e:IllegalStateException) { return e.message ?: "Native transport: invalid configuration" }
             } else stored

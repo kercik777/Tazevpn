@@ -1017,7 +1017,6 @@ class ConfigGenerator @JvmOverloads constructor(
         val existingCarrierIds = state.carrierPlans.keys.toSet()
         val rejected = rejectedMembers(chains, reads, plan.build)
         val plannedMembers = ArrayList<PlannedMember>()
-        val qwdttSessions = mutableMapOf<List<String>, Long>()
         var bridgeCount = 0
         for (id in plan.build.sortedBy { it != selector.pinnedID }) {
             if (id in rejected) continue
@@ -1032,15 +1031,6 @@ class ConfigGenerator @JvmOverloads constructor(
             if (viaUpstream && (!chains.fitsBeforeUpstream(hopIds) ||
                     hopIds.any { reads.get(it) is tkm.vitamin.vpn.bg.carrier.NativeCarrier })) continue
             if (reads.get(hopIds.first())?.let(chains::resolvesHostnamesViaDnsRules) == true) request.headsResolveViaDns = true
-            // Separate profiles with the same qWDTT device and peer cannot run together.
-            val sessions = hopIds.mapNotNull { hop ->
-                val profile = reads.get(hop) as? tkm.vitamin.vpn.outbound.types.Qwdtt
-                profile?.takeIf { it.carrierKind == tkm.vitamin.vpn.bg.carrier.CarrierKind.QWDTT }
-                    ?.probeSessionKey()?.drop(1)?.let { it to hop }
-            }.distinct()
-            if (sessions.map { it.first }.toSet().size != sessions.size ||
-                sessions.any { (key, hop) -> qwdttSessions[key]?.let { it != hop } == true }) continue
-            qwdttSessions.putAll(sessions)
             val bridges = chains.bridgesFor(hopIds, viaUpstream)
             bridgeCount += bridges.count
             val origin = HopOrigin(selector, listOf(ChainGroup(memberGroup.name, memberGroup.landingProxyId, memberGroup.frontProxyId)))
@@ -1164,7 +1154,7 @@ class ConfigGenerator @JvmOverloads constructor(
             val outbound = reads.get(id) ?: continue
             val error = chains.candidateError(listOf(id))
             if (error.isNotEmpty() && error != fragmentError) rejected[id] = error
-            // A native transport (qWDTT, CSQTT...) is reached through its loopback bridge, which candidateError just
+            // A native transport is reached through its loopback bridge, which candidateError just
             // checked; on its own it builds no core outbound, so the core check would always turn it away.
             else if (outbound !is tkm.vitamin.vpn.bg.carrier.NativeCarrier) valid.add(id to outbound)
         }

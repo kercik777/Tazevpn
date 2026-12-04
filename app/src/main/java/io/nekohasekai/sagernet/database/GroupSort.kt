@@ -251,8 +251,8 @@ object GroupSort {
     }
 
     /** The keys were read outside the transaction, so a change that landed meanwhile means sorting again. */
-    private fun commit(groupId: Long, snapshot: List<Long>, action: GroupSortAction, order: List<Long>): Commit =
-        SagerDatabase.instance.runInTransaction(Callable {
+    private fun commit(groupId: Long, snapshot: List<Long>, action: GroupSortAction, order: List<Long>): Commit {
+        val outcome = SagerDatabase.instance.runInTransaction(Callable {
             val group = SagerDatabase.groupDao.getById(groupId) ?: return@Callable Commit.UNCHANGED
             if (group.sort != action) return@Callable Commit.STALE
             val current = SagerDatabase.proxyDao.getPositionsByGroup(groupId)
@@ -263,6 +263,10 @@ object GroupSort {
             ProfileManager.writeOrder(current, order)
             Commit.MOVED
         })
+        // A subscription's servers are named by their position, so a sort that moved them is numbered again.
+        if (outcome == Commit.MOVED) tkm.vitamin.vpn.group.SubscriptionRenamer.renumber(groupId)
+        return outcome
+    }
 
     /** Group.cpp SortKey: fields a method leaves unset stay equal, so one comparison serves every method. */
     private class SortKey(

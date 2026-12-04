@@ -275,33 +275,19 @@ class AutoSelectorSettingsActivity : BindingSettingsActivity<AutoSelector>() {
 
     // ------------------------------------------------------------------------------------------------ rows
 
-    /** "Servers from": non-archived groups in tab order; a checked group outside that list stays listed, so it can be unchecked. */
+    /**
+     * "Servers from": the auto selector of the built-in subscription always takes that subscription's own servers, so
+     * the list holds nothing and is closed: there is nothing for the user to choose.
+     */
     private fun PreferenceFragmentCompat.setupGroups() {
         val pref = findPreference<MultiSelectListPreference>(KEY_GIDS) ?: return
         val groups = GroupRepo.all()
         knownGroups = groups.mapTo(HashSet()) { it.id }
         groupOrder = groups.map { it.id }
-        val checked = checkedIds()
-        val entries = ArrayList<CharSequence>()
-        val values = ArrayList<CharSequence>()
-        for (group in groups) {
-            if (group.archive && group.id !in checked) continue
-            entries.add(if (group.archive) getString(R.string.autosel_group_archived, group.displayName()) else group.displayName())
-            values.add(group.id.toString())
-        }
-        for (id in checkedGroups(ensureEditingOutbound().gids)) {
-            if (id in knownGroups) continue
-            entries.add(getString(R.string.autosel_group_missing, id))
-            values.add(id.toString())
-        }
-        pref.entries = entries.toTypedArray()
-        pref.entryValues = values.toTypedArray()
-        pref.summaryProvider = Preference.SummaryProvider<MultiSelectListPreference> { p ->
-            val chosen = p.values
-            p.entryValues.indices.filter { p.entryValues[it].toString() in chosen }
-                .joinToString(getString(R.string.autosel_list_separator)) { p.entries[it] }
-                .ifEmpty { getString(R.string.autosel_groups_none) }
-        }
+        pref.entries = emptyArray<CharSequence>()
+        pref.entryValues = emptyArray<CharSequence>()
+        pref.isEnabled = false
+        pref.summary = getString(R.string.autosel_groups_none)
     }
 
     /** The ids checked in "Servers from". */

@@ -102,8 +102,6 @@ open class MobilePowerArtwork(private val accent: Int) : Drawable() {
         set(value) { if(field!=value) { field=value;invalidateSelf() } }
     var elapsedText = ""
         set(value) { if(field!=value) { field=value;invalidateSelf() } }
-    var workersText = ""
-        set(value) { if(field!=value) { field=value;invalidateSelf() } }
     /** "[subscription] server" in use, drawn while connected when it fits. */
     var serverText = ""
         set(value) { if(field!=value) { field=value;invalidateSelf() } }
@@ -151,11 +149,7 @@ open class MobilePowerArtwork(private val accent: Int) : Drawable() {
             paint.typeface=Typeface.DEFAULT_BOLD
             paint.color=MobilePalette.text
             if(connected) canvas.drawText(elapsedText,cx,cy+r*.39f,paint)
-            if(workersText.isNotEmpty()) {
-                paint.typeface=Typeface.DEFAULT
-                paint.color=MobilePalette.muted
-                canvas.drawText(workersText,cx,cy+(if(connected) r*.58f else r*.39f),paint)
-            } else if(connected && serverText.isNotEmpty()) {
+            if(connected && serverText.isNotEmpty()) {
                 paint.typeface=Typeface.DEFAULT
                 paint.color=MobilePalette.muted
                 paint.textSize*=.85f

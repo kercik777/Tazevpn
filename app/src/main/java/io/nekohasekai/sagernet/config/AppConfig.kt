@@ -17,6 +17,12 @@ object AppConfig {
         SUBSCRIPTION_URL.isNotBlank() && url?.trim() == SUBSCRIPTION_URL
 
     /**
+     * Where "Обновления" looks for a newer version: the latest release of the public repository, as GitHub's API
+     * describes it. An empty value hides the check, and the screen only shows the installed version.
+     */
+    const val UPDATE_RELEASES_URL = "https://api.github.com/repos/kercik777/Tazevpn/releases/latest"
+
+    /**
      * Public key of the KeyGen app: Base64 of the X.509 ECDSA P-256 key, exactly as KeyGen shows it
      * ("Скопировать публичный ключ"). Only keys signed by the matching private key are accepted.
      */

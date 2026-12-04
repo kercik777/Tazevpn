@@ -8,7 +8,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.util.Base64
 
-/** stormdns://, cottendns://, soar:// and phobos:// links, as the desktop reads them (qwdtt_import_test.cpp). */
+/** stormdns://, cottendns://, soar:// and phobos:// links, as the desktop reads them. */
 class ObfuscatedTransportLinksTest {
     private fun read(link: String) = ProfileImport.parse(link).outbounds.singleOrNull()
     private fun b64(json: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())

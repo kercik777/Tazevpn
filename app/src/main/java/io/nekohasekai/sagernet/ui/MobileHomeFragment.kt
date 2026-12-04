@@ -22,7 +22,6 @@ import androidx.lifecycle.lifecycleScope
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.bg.test.TestSpec
 import tkm.vitamin.vpn.ui.profiles.ProfileTests
-import tkm.vitamin.vpn.ui.test.ServiceCheckDialog
 import tkm.vitamin.vpn.ui.test.TestSessionClient
 import androidx.room.InvalidationTracker
 import tkm.vitamin.vpn.R
@@ -34,6 +33,7 @@ import tkm.vitamin.vpn.database.*
 import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.group.SubscriptionClient
 import tkm.vitamin.vpn.group.SubscriptionQueue
+import tkm.vitamin.vpn.group.SubscriptionRenamer
 import tkm.vitamin.vpn.ktx.confirmAction
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
@@ -49,18 +49,6 @@ private const val SWITCH_CELL = "switchCell"
 
 /** Mobile dashboard backed by the existing Room repositories and subscription queue. */
 class MobileHomeFragment : ToolbarFragment() {
-    private var nativeConnection:tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Snapshot?=null
-    private var nativeTest:tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Snapshot?=null
-    private var nativeReceiverRegistered=false
-    private val nativeStatusReceiver=object:android.content.BroadcastReceiver() {
-        override fun onReceive(context:Context,intent:Intent) {
-            val stage=runCatching { tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.valueOf(intent.getStringExtra("stage").orEmpty()) }.getOrNull() ?: return
-            val snapshot=tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Snapshot(intent.getLongExtra("profileId",0),stage,
-                intent.getIntExtra("active",0),intent.getIntExtra("total",0))
-            if(intent.getBooleanExtra("testing",false)) nativeTest=snapshot else nativeConnection=snapshot
-            updateState()
-        }
-    }
     // Palette preferences live in SQLite. Read them once per refresh, never once per widget/server.
     private var blue = Color.rgb(87,190,229)
     private var surface = Color.rgb(49,51,54)
@@ -75,7 +63,6 @@ class MobileHomeFragment : ToolbarFragment() {
     private var content: LinearLayout? = null
     private var power: TextView? = null
     private var currentCheck: TextView? = null
-    private var homeTitle: TextView? = null
     private var modeSwitches: Map<String,androidx.appcompat.widget.SwitchCompat> = emptyMap()
     private fun controlAtBottom()=MobileHomeLayout.controlBottom
     private fun chipAtBottom()=MobileHomeLayout.chipBottom
@@ -180,6 +167,8 @@ class MobileHomeFragment : ToolbarFragment() {
                 withContext(Dispatchers.IO) {
                     if(groupId==null) GroupRepo.setDisplayOrder(ids) else ProfileManager.setOrder(groupId,ids)
                 }
+                // A subscription's servers are named by their position: a hand-made order is numbered again.
+                groupId?.let { SubscriptionRenamer.rename(it) }
             } finally { reorderActive(false) }
         }
     }
@@ -350,8 +339,6 @@ class MobileHomeFragment : ToolbarFragment() {
     }
     private var chromeKey: String? = null
     private fun tilesAtBottom()=MobileHomeLayout.tilesBottom
-    /** Every tile, or only the corner ones. */
-    private fun extendedTiles()=MobileHomeLayout.extendedTiles
     private data class ProfileContent(val id: Long, val type: String, val name: String?, val json: String)
     private data class GroupContent(val group: ProxyGroup, val profiles: List<ProfileContent>, val collapsed: Boolean, val page: Int, val colors: List<Int>, val route: String = "")
     private val groupViews = mutableMapOf<Long, Pair<GroupContent, View>>()
@@ -653,10 +640,6 @@ class MobileHomeFragment : ToolbarFragment() {
     }
     override fun onViewCreated(view: View, state: Bundle?) {
         super.onViewCreated(view, state)
-        androidx.core.content.ContextCompat.registerReceiver(requireContext(),nativeStatusReceiver,
-            android.content.IntentFilter(tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.action()),requireContext().packageName+".SERVICE",null,
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
-        nativeReceiverRegistered=true
         // The screen appears whole, not piece by piece: nothing is drawn before its first render, for a second at most.
         val shownAt=android.os.SystemClock.uptimeMillis()
         view.viewTreeObserver.addOnPreDrawListener(object: android.view.ViewTreeObserver.OnPreDrawListener {
@@ -666,7 +649,6 @@ class MobileHomeFragment : ToolbarFragment() {
                 return true
             }
         })
-        readNativeStatus()
         state?.getLongArray("knownGroups")?.let { knownGroups.addAll(it.toList()) }
         state?.let { saved -> saved.getLongArray("pageGroups")?.zip(saved.getIntArray("profilePages")?.toList().orEmpty())?.let { profilePages.putAll(it) } }
         state?.let { saved -> saved.getLongArray("scrollGroups")?.zip(saved.getIntArray("groupScrollPositions")?.toList().orEmpty())?.let { groupScrollPositions.putAll(it) } }
@@ -707,7 +689,7 @@ class MobileHomeFragment : ToolbarFragment() {
         super.onSaveInstanceState(outState)
     }
     private var focusConnectOnRender = true
-    override fun onResume() { super.onResume(); focusConnectOnRender = true; refresh(); readNativeStatus() }
+    override fun onResume() { super.onResume(); focusConnectOnRender = true; refresh() }
     override fun onPause() {
         activeProfileDrag?.cancel()
         groupReorder?.cancel();profileReorders.values.forEach { it.cancel() }
@@ -715,18 +697,10 @@ class MobileHomeFragment : ToolbarFragment() {
         power?.scaleX=1f; power?.scaleY=1f
         super.onPause()
     }
-    /** Broadcasts only carry changes, so a screen made anew starts from what the service last wrote down. */
-    private fun readNativeStatus() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val snapshots=withContext(Dispatchers.IO) { tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.read() to tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.read(true) }
-            nativeConnection=snapshots.first;nativeTest=snapshots.second;updateState()
-        }
-    }
     override fun onDestroyView() {
         groupPickerSheet?.dismiss()
         groupPickerSheet = null
         activeProfileDrag?.cancel()
-        if(nativeReceiverRegistered) { requireContext().unregisterReceiver(nativeStatusReceiver);nativeReceiverRegistered=false }
         groupReorder?.cancel();groupReorder=null;profileReorders.values.forEach { it.cancel() };profileReorders.clear();reordering=false
         groupChip = null; groupTabs = null; sheetDown = null; sheetUp = null
         geoBanner = null; geoStatus = null; geoProgress = null; geoCheck = null
@@ -799,8 +773,8 @@ class MobileHomeFragment : ToolbarFragment() {
             val groupHeaderJoined = MobileHomeLayout.groupHeaderJoined(landscape)
             val tilesBottom=tilesAtBottom()
             val tilesNear = MobileHomeLayout.tilesNearList && tilesBottom == (controlAtBottom() && !landscape)
-            val tilesKey="${extendedTiles()}:$tilesBottom:$tilesNear:${homeSwitchesOn()}:${controlAtBottom()}:${chipAtBottom()}:${chipNearList()}:"+
-                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.hiddenTiles}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined"
+            val tilesKey="$tilesBottom:$tilesNear:${homeSwitchesOn()}:${controlAtBottom()}:${chipAtBottom()}:${chipNearList()}:"+
+                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined"
             // A moved tile bar rebuilds the screen even when the server list is the same.
             val unchanged=withContext(Dispatchers.Default) { previousStructure == structure } && renderedGroupId==focusedGroup && chromeKey?.endsWith(":$tilesKey")!=false
             if (unchanged) {
@@ -840,63 +814,27 @@ class MobileHomeFragment : ToolbarFragment() {
                     setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(foregroundColor); background = tile(); (if(MobileHomeLayout.compactTiles) dp(10) else dp(12)).let { setPadding(it,it,it,it) }
                     contentDescription = description; setOnClickListener { callback(it) }; MobileFeedback.apply(this)
                 }
-                val extended=extendedTiles()
-                homeTitle=null;modeSwitches=emptyMap();groupChip=null
-                // The subscription's own actions: its heading is not shown, so the list keeps the room.
-                val subscriptionShown=groups.firstOrNull { it.first.id==focusedGroup }
-                fun subscriptionItems(popup: androidx.appcompat.widget.PopupMenu, anchor: View) {
-                    val group=subscriptionShown?.first ?: return
-                    val ids=subscriptionShown.second.map { it.id }.toLongArray()
-                    if(group.isSubscription) popup.menu.add(R.string.qmobile_refresh).setOnMenuItemClickListener { SubscriptionClient.refreshGroup(group.id,false); true }
-                    popup.menu.add(R.string.qmobile_tests).setOnMenuItemClickListener { testMenu(ids,group.displayName(),group.id,true); true }
-                    popup.menu.add(R.string.qmobile_search).setOnMenuItemClickListener { searchGroup(group); true }
-                    popup.menu.add(R.string.qmobile_more).setOnMenuItemClickListener { groupMenu(group,anchor); true }
+                modeSwitches=emptyMap();groupChip=null
+                // The subscription in use: the row's buttons act on its servers.
+                val shownGroup=groups.firstOrNull { it.first.id==focusedGroup }?.first
+                val refreshTile=headerIcon(R.drawable.ic_mobile_refresh,getString(R.string.qmobile_refresh)) {
+                    if(shownGroup!=null && shownGroup.isSubscription) SubscriptionClient.refreshGroup(shownGroup.id,false)
+                }.apply {
+                    // The arrow spins while the subscription is being updated; a group without a subscription has nothing to update.
+                    val glyph=drawable
+                    setImageDrawable(android.graphics.drawable.RotateDrawable().apply { drawable=glyph;fromDegrees=0f;toDegrees=360f })
+                    if(shownGroup!=null && shownGroup.isSubscription) { isEnabled=!SubscriptionClient.states.value.containsKey(shownGroup.id); alpha=1f; nextRefreshButtons[shownGroup.id]=this }
+                    else { isEnabled=false; alpha=.4f }
                 }
-                val settingsTile=headerIcon(R.drawable.ic_mobile_settings, getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }
-                val addTile=headerIcon(R.drawable.ic_mobile_add, getString(R.string.qmobile_add)) { addMenu(it) }
-                val hiddenTiles=MobileHomeLayout.hiddenTiles
-                val quick = if(extended) listOfNotNull(
-                    if("mode" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_tun, getString(R.string.service_mode)) { modeMenu(it) },
-                    if("route" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_route, getString(R.string.route_profile_quick_switch)) { routingMenu(it) },
-                    if("groups" in hiddenTiles) null else headerIcon(R.drawable.ic_mobile_more, getString(R.string.qmobile_more)) { anchor ->
-                        val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
-                        subscriptionItems(popup,anchor)
-                        popup.show()
-                    },
-                ) else emptyList()
-                // The new style has no tile bar: a corner menu reaches the same menus.
-                val quickMenu=if(!extended) headerIcon(R.drawable.ic_mobile_more, getString(R.string.qmobile_quick_menu)) { anchor ->
-                    val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
-                    popup.menu.add(R.string.service_mode).setOnMenuItemClickListener { modeMenu(anchor); true }
-                    popup.menu.add(R.string.route_profile_quick_switch).setOnMenuItemClickListener { routingMenu(anchor); true }
-                    subscriptionItems(popup,anchor)
-                    popup.show()
-                } else null
-                val tiles = if(quickMenu!=null) listOf(quickMenu, settingsTile) else if(extended) listOf(settingsTile) + quick else listOf(settingsTile, addTile)
+                val pingTile=headerIcon(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping)) { shownGroup?.let(::pingGroup) }
+                val moreTile=headerIcon(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { anchor -> shownGroup?.let { groupMenu(it,anchor) } }
+                val settingsTile=headerIcon(R.drawable.ic_mobile_settings,getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }
+                // The home screen's four buttons: refresh, latency test, the menu, settings.
+                val tiles=listOf(refreshTile,pingTile,moreTile,settingsTile)
                 tiles.forEachIndexed { index, button ->
-                    header.addView(button, LinearLayout.LayoutParams(0, dp(MobileHomeLayout.tileSize()), 1f).apply {
-                        if (index < tiles.lastIndex && extended) marginEnd = dp(8)
-                    })
-                    // Standard: the two tiles sit in the corners.
-                    if (!extended && index == 0) header.addView(FrameLayout(requireContext()).apply {
-                        homeTitle=text(getString(R.string.app_name),18f).apply { setTypeface(typeface,Typeface.BOLD); gravity=Gravity.CENTER; setPadding(0,0,0,0); maxLines=1 }
-                        addView(homeTitle,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
-                    }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
+                    header.addView(button, LinearLayout.LayoutParams(0, dp(MobileHomeLayout.tileSize()), 1f).apply { if(index<tiles.lastIndex) marginEnd=dp(8) })
                 }
                 header.gravity = Gravity.CENTER
-                header.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-                    if (right - left != oldRight - oldLeft) {
-                        val full = dp(MobileHomeLayout.tileSize())
-                        val size = minOf(full, ((right - left - dp(8) * (tiles.size - 1)) / tiles.size).coerceAtLeast(1))
-                        // The tile bar spans the row whatever tiles were taken away; the standard pair stays square in the corners.
-                        val stretch = extended && size == full
-                        tiles.forEach { button ->
-                            button.layoutParams = (button.layoutParams as LinearLayout.LayoutParams).apply {
-                                width = if (stretch) 0 else size; height = size; weight = if (stretch) 1f else 0f
-                            }
-                        }
-                    }
-                }
                 if(!tilesBottom && !tilesNear) side.addView(header, LinearLayout.LayoutParams(-1, -2))
                 // The subscription in use, as one card with a list behind it, and adding beside it.
                 val chipBottom=chipAtBottom() && !landscape
@@ -1293,8 +1231,12 @@ class MobileHomeFragment : ToolbarFragment() {
                 // The full list keeps each group's header with its rows; one subscription at a time pins it.
                 val head = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
                 val rows =LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL }
-                val profileDrag=MobileReorder(rows,serverScroll,{ reorderActive(it) },{
-                    saveReorder(group.id,MobileProfilePaging.reorder(profiles.map { p -> p.id },visibleProfiles.map { p -> p.id },it))
+                // The auto selector leads the list and stays there: it is not bound to the drag, so no server can be dropped on it.
+                val selectorId=profiles.firstOrNull { it.type=="autoselector" }?.id
+                val visibleIds=visibleProfiles.map { p -> p.id }
+                val profileDrag=MobileReorder(rows,serverScroll,{ reorderActive(it) },{ reordered ->
+                    val full=if(selectorId!=null && selectorId in visibleIds) listOf(selectorId)+reordered else reordered
+                    saveReorder(group.id,MobileProfilePaging.reorder(profiles.map { p -> p.id },visibleIds,full))
                 })
                 profileDrag.movable=true
                 val receiveProfile: (Long,Long?) -> Unit = { id,before ->
@@ -1349,6 +1291,13 @@ class MobileHomeFragment : ToolbarFragment() {
                     title.addView(more,LinearLayout.LayoutParams(dp(40),dp(48)))
                     head.addView(title)
                 }
+                // When the subscription's servers were last downloaded: the line above the routing.
+                if (group.isSubscription && group.subLastUpdate > 0 && !MobileHomeLayout.SHOW_GROUP_HEADER) head.addView(text(getString(R.string.qmobile_subscription_updated, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(group.subLastUpdate * 1000))), 11f, muted).apply {
+                    maxLines = 1
+                    setPaddingRelative(0, dp(4), dp(10), dp(2)); compoundDrawablePadding = dp(6)
+                    val clock = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_mobile_clock)?.mutate()?.apply { setTint(muted); setBounds(0, 0, dp(14), dp(14)) }
+                    setCompoundDrawablesRelative(clock, null, null, null)
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = heading.paddingStart + names.paddingStart; bottomMargin = dp(2) })
                 // Which routing this subscription's servers run with, one line above its card and notes.
                 // As wide as its text, so a press lights the line itself and not the whole width of the card.
                 if (signature.route.isNotEmpty()) head.addView(text(signature.route,11f,muted).apply {
@@ -1446,39 +1395,26 @@ class MobileHomeFragment : ToolbarFragment() {
                     val latency=FrameLayout(requireContext()).apply { tag=profile.latency }
                     nextLatencyViews[profile.id]=latency
                     row.addView(latency,LinearLayout.LayoutParams(dp(62),dp(32)))
-                    // The selector's panel also has a button of its own; the swipe action stays.
+                    // The selector's panel has a button of its own.
                     if(profile.type=="autoselector") row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_baseline_show_chart_24); imageTintList=android.content.res.ColorStateList.valueOf(muted); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.autosel_stats_title); setOnClickListener { startActivity(AutoSelectorStatusActivity.intent(requireContext(),profile.id)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
-                    if(!group.isSubscription || !group.subOptions.hideServerSettings) row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_mobile_chevron); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.qmobile_edit); setOnClickListener { startActivity(profile.profileSettingsIntent(requireContext(),group.isSubscription)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
-                    val swipe = MobileSwipeTile(requireContext(), row, { listOfNotNull(
-                        // ThroneForAndroid's selector panel: each member's checks, and a member picked by hand.
-                        if(profile.type=="autoselector") iconAction(R.drawable.ic_baseline_show_chart_24,getString(R.string.autosel_stats_title),Color.rgb(105,93,176)) {
-                            openSwipe?.closeActions(); startActivity(AutoSelectorStatusActivity.intent(requireContext(),profile.id))
-                        } else null,
-                        iconAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_tests),Color.rgb(36,171,85)) { openSwipe?.closeActions(); testMenu(longArrayOf(profile.id),profile.displayName(),group.id) },
-                        iconAction(R.drawable.ic_service_check, getString(R.string.service_check), Color.rgb(78,110,171)) {
-                            openSwipe?.closeActions()
-                            profileServiceCheck(profile)
-                        },
-                        iconAction(R.drawable.ic_mobile_share,getString(R.string.qmobile_share),Color.rgb(60,132,190)) { shareProfile(profile) },
-                        iconAction(R.drawable.ic_mobile_pin,getString(if(pinnedServer) R.string.qmobile_unpin else R.string.qmobile_pin),Color.rgb(201,140,40)) { openSwipe?.closeActions(); togglePinnedProfile(profile.id) },
-                        iconAction(R.drawable.ic_mobile_delete,getString(R.string.qmobile_delete),Color.rgb(220,66,61)) {
-                            viewLifecycleOwner.lifecycleScope.launch {
-                                val result=withContext(Dispatchers.IO) { ProfileManager.batchDeleteProfiles(listOf(profile.id),stopRunning=true) }
-                                if(!result.ok) Toast.makeText(requireContext(),R.string.qmobile_delete_failed,Toast.LENGTH_LONG).show()
-                                else if(profile.type=="qwdtt" && profile.id !in result.kept) tkm.vitamin.vpn.ktx.runOnDefaultDispatcher {
-                                    if(tkm.vitamin.vpn.bg.carrier.QwdttProfileApi.releaseDeleted(listOf(profile))>0) withContext(Dispatchers.Main) {
-                                        Toast.makeText(tkm.vitamin.vpn.ktx.app,"Устройство отвязано от сервера",Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            }
-                        }) }).apply {
-                        trailingActionCount = 2
-                        autoCloseMs = 3000
-                        onOpened={ opened -> openSwipe?.takeIf { it!==opened }?.closeActions(); openSwipe=opened }
+                    // Only the auto selector has settings of its own; an ordinary server is not to be edited.
+                    if(profile.type=="autoselector") row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_mobile_chevron); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.qmobile_edit); setOnClickListener { startActivity(profile.profileSettingsIntent(requireContext(),group.isSubscription)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
+                    if(profile.type=="autoselector") {
+                        // Nothing to swipe to on the auto selector: its row is plain.
+                        rows.addView(row, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
+                    } else {
+                        // A server swipes to its latency test, and to nothing else.
+                        val swipe = MobileSwipeTile(requireContext(), row, { listOf(
+                            iconAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping),Color.rgb(36,171,85)) { openSwipe?.closeActions(); testMenu(longArrayOf(profile.id),profile.displayName(),group.id) }
+                        ) }).apply {
+                            trailingActionCount = 1
+                            autoCloseMs = 3000
+                            onOpened={ opened -> openSwipe?.takeIf { it!==opened }?.closeActions(); openSwipe=opened }
+                        }
+                        profileDrag.bind(row,swipe,profile.id)
+                        if(activeProfileDrag?.draggedId==profile.id) swipe.visibility=View.INVISIBLE
+                        rows.addView(swipe, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
                     }
-                    profileDrag.bind(row,swipe,profile.id)
-                    if(activeProfileDrag?.draggedId==profile.id) swipe.visibility=View.INVISIBLE
-                    rows.addView(swipe, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
                 }
                 if(!signature.collapsed && profiles.size>MobileProfilePaging.PAGE_SIZE) {
                     val paging=LinearLayout(requireContext()).apply { gravity=Gravity.CENTER_VERTICAL }
@@ -1612,21 +1548,10 @@ class MobileHomeFragment : ToolbarFragment() {
         }
         val test=TestSessionClient.state.value
         val testing=test.running && test.kind==TestSpec.KIND_URL
-        val snapshot=if(testing && !test.testCurrent) nativeTest?.takeIf {
-            test.rows.containsKey(it.profileId) && test.rows[it.profileId]?.phase!=tkm.vitamin.vpn.ui.test.RowPhase.DONE
-        } else nativeConnection?.takeIf {
-            it.profileId==(if(state.connected) DataStore.currentProfile else DataStore.selectedProxy)
-        }
-        val stage=if(testing && test.testCurrent) null else snapshot?.stage
         val caption=if(state == tkm.vitamin.vpn.bg.BaseService.State.Stopping) getString(R.string.stopping)
-        else if(testing || state.canStop || state.connected) getString(when(stage) {
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.AUTHORIZING -> R.string.qmobile_native_authorizing
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CAPTCHA -> R.string.qmobile_native_captcha
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.WAITING_VK -> R.string.qmobile_native_waiting
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.RECONNECTING -> R.string.qmobile_reconnecting
-            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.PREPARING, tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CONNECTING -> R.string.qmobile_connecting
-            else -> if(testing || currentTestArmed) R.string.qmobile_ping_checking else if(state.connected) R.string.qmobile_connected else R.string.qmobile_connecting
-        }) else ""
+        else if(testing || state.canStop || state.connected) getString(
+            if(testing || currentTestArmed) R.string.qmobile_ping_checking else if(state.connected) R.string.qmobile_connected else R.string.qmobile_connecting
+        ) else ""
         val description=getString(R.string.qmobile_connect) + ", " + caption.ifEmpty { getString(R.string.qmobile_disconnected) }
         power?.setTextColor(muted)
         (power?.background as? MobilePowerArtwork)?.connecting=state==tkm.vitamin.vpn.bg.BaseService.State.Connecting
@@ -1649,13 +1574,12 @@ class MobileHomeFragment : ToolbarFragment() {
             val seconds=((android.os.SystemClock.elapsedRealtime()-DataStore.mobileConnectedAt)/1000).coerceAtLeast(0)
             if(background !is MobilePowerArtwork) {
                 val elapsed=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
-                val workers=snapshot?.takeIf { it.total>0 && !testing }?.let { "  ${it.active}/${it.total}" }.orEmpty()
                 val (group,server)=if(state.connected) runningServer() else "" to ""
                 // A line each, cut to the width on its own: a long subscription name no longer pushes the server out.
                 val room=(width-totalPaddingLeft-totalPaddingRight).toFloat()
-                val first=caption.ifEmpty { getString(R.string.qmobile_orb_idle) }+(if(state.connected) "  $elapsed" else "")+workers
+                val first=caption.ifEmpty { getString(R.string.qmobile_orb_idle) }+(if(state.connected) "  $elapsed" else "")
                 // Half a row is narrow for the state and the time: the time alone then, it says connected by itself.
-                val label=listOf(if(state.connected && room>0f && paint.measureText(first)>room) elapsed+workers else first,group,server)
+                val label=listOf(if(state.connected && room>0f && paint.measureText(first)>room) elapsed else first,group,server)
                     .filter { it.isNotEmpty() }
                     .joinToString("\n") { if(room>0f && tag != SWITCH_CELL) android.text.TextUtils.ellipsize(it,paint,room,android.text.TextUtils.TruncateAt.END).toString() else it }
                 if(text.toString()!=label) text=label
@@ -1665,8 +1589,6 @@ class MobileHomeFragment : ToolbarFragment() {
                 captionSize=fontSize
                 statusText=caption
                 elapsedText=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
-                // Running workers out of those started, as the original WDTT/qWDTT/CSQTT apps show them.
-                workersText=snapshot?.takeIf { it.total>0 && !testing }?.let { "${it.active}/${it.total}" }.orEmpty()
                 if(this is MobileOrbArtwork) {
                     // The selected subscription and server, connected or not, on their own line under the button.
                     val (group,server)=runningServer()
@@ -1740,18 +1662,12 @@ class MobileHomeFragment : ToolbarFragment() {
             },FrameLayout.LayoutParams(-1,-1))
         }
     }
-    private fun profileServiceCheck(profile: ProxyEntity) {
+    /** The latency test of every server in a subscription (the home screen's button and the menu's entry). */
+    private fun pingGroup(group: ProxyGroup) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val stored = withContext(Dispatchers.IO) { ProfileManager.getProfile(profile.id) } ?: return@launch
-            if (stored.serviceChecks.isEmpty()) {
-                startServiceCheck(listOf(stored.id), stored.groupId)
-            } else {
-                MobileAlertDialogBuilder(requireContext())
-                    .setItems(arrayOf(getString(R.string.service_check_results), getString(R.string.service_check))) { _, choice ->
-                        if (choice == 0) ServiceCheckDialog.show(requireContext(), stored.displayName(), stored.serviceChecks)
-                        else startServiceCheck(listOf(stored.id), stored.groupId)
-                    }.show()
-            }
+            // Ids alone: a subscription of tens of thousands of servers must not have its JSON read for a ping.
+            val ids=withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id).toLongArray() }
+            testMenu(ids,group.displayName(),group.id,true)
         }
     }
 
@@ -1778,11 +1694,6 @@ class MobileHomeFragment : ToolbarFragment() {
     }
     private fun pinnedGroups() = DataStore.mobilePinnedGroups.split(',').mapNotNull { it.toLongOrNull() }.toSet()
     private fun pinnedProfiles() = PinnedServers.ids()
-    private fun togglePinnedProfile(id:Long) {
-        PinnedServers.toggle(id)
-        renderedStructure=null
-        refresh()
-    }
     private fun shareChoice(swipe:MobileSwipeTile,label:String,icon:Int,callback:()->Unit):View {
         val ink=foregroundColor
         return LinearLayout(requireContext()).apply {
@@ -1811,20 +1722,7 @@ class MobileHomeFragment : ToolbarFragment() {
         choices+=shareChoice(swipe,"JSON",R.drawable.ic_mobile_json) { copyLinks(true) }
         swipe.showShareChoices(*choices.toTypedArray())
     }
-    private fun shareProfile(profile:ProxyEntity) {
-        val swipe=openSwipe ?: return
-        fun option(label:String,icon:Int,callback:()->Unit)=shareChoice(swipe,label,icon,callback)
-        fun copy(value:String) { Toast.makeText(requireContext(),if(SagerNet.trySetPrimaryClip(value)) R.string.action_export_msg else R.string.action_export_err,Toast.LENGTH_SHORT).show() }
-        val link=profile.exportLink().ifBlank { profile.exportJsonLink() }
-        val options = mutableListOf(
-            option("URL",R.drawable.ic_mobile_link) { copy(link) },
-            option(getString(R.string.qmobile_qr),R.drawable.ic_mobile_qr) { tkm.vitamin.vpn.widget.QRCodeDialog(link,profile.displayName()).show(parentFragmentManager,"profile-qr") },
-            option("JSON",R.drawable.ic_mobile_json) { copy(org.json.JSONObject(profile.outbound.exportToJson().toCompact()).toString(2)) },
-        )
-        if ((profile.outbound as? tkm.vitamin.vpn.outbound.types.WireGuard)?.exportWireGuardConf() != null)
-            options += option(getString(R.string.wireguard_export), R.drawable.ic_mobile_json) { host().exportWireGuard(profile.id) }
-        swipe.showShareChoices(*options.toTypedArray())
-    }
+    /** The three-dot menu of the home screen, in the order its entries are listed. */
     private fun groupMenu(group: ProxyGroup, anchor: View) {
         val dialog=MobileSheetDialog(requireContext())
         val body=LinearLayout(requireContext()).apply {
@@ -1844,10 +1742,7 @@ class MobileHomeFragment : ToolbarFragment() {
             body.addView(row,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         }
         if(group.isSubscription) entry(getString(R.string.qmobile_refresh),R.drawable.ic_mobile_refresh) { SubscriptionClient.refreshGroup(group.id,false) }
-        if(group.subOptions.routingProvider.isNotBlank()) entry(getString(R.string.provider_routing_title),R.drawable.ic_mobile_route) {
-            startActivity(Intent(requireContext(),ProviderRoutingActivity::class.java).putExtra("groupId",group.id))
-        }
-        entry(getString(R.string.qmobile_ping),R.drawable.ic_mobile_test) { viewLifecycleOwner.lifecycleScope.launch { val ids=withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getByGroup(group.id).map { it.id }.toLongArray() };testMenu(ids,group.displayName(),group.id,true) } }
+        entry(getString(R.string.qmobile_ping),R.drawable.ic_mobile_test) { pingGroup(group) }
         entry(getString(R.string.service_check), R.drawable.ic_baseline_check_circle_24) {
             viewLifecycleOwner.lifecycleScope.launch {
                 val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
@@ -1882,6 +1777,11 @@ class MobileHomeFragment : ToolbarFragment() {
                 refresh()
             }
         }
+        // The menus of the tiles that used to stand in the corners, in the order the home screen lists them.
+        entry(getString(R.string.service_mode),R.drawable.ic_mobile_tun) { anchor.post { modeMenu(anchor) } }
+        entry(getString(R.string.route_profile_quick_switch),R.drawable.ic_mobile_route) { anchor.post { routingMenu(anchor) } }
+        entry(getString(R.string.qmobile_groups_menu),R.drawable.ic_mobile_subscriptions) { host().displayFragmentWithId(R.id.nav_group) }
+        entry(getString(R.string.qmobile_updates),R.drawable.ic_mobile_update) { updatesSheet() }
         val pinned=group.id in pinnedGroups()
         entry(getString(if(pinned) R.string.qmobile_unpin else R.string.qmobile_pin),R.drawable.ic_mobile_pin) { val ids=pinnedGroups().toMutableSet();if(pinned) ids.remove(group.id) else ids.add(group.id);DataStore.mobilePinnedGroups=ids.joinToString(",");refresh() }
         entry(getString(R.string.qmobile_delete),R.drawable.ic_mobile_delete) {
@@ -1900,6 +1800,105 @@ class MobileHomeFragment : ToolbarFragment() {
         val bars=view?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.systemBars()) }
         val height=view?.height?.takeIf { it>0 } ?: resources.displayMetrics.heightPixels
         dialog.behavior.maxHeight=(height-(bars?.top ?: 0)-(bars?.bottom ?: 0)-dp(16)).coerceAtLeast(1)
+        dialog.behavior.state=com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        dialog.show()
+    }
+    /** The newest release the repository publishes. */
+    private class LatestRelease(val tag: String, val url: String, val notes: String)
+
+    /** The HTTP status and the release at [AppConfig.UPDATE_RELEASES_URL]; the status is -1 when the request failed. */
+    private fun fetchLatestRelease(): Pair<Int, LatestRelease?> {
+        val address=AppConfig.UPDATE_RELEASES_URL.trim()
+        if(address.isEmpty()) return -1 to null
+        val connection=(java.net.URL(address).openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout=10_000; readTimeout=10_000; requestMethod="GET"
+            setRequestProperty("Accept","application/vnd.github+json")
+            setRequestProperty("User-Agent","VitaminVpn")
+        }
+        return try {
+            val status=connection.responseCode
+            if(status!=java.net.HttpURLConnection.HTTP_OK) status to null
+            else {
+                val json=org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                status to LatestRelease(json.optString("tag_name"),json.optString("html_url"),json.optString("body"))
+            }
+        } catch(e:Exception) {
+            tkm.vitamin.vpn.ktx.Logs.w(e)
+            -1 to null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** The numbers of a version, "v1.10" being newer than "1.9"; missing ones read as zero. */
+    private fun versionParts(value:String):List<Int> = value.substringBefore('-').split('.').map { part -> part.filter { it.isDigit() }.toIntOrNull() ?: 0 }
+    private fun isNewer(candidate:String,installed:String):Boolean {
+        val left=versionParts(candidate); val right=versionParts(installed)
+        for(index in 0 until maxOf(left.size,right.size)) {
+            val a=left.getOrElse(index){0}; val b=right.getOrElse(index){0}
+            if(a!=b) return a>b
+        }
+        return false
+    }
+
+    /** "Обновления": the installed version, and on demand the newest release the public repository publishes. */
+    private fun updatesSheet() {
+        val dialog=MobileSheetDialog(requireContext())
+        val body=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(24)); setBackgroundColor(backgroundColor) }
+        body.addView(FrameLayout(requireContext()).apply {
+            contentDescription=getString(android.R.string.cancel);isFocusable=true;setOnClickListener { dialog.dismiss() }
+            addView(View(requireContext()).apply { background=GradientDrawable().apply { setColor(muted);cornerRadius=dp(2).toFloat() } },FrameLayout.LayoutParams(dp(40),dp(4),Gravity.CENTER))
+        },LinearLayout.LayoutParams(-1,dp(48)))
+        body.addView(text(getString(R.string.qmobile_updates),18f).apply { setTypeface(typeface,Typeface.BOLD) })
+        val installed=runCatching {
+            val info=requireContext().packageManager.getPackageInfo(requireContext().packageName,0)
+            info.versionName.orEmpty() to androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)
+        }.getOrDefault("" to 0L)
+        body.addView(text(getString(R.string.qmobile_updates_installed,installed.first,installed.second),13f,muted).apply { setPadding(dp(14),dp(4),dp(14),0) })
+        val status=text("",14f).apply { setPadding(dp(14),dp(10),dp(14),0); visibility=View.GONE }
+        body.addView(status)
+        fun row(label:String,icon:Int,action:()->Unit)=LinearLayout(requireContext()).apply {
+            gravity=Gravity.CENTER_VERTICAL; minimumHeight=dp(56); background=tile(); isFocusable=true; contentDescription=label
+            setOnClickListener { action() }; MobileFeedback.apply(this)
+            addView(ImageView(requireContext()).apply { setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(blue) },LinearLayout.LayoutParams(dp(26),dp(26)).apply { marginStart=dp(14) })
+            addView(text(label,17f).apply { gravity=Gravity.CENTER_VERTICAL; setTypeface(typeface,Typeface.BOLD) },LinearLayout.LayoutParams(-1,-2))
+            body.addView(this,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+        }
+        var releaseUrl:String?=null
+        var checking=false
+        lateinit var download:View
+        row(getString(R.string.qmobile_updates_check),R.drawable.ic_mobile_refresh) {
+            if(checking) return@row
+            checking=true
+            status.visibility=View.VISIBLE
+            status.text=getString(R.string.qmobile_updates_checking)
+            download.visibility=View.GONE
+            viewLifecycleOwner.lifecycleScope.launch {
+                val (code,release)=withContext(Dispatchers.IO) { fetchLatestRelease() }
+                checking=false
+                when {
+                    release!=null && isNewer(release.tag,installed.first) -> {
+                        status.text=getString(R.string.qmobile_updates_available,release.tag)
+                        release.notes.trim().takeIf { it.isNotEmpty() }?.let { notes -> status.text=status.text.toString()+"\n"+notes.take(400) }
+                        releaseUrl=release.url
+                        download.visibility=View.VISIBLE
+                    }
+                    release!=null -> status.text=getString(R.string.qmobile_updates_latest)
+                    code==java.net.HttpURLConnection.HTTP_NOT_FOUND -> status.text=getString(R.string.qmobile_updates_none)
+                    else -> status.text=getString(R.string.qmobile_updates_failed)
+                }
+            }
+        }
+        download=row(getString(R.string.qmobile_updates_download),R.drawable.ic_mobile_update) {
+            val url=releaseUrl ?: return@row
+            dialog.dismiss()
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))) }
+        }.apply { visibility=View.GONE }
+        dialog.setContentView(androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply {
+            isHorizontalScrollBarEnabled=false
+            clipToPadding=false
+            addView(body,FrameLayout.LayoutParams(-1,-2))
+        })
         dialog.behavior.state=com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
     }
@@ -2046,14 +2045,6 @@ class MobileHomeFragment : ToolbarFragment() {
         }
         popup.show()
     }
-    private fun subscriptionsMenu(anchor: View) {
-        val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
-        popup.menu.add(R.string.update_all_subscription).setOnMenuItemClickListener {
-            viewLifecycleOwner.lifecycleScope.launch { withContext(Dispatchers.IO) { GroupRepo.all().filter { it.isSubscription }.forEach { SubscriptionClient.refreshGroup(it.id,false) } } };true
-        }
-        popup.menu.add(R.string.qmobile_manage_groups).setOnMenuItemClickListener { host().displayFragmentWithId(R.id.nav_group);true }
-        popup.show()
-    }
     private fun manualProfile() {
         val sheet=MobileSheetDialog(requireContext())
         val body=LinearLayout(requireContext()).apply {
@@ -2078,7 +2069,7 @@ class MobileHomeFragment : ToolbarFragment() {
             isFillViewport=true
             addView(protocols,ViewGroup.LayoutParams(-1,-2))
         },LinearLayout.LayoutParams(-1,0,1f))
-        val nativeTypes = listOf("qwdtt" to "qWDTT", "csqtt" to "CSQTT", "mrtt" to "MRTT", "wdttplus" to "WDTT Plus", "freeturn" to "FreeTurn", "openflux" to "OpenFlux", "openfluxkey" to "OpenFlux Key", "olcrtc" to "olcRTC",
+        val nativeTypes = listOf("openflux" to "OpenFlux", "openfluxkey" to "OpenFlux Key", "olcrtc" to "olcRTC",
             "masterdns" to "MasterDNS", "cottendns" to "CottenDNS", "soar" to "Soar", "vaydns" to "VayDNS", "dnstt" to "DNSTT", "slipstream" to "SlipStream", "s3bypass" to "S3 Bypass", "aivpn" to "AIVPN", "sstp" to "SSTP", "l2tp" to "L2TP/IPsec", "ikev2" to "IKEv2")
         // Keep the same editors and localized labels as the original manual-entry menu.
         val originalTypes = listOf(

@@ -287,7 +287,6 @@ class MobileLayoutEditorActivity : ServerScreenActivity() {
                 true
             }
         }
-        if (part == Part.TILES) popup.menu.add(R.string.qmobile_layout_swap).setOnMenuItemClickListener { setExtended(!MobileHomeLayout.extendedTiles); true }
         if (part != Part.CHIP) popup.menu.add(R.string.qmobile_layout_size).setOnMenuItemClickListener { setCompact(part, !compact(part)); true }
         if (!isBottom(part) && !landscape) popup.menu.add(R.string.qmobile_layout_scroll).setOnMenuItemClickListener { toggleScroll(part); true }
         popup.show()
@@ -311,12 +310,6 @@ class MobileLayoutEditorActivity : ServerScreenActivity() {
         changing()
         MobileHomeLayout.controlSwitches = switches
         fill(Part.CONTROL)
-    }
-
-    private fun setExtended(extended: Boolean) {
-        changing()
-        MobileHomeLayout.extendedTiles = extended
-        fill(Part.TILES)
     }
 
     private fun compact(part: Part) = if (part == Part.TILES) MobileHomeLayout.compactTiles else MobileHomeLayout.compactControl
@@ -393,8 +386,8 @@ class MobileLayoutEditorActivity : ServerScreenActivity() {
             button(R.drawable.ic_layout_scroll, label, isJoined(part), enabled = !chipHidden) { toggleScroll(part) }
         }
         when (part) {
-            // The size is a pinch only.
-            Part.TILES -> button(R.drawable.ic_layout_swap, R.string.qmobile_layout_swap) { setExtended(!MobileHomeLayout.extendedTiles) }
+            // The size is a pinch only; the button row's four buttons are the home screen's own.
+            Part.TILES -> Unit
             Part.CHIP -> button(
                 if (chipHidden) R.drawable.ic_mobile_add else R.drawable.ic_layout_remove,
                 if (chipHidden) R.string.qmobile_layout_restore_subscription else R.string.qmobile_layout_remove_subscription,
@@ -434,30 +427,16 @@ class MobileLayoutEditorActivity : ServerScreenActivity() {
         val pad = dp(if (MobileHomeLayout.compactTiles) 10 else 12); setPadding(pad, pad, pad, pad)
     }
 
+    /** The home screen's button row: refresh, latency test, the menu and settings, spanning the row as it does there. */
     private fun tiles(items: MutableList<LayoutAction>) = LinearLayout(this).apply {
         gravity = Gravity.CENTER
         val size = dp(MobileHomeLayout.tileSize())
-        if (MobileHomeLayout.extendedTiles) {
-            val hidden = MobileHomeLayout.hiddenTiles
-            val quick = listOf("mode" to R.drawable.ic_mobile_tun, "route" to R.drawable.ic_mobile_route, "groups" to R.drawable.ic_mobile_subscriptions, "updates" to R.drawable.ic_mobile_update)
-            val views = listOf<View>(icon(R.drawable.ic_mobile_settings)) + quick.map { (id, res) ->
-                val removed = id in hidden
-                removable(icon(res), removed, items) {
-                    MobileHomeLayout.hiddenTiles = if (removed) hidden - id else hidden + id
-                    TransitionManager.beginDelayedTransition(column, ChangeBounds().setDuration(160)); fill(Part.TILES)
-                }
-            }
-            // Spanning the row as on the home screen; a narrow frame (a tablet's side column) shrinks them instead.
-            views.forEachIndexed { index, view -> addView(view, LinearLayout.LayoutParams(0, size, 1f).apply { if (index < views.lastIndex) marginEnd = dp(8) }) }
-            addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-                if (right - left == oldRight - oldLeft) return@addOnLayoutChangeListener
-                val fit = minOf(size, ((right - left - dp(8) * views.lastIndex) / views.size).coerceAtLeast(1))
-                if (fit < size) post { views.forEach { view -> view.layoutParams = (view.layoutParams as LinearLayout.LayoutParams).apply { width = fit; height = fit; weight = 0f } } }
-            }
-        } else {
-            addView(icon(R.drawable.ic_mobile_more), LinearLayout.LayoutParams(size, size))
-            addView(ui.text(getString(R.string.app_name), 18f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(icon(R.drawable.ic_mobile_settings), LinearLayout.LayoutParams(size, size))
+        val views = listOf(R.drawable.ic_mobile_refresh, R.drawable.ic_mobile_test, R.drawable.ic_mobile_more, R.drawable.ic_mobile_settings).map { icon(it) }
+        views.forEachIndexed { index, view -> addView(view, LinearLayout.LayoutParams(0, size, 1f).apply { if (index < views.lastIndex) marginEnd = dp(8) }) }
+        addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left == oldRight - oldLeft) return@addOnLayoutChangeListener
+            val fit = minOf(size, ((right - left - dp(8) * views.lastIndex) / views.size).coerceAtLeast(1))
+            if (fit < size) post { views.forEach { view -> view.layoutParams = (view.layoutParams as LinearLayout.LayoutParams).apply { width = fit; height = fit; weight = 0f } } }
         }
     }
 
@@ -675,7 +654,6 @@ class MobileLayoutEditorActivity : ServerScreenActivity() {
             override fun onDoubleTap(event: MotionEvent): Boolean {
                 if (actionAt(event.x / scale, event.y / scale) != null) return true
                 when (partAt(event.x / scale, event.y / scale)) {
-                    Part.TILES -> setExtended(!MobileHomeLayout.extendedTiles)
                     Part.CONTROL -> setSwitches(!MobileHomeLayout.controlSwitches)
                     else -> {}
                 }

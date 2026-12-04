@@ -282,33 +282,6 @@ class NovemberRegressionTest {
         assertFalse("Restoring the import service started VPN", DataStore.serviceState.canStop)
     }
 
-    @Test fun wdttLinksImportThroughTheBackgroundServiceWithVpnStopped() = runBlocking {
-        val previousSelected = DataStore.selectedProxy
-        val previousGroup = GroupRepo.currentId()
-        val group = ProxyGroup(name = "WDTT import regression")
-        group.id = SagerDatabase.groupDao.insert(group)
-        val hash = "abcDEF123_-xyz789"
-        try {
-            assertFalse("Fixture requires stopped VPN", DataStore.serviceState.canStop)
-            for (link in listOf(
-                "wdtt://192.0.2.5:56000:56001:0:fixture:$hash#Legacy",
-                "wdtt://connect?v=1&host=192.0.2.6&dtls=56000&wg=56001&local=9000&password=fixture&hashes=$hash&name=Connect",
-                "qwdtt://config?peer=192.0.2.7%3A56000&pass=fixture&hashes=$hash&name=Qwdtt",
-            )) {
-                val imported = tkm.vitamin.vpn.group.SubscriptionClient.importText(link, group.id)
-                assertEquals("Background import did not store the WDTT profile: " +
-                    if (imported.count != 1) String(moe.matsuri.nb4a.utils.CoreLog.read(8_192)) else "", 1, imported.count)
-                assertFalse("Import started the VPN", DataStore.serviceState.canStop)
-            }
-            assertEquals(3, SagerDatabase.proxyDao.getByGroup(group.id).size)
-        } finally {
-            SagerDatabase.proxyDao.getByGroup(group.id).forEach { SagerDatabase.proxyDao.deleteById(it.id) }
-            SagerDatabase.groupDao.deleteById(group.id)
-            GroupRepo.setCurrent(previousGroup)
-            DataStore.selectedProxy = previousSelected
-        }
-    }
-
     @Test fun tunProtectionUpgradeRunsOnceAndThenPreservesUserChoices() {
         val store = DataStore.configurationStore
         val mainKey = "block_unowned_tun"
@@ -397,17 +370,6 @@ class NovemberRegressionTest {
         }
     }
 
-    @Test fun bundledQwdttClientSupports145DiagnosticsWithoutConnecting() {
-        val path = File(instrumentation.targetContext.applicationInfo.nativeLibraryDir,"libqwdtt.so")
-        val child = ProcessBuilder(path.absolutePath,"-h").redirectErrorStream(true).start()
-        try {
-            val output = child.inputStream.bufferedReader().readText()
-            assertTrue(child.waitFor(5,java.util.concurrent.TimeUnit.SECONDS))
-            assertEquals(0,child.exitValue())
-            for (flag in listOf("-diag-key","-diag-ports","-dns-fallback","-turn-transport")) assertTrue("Missing qWDTT 1.4.5 flag $flag",output.contains(flag))
-        } finally { child.destroy() }
-    }
-
     @Test fun subscriptionDragWorksSlowlyInBothDirectionsAndIgnoresCancel() {
         instrumentation.runOnMainSync {
             val view = View(instrumentation.targetContext)
@@ -425,62 +387,6 @@ class NovemberRegressionTest {
             send(MotionEvent.ACTION_DOWN,width,1000);send(MotionEvent.ACTION_MOVE,0f,1100);send(MotionEvent.ACTION_CANCEL,0f,1200)
             assertEquals(listOf(1,-1),changes)
             assertEquals(0,taps)
-        }
-    }
-
-    @Test fun freeTurnLocalhostCaptchaRendersItsPageInTheVisibleSheet() {
-        val context = instrumentation.targetContext
-        val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
-        val id = UUID.randomUUID().toString()
-        try {
-            ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
-                server.soTimeout = 12_000
-                val rendered = java.util.concurrent.CompletableFuture<Unit>()
-                val responder = Thread {
-                    runCatching {
-                        while (!rendered.isDone) server.accept().use connection@ { socket ->
-                            socket.soTimeout = 5_000
-                            val input = socket.getInputStream().bufferedReader()
-                            val request = input.readLine()?.split(' ')?.getOrNull(1) ?: return@connection
-                            while (!input.readLine().isNullOrEmpty()) Unit
-                            val body = when (request) {
-                                "/challenge" -> """
-                                    <!doctype html><h1 id="challenge">FreeTurn manual challenge fixture</h1>
-                                    <script>
-                                    if (document.getElementById('challenge').getBoundingClientRect().width > 0) {
-                                      fetch('/rendered');
-                                    }
-                                    </script>
-                                """.trimIndent().toByteArray()
-                                else -> ByteArray(0)
-                            }
-                            val headers = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
-                                "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
-                            socket.getOutputStream().apply { write(headers.toByteArray()); write(body); flush() }
-                            if (request == "/rendered") rendered.complete(Unit)
-                        }
-                    }.onFailure { rendered.completeExceptionally(it) }
-                }.apply { isDaemon = true }
-                responder.start()
-
-                instrumentation.waitForIdleSync()
-                assertTrue(CarrierUiRequests.post(id, "http://localhost:${server.localPort}/challenge", client = "freeturn"))
-                rendered.get(15, java.util.concurrent.TimeUnit.SECONDS)
-                val deadline = SystemClock.uptimeMillis() + 10_000
-                var shown = false
-                while (!shown && SystemClock.uptimeMillis() < deadline) {
-                    val root = instrumentation.uiAutomation.rootInActiveWindow
-                    shown = root?.findAccessibilityNodeInfosByText("VK · Captcha")?.isNotEmpty() == true
-                    if (!shown) Thread.sleep(50)
-                }
-                assertTrue("FreeTurn rendered the page without opening the visible sheet", shown)
-            }
-        } finally {
-            CarrierUiRequests.clear(id)
-            context.sendBroadcast(Intent(context.packageName + ".CAPTCHA_CLOSE").setPackage(context.packageName)
-                .putExtra("id", id), context.packageName + ".SERVICE")
-            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 

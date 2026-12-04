@@ -2,8 +2,6 @@
 set -euo pipefail
 ABI=${1:?Android ABI is required}
 ROOT=$(pwd)
-REF=$(sed -n 's/^THRONE_CORE_REF=//p' nb4a.properties | tr -d '\r[:space:]')
-[[ "$REF" =~ ^[0-9a-f]{40}$ ]]
 SOURCE=$(mktemp -d "${RUNNER_TEMP:?}/rawline-carriers.XXXXXX")
 OUT="$ROOT/deployment/carriers/$ABI"
 mkdir -p "$OUT"
@@ -14,7 +12,6 @@ fetch_source() {
   git -C "$folder" checkout -q --detach FETCH_HEAD
   test "$(git -C "$folder" rev-parse HEAD)" = "$revision"
 }
-fetch_source "$SOURCE/Rawline" https://github.com/ttrroyy/qThrone.git "$REF"
 case "$ABI" in
   arm64-v8a) GOARCH=arm64; CLANG=aarch64-linux-android; RUST=aarch64-linux-android ;;
   armeabi-v7a) GOARCH=arm; export GOARM=7; CLANG=armv7a-linux-androideabi; RUST=armv7-linux-androideabi ;;
@@ -24,25 +21,6 @@ esac
 export GOARCH GOOS=android CGO_ENABLED=1
 export CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${CLANG}24-clang"
 test -x "$CC"
-# Only the executable name changes; the desktop's encrypted transport and private IPC stay intact.
-python3 - "$SOURCE/Rawline/qwdtt/csqtt_bridge.go" <<'PY'
-from pathlib import Path
-import sys
-p=Path(sys.argv[1]); s=p.read_text(encoding='utf-8')
-old='name := "csqtt-transport"'
-assert s.count(old)==1
-s=s.replace(old, old+'\n\tif runtime.GOOS == "android" { name = "libcsqtt_transport.so" }')
-p.write_text(s,encoding='utf-8')
-PY
-python3 "$ROOT/scripts/prepare_android_captcha.py" "$SOURCE/Rawline/qwdtt"
-(cd "$SOURCE/Rawline/qwdtt"; gofmt -w creds.go csqtt_bridge.go bridge_config.go vk_account.go; go build -trimpath -buildmode=pie -ldflags='-s -w -checklinkname=0' -o "$OUT/libqwdtt.so" .)
-cp "$SOURCE/Rawline/qwdtt/LICENSE" "$OUT/qWDTT-LICENSE"
-# WDTT Plus: its own native client, built as its Gradle task builds libclient.so.
-WDTTPLUS=f706ccd373685bbde20cae33b2b7f400e8335ecc
-fetch_source "$SOURCE/wdttplus" https://github.com/Ivan4537/WDTT-Plus.git "$WDTTPLUS"
-(cd "$SOURCE/wdttplus/go_client"; go build -buildvcs=false -trimpath -buildmode=pie \
-  -ldflags='-s -w -checklinkname=0 -linkmode=external -extldflags=-Wl,-z,max-page-size=16384' -o "$OUT/libwdttplus.so" .)
-cp "$SOURCE/wdttplus/LICENSE" "$OUT/WDTT-Plus-LICENSE"
 OLC=f3ad8fb7c0d0fa981423f83269526fa94077c23d
 fetch_source "$SOURCE/olcrtc" https://github.com/openlibrecommunity/olcrtc.git "$OLC"
 mkdir -p "$SOURCE/olcrtc/cmd/rawline-olcrtc"
@@ -77,18 +55,11 @@ mkdir -p "$SOURCE/fedarisha/main/rawline-s3bypass"
 cp "$ROOT/carriers/s3bypass/"*.go "$SOURCE/fedarisha/main/rawline-s3bypass/"
 (cd "$SOURCE/fedarisha"; go build -trimpath -buildmode=pie -ldflags='-s -w -buildid= -checklinkname=0' -o "$OUT/libs3bypass.so" ./main/rawline-s3bypass)
 cp "$SOURCE/fedarisha/LICENSE" "$OUT/Xray-fedarisha-LICENSE"
-CSQTT=71712b07dbabe16fa43f5a248dc69e1ab9f3a270
-fetch_source "$SOURCE/csqtt" https://github.com/amurcanov/csqtt.git "$CSQTT"
-python3 "$SOURCE/Rawline/script/prepare_csqtt.py" "$SOURCE/csqtt"
-python3 "$ROOT/scripts/prepare_mobile_csqtt.py" "$SOURCE/csqtt"
 rustup toolchain install 1.97.1 --profile minimal
 rustup target add --toolchain 1.97.1 "$RUST"
 cargo +1.97.1 install cargo-ndk --version 4.1.2 --locked --root "$RUNNER_TEMP/rawline-cargo-tools"
 export PATH="$RUNNER_TEMP/rawline-cargo-tools/bin:$PATH"
 export CARGO_TARGET_DIR="$SOURCE/rust-build"
-(cd "$SOURCE/csqtt/rust-client"; cargo +1.97.1 ndk -t "$ABI" -P 26 build --release --locked)
-cp "$CARGO_TARGET_DIR/$RUST/release/client" "$OUT/libcsqtt_transport.so"
-cp "$SOURCE/csqtt/LICENSE" "$OUT/CSQTT-LICENSE"
 # Slipstream: slipstream-rust with picoquic and vendored OpenSSL; the mobile client listens on a private Unix socket.
 SLIPSTREAM=7de506b222c83ae97a19a618e33fe26899af1bd5
 fetch_source "$SOURCE/slipstream" https://github.com/Mygod/slipstream-rust.git "$SLIPSTREAM"
@@ -101,8 +72,8 @@ mkdir -p "$SOURCE/no-pkgconfig"
   cargo +1.97.1 ndk -t "$ABI" -P 24 build --release --locked -p slipstream-client --features openssl-vendored,picoquic-minimal-build)
 cp "$CARGO_TARGET_DIR/$RUST/release/slipstream-client" "$OUT/libslipstream.so"
 cp "$SOURCE/slipstream/LICENSE" "$OUT/Slipstream-LICENSE"
-printf 'Rawline %s\nolcRTC %s\nOpenFlux %s\nCSQTT %s\nVayDNS %s\nMasterDnsVPN %s\nXray-core-fedarisha %s\nslipstream-rust %s\nWDTT-Plus %s\nAndroid ABI %s\nCSQTT minimum API 26\n' \
-  "$REF" "$OLC" "$FLUX" "$CSQTT" "$VAYDNS" "$MASTERDNS" "$FEDARISHA" "$SLIPSTREAM" "$WDTTPLUS" "$ABI" > "$OUT/SOURCES.txt"
+printf 'olcRTC %s\nOpenFlux %s\nVayDNS %s\nMasterDnsVPN %s\nXray-core-fedarisha %s\nslipstream-rust %s\nAndroid ABI %s\n' \
+  "$OLC" "$FLUX" "$VAYDNS" "$MASTERDNS" "$FEDARISHA" "$SLIPSTREAM" "$ABI" > "$OUT/SOURCES.txt"
 (cd "$OUT"; sha256sum *.so > SHA256SUMS)
 for binary in "$OUT/"*.so; do
   test -s "$binary"

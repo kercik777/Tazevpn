@@ -86,11 +86,22 @@ data class ProxyEntity(
      */
     @get:Ignore
     val outbound: Outbound
-        get() = cachedOrNull() ?: parseOutbound(type, outboundJson).also {
+        get() = (cachedOrNull() ?: parseOutbound(type, outboundJson).also {
             cachedOutbound = it
             cachedType = type
             cachedJson = outboundJson
-        }
+        }).useStoredName()
+
+    /**
+     * The stored [name] is the one that is shown; it can be newer than the JSON's own tag, which a subscription's
+     * servers keep as the provider sent it while they are renamed by their position (SubscriptionRenamer).
+     */
+    private fun Outbound.useStoredName(): Outbound {
+        // A bare [name] would be this outbound's own name: the stored column is the profile's.
+        val stored = this@ProxyEntity.name
+        if (!stored.isNullOrEmpty() && name != stored) name = stored
+        return this
+    }
 
     // String.equals checks identity first, so the usual unchanged case costs no comparison of the JSON.
     private fun cachedOrNull(): Outbound? = cachedOutbound?.takeIf { cachedType == type && cachedJson == outboundJson }
@@ -111,7 +122,7 @@ data class ProxyEntity(
      * that is not parsed yet is parsed for this without being kept.
      */
     fun searchText(): String {
-        val o = cachedOrNull() ?: parseOutbound(type, outboundJson)
+        val o = cachedOrNull() ?: parseOutbound(type, outboundJson).useStoredName()
         val displayType = o.displayType().ifEmpty { type }
         return (o.displayName().ifEmpty { displayType } + "\n" + displayType + "\n" + o.displayAddress()).lowercase()
     }
@@ -407,6 +418,20 @@ data class ProxyEntity(
         /** New data for a profile in place (subscription update, resolved address): test results and traffic stay. */
         @Query("UPDATE `profiles` SET `type` = :type, `name` = :name, `outbound_json` = :outboundJson WHERE `id` = :proxyId")
         fun updateOutbound(proxyId: Long, type: String, name: String?, outboundJson: String): Int
+
+        /** The shown name alone: the JSON keeps what the provider called the server. */
+        @Query("UPDATE `profiles` SET `name` = :name WHERE `id` = :proxyId")
+        fun rename(proxyId: Long, name: String): Int
+
+        /**
+         * Every server of a group whose positions are dense (0..n-1) with its auto selectors first, numbered from
+         * 1 after them: one pass over the group, whatever its size.
+         */
+        @Query(
+            "UPDATE `profiles` SET `name` = :prefix || (`user_order` - :offset + 1) WHERE `gid` = :groupId " +
+                "AND `type` != :selector AND `name` IS NOT :prefix || (`user_order` - :offset + 1)"
+        )
+        fun renameByOrder(groupId: Long, selector: String, prefix: String, offset: Long): Int
 
         @Query("UPDATE `profiles` SET `traffic_dl` = :rx, `traffic_up` = :tx WHERE `id` = :proxyId")
         fun updateTraffic(proxyId: Long, rx: Long, tx: Long): Int

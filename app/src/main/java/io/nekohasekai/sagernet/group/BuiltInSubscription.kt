@@ -59,6 +59,8 @@ object BuiltInSubscription {
         } else {
             selectFirstProfile(id, ensureAutoSelector(id))
         }
+        // Vitamin 1, 2, 3...: a list stored before the renaming, or one an interrupted update left behind, is named here.
+        SubscriptionRenamer.rename(id)
     }
 
     /** Downloads and parses the subscription again; false when it is already being refreshed. */

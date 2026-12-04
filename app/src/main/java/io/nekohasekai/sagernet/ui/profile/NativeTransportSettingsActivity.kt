@@ -1,6 +1,5 @@
 package tkm.vitamin.vpn.ui.profile
 
-import tkm.vitamin.vpn.outbound.types.CallHash
 import android.os.Bundle
 import android.text.InputType
 import android.widget.Toast
@@ -15,11 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import tkm.vitamin.vpn.ui.AnchoredTextPreference
-import tkm.vitamin.vpn.ui.HashTextPreference
-import tkm.vitamin.vpn.bg.carrier.CarrierHashCheck
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
 import tkm.vitamin.vpn.R
 
 /** MasterDnsVPN client keys with a field of their own (the original client_config); empty keeps the engine's default. */
@@ -28,31 +22,11 @@ private val MASTERDNS_FIELDS=listOf("RESOLVER_BALANCING_STRATEGY","PACKET_DUPLIC
 
 /** Typed controls edit the exported document, preserving unrecognized members. */
 class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
-    override fun createEntity(): Outbound = OutboundFactory.newByType(intent.getStringExtra("qmobileProfileType") ?: proxyEntity?.type ?: "qwdtt")
+    override fun createEntity(): Outbound = OutboundFactory.newByType(intent.getStringExtra("qmobileProfileType") ?: proxyEntity?.type ?: "openflux")
     private fun cache(path: String) = "native.$path"
     private var document = JsonObject()
     private val fields = linkedMapOf<String, Any>()
-    private var hashCheck: CarrierHashCheck? = null
-    private var hashCheckJob: Job? = null
     private var captchaController: tkm.vitamin.vpn.ui.MobileCaptchaController? = null
-    private var resetHashResults: (() -> Unit)? = null
-    /** FreeTurn's calls, one per line or comma, as its client reads them. */
-    private fun freeturnCalls() = document.string("links").split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }
-    /** Six fields as CSQTT has; a profile that came with more calls keeps a field for each. */
-    private fun freeturnSlots() = maxOf(6, freeturnCalls().size)
-
-    private fun stopHashCheck() {
-        val session=hashCheck
-        hashCheck=null
-        session?.close()
-        hashCheckJob?.cancel();hashCheckJob=null
-    }
-
-    override fun onStop() {
-        stopHashCheck()
-        resetHashResults?.invoke()
-        super.onStop()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,8 +34,6 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
     }
 
     override fun onDestroy() {
-        stopHashCheck()
-        resetHashResults=null
         captchaController?.close()
         super.onDestroy()
     }
@@ -143,7 +115,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                 else {
                     fields[path] = value
                     DataStore.profileCacheStore.putString(cache(path), when(value) {
-                        is JsonArray -> if(key in listOf("hashes","resolvers")) value.strings().joinToString("\n") else value.toCompact()
+                        is JsonArray -> if(key == "resolvers") value.strings().joinToString("\n") else value.toCompact()
                         is JsonObject -> value.toCompact()
                         else -> value.toString()
                     })
@@ -163,10 +135,6 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             DataStore.profileCacheStore.putString(cache("options"),rest.toCompact())
         }
         val order = when(type) {
-            "qwdtt" -> listOf("name","server","server_port","mode","password") + (1..tkm.vitamin.vpn.outbound.types.Qwdtt.MAX_HASHES).map { "hash_$it" } + listOf("raw_port","direct_port","diag_key","workers","turn_tcp","custom_turn_ips","vk_anon_path","captcha_mode","obfs","go_dns","device_id")
-            "mrtt" -> listOf("name","server","server_port","password","transport","jitsi_room","jitsi_workers","hash_source","vk_access_token") + (1..6).map { "hash_$it" } + listOf("workers","turn_transport","srtp_mode","vk_anon_path","captcha_mode","mtu","fingerprint","client_ids","custom_turn_ips")
-            "csqtt" -> listOf("name","server","server_port","csqtt_version","password","hash_source","vk_access_token") + (1..6).map { "hash_$it" } + listOf("workers","turn_transport","srtp_mode","vk_anon_path","captcha_mode","obfs","fingerprint","client_ids","custom_turn_ips","device_id")
-            "wdttplus" -> listOf("name","server","server_port","engine","mode","raw_port","wg_port","local_port","password") + (1..if (document.bool("legacy")) 6 else 4).map { "hash_$it" } + listOf("workers","captcha_mode","tcp_only","turn_sni","rt_masque","rt_masque_server_bootstrap","device_id")
             "openflux" -> listOf("name","secret") + openFluxKinds.map { "transport_$it" } + listOf("context")
             "dnstt" -> listOf("name","domain","pubkey","resolvers") + backendFields
             "vaydns" -> listOf("name","domain","pubkey","resolvers","record_type","dnstt_compat","clientid_size","idle_timeout","keepalive") + backendFields
@@ -176,28 +144,11 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             "sstp" -> listOf("name","server","server_port","username","password","sni","allow_insecure","use_server_dns")
             "l2tp" -> listOf("name", "server", "server_port", "username", "password", "psk")
             "ikev2" -> listOf("name", "server", "server_port", "username", "password", "psk", "local_id", "remote_id", "ca")
-            "freeturn" -> listOf("name","server","server_port","provider") + (1..freeturnSlots()).map { "hash_$it" } + listOf("wg_config","tunnel_mode","bond","relay_transport","threads","streams_per_cred",
-                "obf_profile","obf_key","obf_timing","client_id","dns_mode","dns_servers","manual_captcha","turn_host")
             "openfluxkey" -> listOf("name","transport","doc_url","key_token","e2e_encryption")
             "aivpn" -> listOf("name","key","mask","polymorphic","adaptive_level","dns")
             "s3bypass" -> listOf("name") + listOf("endpoint","region","bucket","prefix","sessionsDir","accessKey","secretKey").map { "storage.$it" } +
                 listOf("pollIntervalMs","writeIntervalMs","idleTimeoutSec","maxFileSizeBytes").map { "tuning.$it" }
             else -> listOf("name","provider","transport","room","key","token","channel","dns","device_id") + optionDefaults.keys.map { "options.$it" }
-        }
-        if(type=="freeturn") {
-            // The calls are kept as the client reads them, one per line; each gets a field like the other relays' hashes.
-            val calls=freeturnCalls()
-            for(i in 1..freeturnSlots()) {
-                fields["hash_$i"]=calls.getOrElse(i-1) { "" }
-                DataStore.profileCacheStore.putString(cache("hash_$i"),calls.getOrElse(i-1) { "" })
-            }
-        }
-        if(type in listOf("qwdtt","csqtt","mrtt","wdttplus")) {
-            val hashes=document.array("hashes").strings()
-            for(i in 1..order.count { it.matches(Regex("hash_[0-9]+")) }) {
-                fields["hash_$i"]=hashes.getOrElse(i-1) { "" }
-                DataStore.profileCacheStore.putString(cache("hash_$i"),hashes.getOrElse(i-1) { "" })
-            }
         }
         if(type=="openflux") for(kind in openFluxKinds) {
             val existing=document.array("transports").filterIsInstance<JsonObject>().firstOrNull { it.string("type")==kind }
@@ -226,7 +177,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
     override fun Outbound.serialize() {
         val result = document.copy()
         for ((path, original) in fields) {
-            if(path.startsWith("transport_") || path.startsWith("mdns.") || path=="backend_type" || (path.startsWith("hash_") && path != "hash_source")) continue
+            if(path.startsWith("transport_") || path.startsWith("mdns.") || path=="backend_type") continue
             val parts = path.split('.')
             var obj = result
             for (part in parts.dropLast(1)) obj = obj.obj(part)
@@ -236,7 +187,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             obj[key] = when(original) {
                 is Boolean -> text.toBooleanStrict()
                 is Number -> text.toLong()
-                is JsonArray -> if(key in listOf("hashes","resolvers")) JsonArray.of(*text.split(Regex("[,\\s]+" )).filter { it.isNotBlank() }.toTypedArray())
+                is JsonArray -> if(key == "resolvers") JsonArray.of(*text.split(Regex("[,\\s]+" )).filter { it.isNotBlank() }.toTypedArray())
                     else JsonInput.parseValue(text) as? JsonArray ?: error("$key: JSON array required")
                 is JsonObject -> if(text.isBlank()) JsonObject() else JsonInput.parseObjectOrNull(text) ?: error("$key: JSON object required")
                 else -> text
@@ -250,20 +201,6 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                 if(text.isEmpty()) continue
                 options[key]=when(text) { "true" -> true; "false" -> false; else -> text.toLongOrNull() ?: throw IllegalArgumentException("MasterDNS: в поле $key нужно число") }
             }
-        }
-        if(type=="mrtt") {
-            result["jitsi_room"]=DataStore.profileCacheStore.getString(cache("jitsi_room")).orEmpty().trim().let { if(it.isEmpty()) "" else tkm.vitamin.vpn.outbound.types.Mrtt.parseJitsiRoom(it) ?: error("Неверная ссылка на комнату Jitsi") }
-            // Another room than the link's has no server seats to go by.
-            if(result.string("jitsi_room")!=document.string("jitsi_room")) result["jitsi_seats"]=0
-        }
-        if(type=="freeturn")
-            result["links"]=fields.keys.filter { it.startsWith("hash_") && it != "hash_source" }.map { DataStore.profileCacheStore.getString(cache(it))?.trim().orEmpty() }.filter { it.isNotEmpty() }.joinToString("\n")
-        // No account supplies hashes any more: a saved profile that asked for them keeps its own.
-        if(type in listOf("qwdtt","csqtt","mrtt","wdttplus","freeturn") && result.string("hash_source")=="auto") result["hash_source"]="manual"
-        if(type in listOf("qwdtt","csqtt","mrtt","wdttplus")) {
-            result["hashes"]=JsonArray.of(*fields.keys.filter { it.startsWith("hash_") && it != "hash_source" }.map { DataStore.profileCacheStore.getString(cache(it))?.trim().orEmpty() }.filter { it.isNotEmpty() }.toTypedArray())
-            // Hand-edited slots win over the subscription's on the next refresh.
-            if(result.array("hashes").strings()!=document.array("hashes").strings()) result["manual_hashes_override"]=true
         }
         if(type=="olcrtc") {
             val transport=DataStore.profileCacheStore.getString(cache("transport")).orEmpty()
@@ -302,9 +239,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
         }
         if(type in dnsTypes) for(key in listOf("cert","idle_timeout","keepalive")) if(result.string(key).isBlank()) result.remove(key)
         val candidate = OutboundFactory.newByType(type)
-        // A profile may be saved without hashes and get them later; the launch asks for them.
-        val checked = if(type in listOf("qwdtt","csqtt","mrtt","wdttplus") && result.array("hashes").isEmpty()) result.copy().also { it["hashes"]=JsonArray.of("0".repeat(16)) } else result
-        require(candidate.parseFromJson(checked)) { "Проверьте параметры профиля" }
+        require(candidate.parseFromJson(result)) { "Проверьте параметры профиля" }
         (candidate as NativeCarrier).privateConfig(1080,1081,CarrierBridgeCredentials("validation","validation"))
         require(parseFromJson(result))
     }
@@ -319,13 +254,8 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
     override fun PreferenceFragmentCompat.createPreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
         val labels = mutableMapOf("tag" to "Название", "name" to "Название", "server" to "Адрес сервера",
-            "server_port" to "Порт сервера", "password" to "Пароль", "hashes" to "Хеши звонков",
-            "hash_source" to "Источник хешей", "workers" to "Воркеры", "turn_tcp" to "Транспорт TURN", "mode" to "Режим",
-            "turn_transport" to "Транспорт TURN", "srtp_mode" to "Режим SRTP", "fingerprint" to "TLS-профиль",
-            "client_ids" to "Client ID", "custom_turn_ips" to "Серверы TURN", "vk_access_token" to "Токен доступа",
-            "direct_port" to "Порт Direct", "diag_key" to "Ключ диагностики", "raw_port" to "Порт RAW", "engine" to "Движок", "csqtt_version" to "Версия CSQTT", "wg_port" to "Порт WG", "local_port" to "Локальный порт", "obfs" to "Маскировка", "go_dns" to "DNS клиента",
-            "device_id" to "Идентификатор устройства", "vk_anon_path" to "Авторизация звонка", "captcha_mode" to "Режим капчи",
-            "tcp_only" to "TCP/TLS", "turn_sni" to "Внешний SNI", "rt_masque" to "Резерв MASQUE",
+            "server_port" to "Порт сервера", "password" to "Пароль", "go_dns" to "DNS клиента",
+            "device_id" to "Идентификатор устройства",
             "secret" to "Секрет", "context" to "Контекст", "codec" to "Кодек",
             "negotiate" to "Согласование транспорта", "transports" to "Транспорты (JSON)",
             "provider" to "Сервис", "transport" to "Транспорт", "room" to "Комната / ссылка",
@@ -341,10 +271,6 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             "keep_alive_interval" to "Keepalive QUIC, мс", "mkey" to "Ключ шифрования", "encryption" to "Шифрование", "configPreset" to "Пресет CottenDNS",
             "discovery" to "Искать рабочие резолверы страны", "country" to "Страна сети",
             "use_server_dns" to getString(R.string.sstp_use_server_dns),
-            "links" to "Ссылки на звонки", "wg_config" to "Конфигурация WireGuard или AmneziaWG (пусто: свой VPN-профиль в цепочке)", "tunnel_mode" to "Режим",
-            "bond" to "Объединять сессии (bond)", "relay_transport" to "Транспорт до TURN", "threads" to "Потоки", "streams_per_cred" to "Потоков на учётку",
-            "obf_profile" to "Обфускация", "obf_key" to "Ключ обфускации (64 HEX)", "obf_timing" to "Задержка обфускации, мс", "client_id" to "Client ID",
-            "dns_mode" to "DNS клиента", "dns_servers" to "DNS-серверы клиента", "manual_captcha" to "Ручная капча", "turn_host" to "TURN-сервер (необязательно)",
             "backend_type" to "Сервис на сервере", "user" to "Логин", "username" to "Имя пользователя", "sni" to "SNI (Server Name)", "allow_insecure" to "Разрешить недоверенный сертификат", "pk" to "Приватный ключ SSH", "method" to "Метод шифрования",
             "endpoint" to "Адрес хранилища (endpoint)", "region" to "Регион", "bucket" to "Корзина (bucket)", "prefix" to "Префикс",
             "sessionsDir" to "Каталог сессий", "accessKey" to "Access Key", "secretKey" to "Secret Key",
@@ -358,29 +284,19 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             "MIN_UPLOAD_MTU" to "MTU отправки: минимум", "MAX_UPLOAD_MTU" to "MTU отправки: максимум",
             "MIN_DOWNLOAD_MTU" to "MTU приёма: минимум", "MAX_DOWNLOAD_MTU" to "MTU приёма: максимум",
             "mask" to "Маска трафика", "polymorphic" to "Полиморфная маска на основе выбранной", "adaptive_level" to "Уровень адаптации",
-            "jitsi_room" to "Ссылка на комнату Jitsi", "jitsi_workers" to "Воркеры Jitsi", "mtu" to "MTU")
-        val choices = mutableMapOf("mode" to listOf("raw","wg"), "obfs" to listOf("audio","video"),
-            "vk_anon_path" to listOf("vkcalls","legacy"), "captcha_mode" to listOf("auto","wv","rjs"),
+            "mtu" to "MTU")
+        val choices = mutableMapOf(
             "provider" to listOf("jitsi","telemost","wbstream","mtslink","dion","salutejazz"),
             "transport" to listOf("datachannel","vp8channel","seichannel","videochannel"),
-            "turn_tcp" to listOf("false","true"), "video-codec" to listOf("qrcode","tile"),
+            "video-codec" to listOf("qrcode","tile"),
             "video-qr-recovery" to listOf("low","medium","high","highest"),
             "backend_type" to listOf("socks","ssh","shadowsocks"), "record_type" to tkm.vitamin.vpn.outbound.types.DnsTunnel.RECORD_TYPES,
             "congestion_control" to listOf("bbr","dcubic"), "encryption" to listOf("0","1","2","3","4","5"),
             "configPreset" to tkm.vitamin.vpn.outbound.types.DnsTunnel.COTTEN_PRESETS,
-            "method" to listOf("chacha20-ietf-poly1305","aes-256-gcm","aes-128-gcm"),
-            "engine" to listOf("wdttplus","qwdtt"), "csqtt_version" to listOf("2.5.0","2.1.9"),
-            "tunnel_mode" to listOf("udp","tcp"), "relay_transport" to listOf("tcp","udp"),
-            "obf_profile" to tkm.vitamin.vpn.outbound.types.Freeturn.OBF_PROFILES, "dns_mode" to listOf("auto","plain","doh"))
-        if(editingOutbound.type=="freeturn") choices["provider"]=listOf("vk","direct")
+            "method" to listOf("chacha20-ietf-poly1305","aes-256-gcm","aes-128-gcm"))
         val captions=mutableMapOf("backend_type" to listOf("SOCKS5","SSH","Shadowsocks"),"record_type" to tkm.vitamin.vpn.outbound.types.DnsTunnel.RECORD_TYPES.map { it.uppercase() },
-            "congestion_control" to listOf("BBR","DCUBIC"),"encryption" to listOf("Нет","XOR","ChaCha20","AES-128-GCM","AES-192-GCM","AES-256-GCM"),"configPreset" to listOf("Default","Speed","Survival","TCP Survival","Master/Storm"),"mode" to listOf("RAW","WG"),"turn_tcp" to listOf("UDP","TCP"),
-            "vk_anon_path" to listOf("Звонок VK","Капча"),"captcha_mode" to listOf("Автоматически, с переходом в браузер","Окно браузера","Автоматически"),
-            "provider" to listOf("Jitsi","Телемост","WBStream","MTS Link","DION","SaluteJazz"),"obfs" to listOf("Аудио","Видео"),
-            "engine" to listOf("WDTT Plus","qWDTT"),"csqtt_version" to listOf("2.5.0 и новее","2.1.9"),
-            "tunnel_mode" to listOf("UDP: встроенный WireGuard","TCP: первое звено цепочки"),"relay_transport" to listOf("TCP/TLS","UDP"),
-            "dns_mode" to listOf("Автоматически","UDP/53","DNS-over-HTTPS"))
-        if(editingOutbound.type=="freeturn") captions["provider"]=listOf("Через TURN звонка VK","Напрямую к серверу")
+            "congestion_control" to listOf("BBR","DCUBIC"),"encryption" to listOf("Нет","XOR","ChaCha20","AES-128-GCM","AES-192-GCM","AES-256-GCM"),"configPreset" to listOf("Default","Speed","Survival","TCP Survival","Master/Storm"),
+            "provider" to listOf("Jitsi","Телемост","WBStream","MTS Link","DION","SaluteJazz"))
         if(editingOutbound.type=="masterdns") {
             choices["RESOLVER_BALANCING_STRATEGY"]=listOf("","1","2","3","4","5","6","7","8")
             captions["RESOLVER_BALANCING_STRATEGY"]=listOf("По умолчанию","Случайно","По кругу","Меньше потерь","Меньше задержка","Гибридная оценка",
@@ -401,85 +317,8 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             choices["transport"]=tkm.vitamin.vpn.outbound.types.OpenFluxKey.TRANSPORTS
             captions["transport"]=listOf("Яндекс Документы","Яндекс Волга","Яндекс Доски","Mail.ru","МТС Линк","Телемост","Cups.online","Авито","Яндекс Документы, несколько")
         }
-        if(editingOutbound.type=="mrtt") {
-            choices["transport"]=listOf("vk","jitsi")
-            captions["transport"]=listOf("VK","Jitsi")
-            choices["hash_source"]=listOf("manual","auto_js")
-            captions["hash_source"]=listOf("Вручную","Auto JS")
-            choices["vk_anon_path"]=listOf("vkcalls","legacy")
-            captions["vk_anon_path"]=listOf("Звонок VK","Капча")
-            choices["turn_transport"]=listOf("udp","tcp_tls")
-            captions["turn_transport"]=listOf("UDP","TCP")
-            choices["srtp_mode"]=listOf("auto","wrap","dtls")
-            captions["srtp_mode"]=listOf("Автоматически","WRAP-SRTP","DTLS-SRTP")
-            choices["fingerprint"]=listOf("firefox","chrome","safari","edge","opera")
-            choices["mtu"]=listOf("1280","1400","1500")
-            choices["jitsi_workers"]=(tkm.vitamin.vpn.outbound.types.Mrtt.MIN_JITSI_WORKERS..tkm.vitamin.vpn.outbound.types.Mrtt.MAX_JITSI_WORKERS).map(Int::toString)
-        }
-        if(editingOutbound.type=="csqtt") {
-            choices["hash_source"]=listOf("manual","auto_js")
-            captions["hash_source"]=listOf("Вручную","Auto JS")
-            choices["vk_anon_path"]=listOf("vkcalls","legacy","auto_js")
-            captions["vk_anon_path"]=listOf("Звонок VK","Капча","Auto JS")
-            choices["obfs"]=listOf("unified","audio","video")
-            captions["obfs"]=listOf("Универсальная","Аудио","Видео")
-            choices["turn_transport"]=listOf("udp","tcp_tls")
-            captions["turn_transport"]=listOf("UDP","TCP/TLS")
-            choices["srtp_mode"]=listOf("auto","wrap","dtls")
-            captions["srtp_mode"]=listOf("Автоматически","WRAP-SRTP","DTLS-SRTP")
-            choices["fingerprint"]=listOf("firefox","chrome","safari","edge","opera")
-        }
         val editors=linkedMapOf<String,Preference>()
-        val checkButton=Preference(requireContext()).apply {
-            title="Проверить хеши";isPersistent=false;setIcon(R.drawable.ic_mobile_hash)
-        }
         fun refreshEditors() {
-            val source=DataStore.profileCacheStore.getString(cache("hash_source"))
-            val automatic = source=="auto_js"
-            editors["vk_access_token"]?.isVisible=source=="auto_js"
-            editors["rt_masque_server_bootstrap"]?.isEnabled=DataStore.profileCacheStore.getString(cache("rt_masque")) == "true"
-            editors.filterKeys { it.startsWith("hash_") && it != "hash_source" }.values.forEach { it.isVisible = !automatic }
-            checkButton.isVisible=!automatic && editingOutbound.type!="freeturn"
-            checkButton.isEnabled=hashCheck!=null || fields.keys.any { it.startsWith("hash_") && it!="hash_source" && !DataStore.profileCacheStore.getString(cache(it)).isNullOrBlank() }
-            editors["raw_port"]?.isEnabled=DataStore.profileCacheStore.getString(cache("mode"))!="wg"
-            // A plain WDTT link: qWDTT's mode and RAW port matter only on the qWDTT engine.
-            if(editingOutbound.type=="wdttplus") {
-                val qwdttEngine=DataStore.profileCacheStore.getString(cache("engine"))=="qwdtt"
-                editors["mode"]?.isVisible=qwdttEngine;editors["raw_port"]?.isVisible=qwdttEngine
-                val legacy = (editingOutbound as tkm.vitamin.vpn.outbound.types.WdttPlus).legacy
-                for (i in 5..6) editors["hash_$i"]?.isVisible = !automatic && legacy && qwdttEngine
-            }
-            if(editingOutbound.type=="mrtt") {
-                // The settings of the chosen transport only, as in the original.
-                val mode=DataStore.profileCacheStore.getString(cache("transport")) ?: "vk"
-                val vk=mode=="vk"
-                for(key in listOf("jitsi_room","jitsi_workers")) editors[key]?.isVisible=mode=="jitsi"
-                for(key in listOf("turn_transport","custom_turn_ips","workers")) editors[key]?.isVisible=mode!="jitsi"
-                for(key in listOf("hash_source","vk_anon_path","captcha_mode","client_ids")) editors[key]?.isVisible=vk
-                if(!vk) {
-                    checkButton.isVisible=false;editors["vk_access_token"]?.isVisible=false
-                    editors.filterKeys { it.startsWith("hash_") && it != "hash_source" }.values.forEach { it.isVisible=false }
-                }
-                val count=editors.keys.filter { it.startsWith("hash_") && it != "hash_source" }.map { DataStore.profileCacheStore.getString(cache(it))?.trim().orEmpty() }.count { it.isNotEmpty() }
-                val anyCount=source=="auto_js"
-                val limit=tkm.vitamin.vpn.outbound.types.Mrtt.maxWorkers(count,anyCount)
-                (editors["workers"] as? ListPreference)?.apply {
-                    entries=(tkm.vitamin.vpn.outbound.types.Mrtt.WORKERS_PER_GROUP..limit step tkm.vitamin.vpn.outbound.types.Mrtt.WORKERS_PER_GROUP).map(Int::toString).toTypedArray();entryValues=entries
-                    value=tkm.vitamin.vpn.outbound.types.Mrtt.normalizeWorkers(DataStore.profileCacheStore.getString(cache("workers"))?.toIntOrNull() ?: 18,count,anyCount).toString()
-                }
-            }
-            if(editingOutbound.type in listOf("qwdtt","csqtt","wdttplus")) {
-                val count=editors.keys.filter { it.startsWith("hash_") && it != "hash_source" }.map { DataStore.profileCacheStore.getString(cache(it))?.trim().orEmpty() }.filter { it.isNotEmpty() }.distinct().size.coerceAtLeast(1)
-                val csqtt=editingOutbound.type=="csqtt"
-                val max=if(csqtt) 100 else if(editingOutbound is tkm.vitamin.vpn.outbound.types.WdttPlus) tkm.vitamin.vpn.bg.carrier.NativeHashPolicy.workerLimit(editingOutbound as tkm.vitamin.vpn.outbound.types.WdttPlus)
-                    else if(automatic) tkm.vitamin.vpn.outbound.types.Qwdtt.MAX_WORKERS else (count*27).coerceAtMost(tkm.vitamin.vpn.outbound.types.Qwdtt.MAX_WORKERS)
-                (editors["workers"] as? ListPreference)?.apply {
-                    entries=(if(csqtt) listOf(5)+(10..100 step 10) else (9..max step 9).toList()).map(Int::toString).toTypedArray();entryValues=entries
-                    val raw=DataStore.profileCacheStore.getString(cache("workers"))?.toIntOrNull() ?: 9
-                    val selected=if(csqtt) tkm.vitamin.vpn.outbound.types.Csqtt.normalizeWorkers(raw) else raw.coerceIn(9,max)/9*9
-                    value=selected.toString()
-                }
-            }
             val backend=DataStore.profileCacheStore.getString(cache("backend_type")) ?: "socks"
             val backendUses=when(backend) { "ssh" -> listOf("user","password","pk"); "shadowsocks" -> listOf("password","method"); else -> listOf("user","password") }
             for(key in listOf("user","password","pk","method")) editors["backend.$key"]?.isVisible=key in backendUses
@@ -493,7 +332,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
         for ((path, value) in fields) {
             val key = path.substringAfterLast('.')
             val preference: Preference = when {
-                value is Boolean && key!="turn_tcp" -> SwitchPreference(requireContext()).apply {
+                value is Boolean -> SwitchPreference(requireContext()).apply {
                     isPersistent = false
                     if(key == "use_server_dns") summary = getString(R.string.sstp_use_server_dns_summary)
                     // With a data store the framework re-reads a non-persistent switch on attach and finds only the default value.
@@ -501,16 +340,15 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                     setDefaultValue(isChecked)
                     setOnPreferenceChangeListener { _, next -> DataStore.profileCacheStore.putString(cache(path), next.toString()); true }
                 }
-                choices.containsKey(key) || key=="workers" -> SimpleMenuPreference(requireContext()).apply {
-                    entryValues = (choices[key] ?: listOf("9")).toTypedArray()
-                    entries = (captions[key] ?: choices[key] ?: listOf("9")).toTypedArray()
+                choices.containsKey(key) -> SimpleMenuPreference(requireContext()).apply {
+                    entryValues = choices.getValue(key).toTypedArray()
+                    entries = (captions[key] ?: choices.getValue(key)).toTypedArray()
                     this.value=DataStore.profileCacheStore.getString(cache(path))
                     summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
                 }
                 else -> (if(path in listOf("go_dns","dns")) AnchoredTextPreference(requireContext())
-                    else if(path.startsWith("hash_") && path!="hash_source") HashTextPreference(requireContext())
                     else EditTextPreference(requireContext())).apply {
-                    summaryProvider = if (key in listOf("password", "secret", "diag_key", "psk") || path.endsWith(".password")) {
+                    summaryProvider = if (key in listOf("password", "secret", "psk") || path.endsWith(".password")) {
                         androidx.preference.Preference.SummaryProvider<EditTextPreference> { pref ->
                             val text = pref.text
                             if (text.isNullOrEmpty()) "Не указано" else "••••••••"
@@ -523,9 +361,9 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                     setOnBindEditTextListener {
                         it.inputType = when {
                             value is Number || path.startsWith("mdns.") -> InputType.TYPE_CLASS_NUMBER
-                                key in listOf("password","secret","diag_key","psk") -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                                key in listOf("password","secret","psk") -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                                 key == "ca" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                            key in listOf("hashes","cert","pk","links","wg_config") || value is JsonArray || value is JsonObject -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                            key in listOf("cert","pk") || value is JsonArray || value is JsonObject -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                             else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                         }
                     }
@@ -533,7 +371,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                         val text = next.toString()
                         when {
                             value is Number -> text.toLongOrNull() != null
-                            value is JsonArray && key != "hashes" -> JsonInput.parseValue(text) is JsonArray
+                            value is JsonArray -> JsonInput.parseValue(text) is JsonArray
                             else -> true
                         }
                     }
@@ -542,7 +380,6 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             preference.key = cache(path)
             preference.title = when {
                 path=="transport_direct" -> "Сервер (адрес:порт)"
-                path.startsWith("hash_") && path != "hash_source" -> "Хеш звонка " + path.removePrefix("hash_")
                 path=="transport_yandex" -> "Документ Яндекс"
                 path=="transport_mailru" -> "Документ Mail.ru"
                 path=="transport_cupsonline" -> "Документ Cups.online"
@@ -557,31 +394,15 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                 preference.summaryProvider=null
                 preference.summary="Балансировка резолверов, MTU, дублирование и тайм-ауты. Пусто: настройки движка."
             }
-            if(editingOutbound.type=="wdttplus") when(key) {
-                "tcp_only" -> preference.summary="Отключить внешний UDP и использовать TCP/TLS"
-                "rt_masque" -> preference.summary="Резерв через Cloudflare. При первом включении потребуется регистрация Cloudflare"
-                "rt_masque_server_bootstrap" -> { preference.title="Регистрация MASQUE по SSH"; preference.summary="Для первой регистрации использовать сохранённый SSH-доступ к этому серверу" }
-            }
             preference.setOnPreferenceChangeListener { _, next ->
-                // A full VK call link pasted into a hash field keeps only its hash, as in the original apps.
-                val text=if(path.startsWith("hash_") && path!="hash_source") CallHash.strip(next.toString()) else next.toString()
+                val text=next.toString()
                 val range=optionLimits[path.removePrefix("options.")]
                 if(value is Number && text.toLongOrNull()==null) return@setOnPreferenceChangeListener false
                 if(path.startsWith("mdns.") && choices[key]==null && text.isNotBlank() && text.toLongOrNull()==null) return@setOnPreferenceChangeListener false
                 if(value is JsonObject && text.isNotBlank() && JsonInput.parseObjectOrNull(text)==null) return@setOnPreferenceChangeListener false
                 if(range!=null && text.toIntOrNull()?.let { it in range }!=true) return@setOnPreferenceChangeListener false
-                if(key in listOf("server_port","raw_port","direct_port") && text.toIntOrNull()?.let { it in 1..65535 }!=true) return@setOnPreferenceChangeListener false
+                if(key=="server_port" && text.toIntOrNull()?.let { it in 1..65535 }!=true) return@setOnPreferenceChangeListener false
                 DataStore.profileCacheStore.putString(cache(path),text)
-                if(editingOutbound.type=="csqtt") {
-                    val linked=when {
-                        path=="hash_source" -> "vk_anon_path" to if(text=="auto_js") "auto_js" else "vkcalls"
-                        path=="vk_anon_path" && text=="auto_js" -> "hash_source" to "auto_js"
-                        path=="vk_anon_path" && DataStore.profileCacheStore.getString(cache("hash_source"))=="auto_js" -> "hash_source" to "manual"
-                        else -> null
-                    }
-                    linked?.let { (key,value) -> DataStore.profileCacheStore.putString(cache(key),value);(editors[key] as? ListPreference)?.value=value }
-                }
-                if(path.startsWith("hash_") && path!="hash_source") (editors[path] as? HashTextPreference)?.setCheckStatus(null)
                 if(path=="provider") {
                     val current=DataStore.profileCacheStore.getString(cache("transport"))
                     val transport = when {
@@ -612,90 +433,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             }
             editors[path]=preference
             preferenceScreen.addPreference(preference)
-            if(editingOutbound.type!="freeturn" && path=="hash_"+fields.keys.count { it.matches(Regex("hash_[0-9]+")) }) {
-                preferenceScreen.addPreference(checkButton)
-            }
         }
-        val results=linkedMapOf<Int,String>()
-        fun showResults() {
-            for((slot,status) in results) (editors["hash_$slot"] as? HashTextPreference)?.setCheckStatus(status)
-        }
-        fun unlockHashes() {
-            editors.filterKeys { it.startsWith("hash_") }.values.forEach { it.isEnabled=true }
-            checkButton.title="Проверить хеши"
-            refreshEditors()
-        }
-        resetHashResults={
-            results.clear()
-            editors.values.filterIsInstance<HashTextPreference>().forEach { it.setCheckStatus(null) }
-            unlockHashes()
-        }
-        checkButton.setOnPreferenceClickListener {
-            val active=hashCheck
-            if(active!=null) {
-                stopHashCheck()
-                results.replaceAll { _, status -> if(status in listOf("В очереди","Проверяется…")) "Остановлено" else status }
-                showResults();unlockHashes()
-            } else {
-                val hashes=fields.keys.filter { it.startsWith("hash_") && it!="hash_source" }.mapNotNull { path ->
-                    DataStore.profileCacheStore.getString(cache(path))?.let(CallHash::strip)?.takeIf { it.isNotEmpty() }?.let { path.removePrefix("hash_").toInt() to it }
-                }
-                if(hashes.any { !it.second.matches(Regex("[A-Za-z0-9_-]{16,512}")) }) {
-                    Toast.makeText(this@NativeTransportSettingsActivity,"Некорректный хеш звонка",Toast.LENGTH_SHORT).show()
-                } else if(hashes.isNotEmpty()) {
-                    val session=CarrierHashCheck();hashCheck=session
-                    checkButton.title="Стоп"
-                    editors.filterKeys { it.startsWith("hash_") }.values.forEach { it.isEnabled=false }
-                    results.clear();hashes.forEach { results[it.first]="В очереди" };showResults()
-                    val captchaMode=DataStore.profileCacheStore.getString(cache("captcha_mode")) ?: "auto"
-                    val anonPath=DataStore.profileCacheStore.getString(cache("vk_anon_path")) ?: "vkcalls"
-                    val dns=DataStore.profileCacheStore.getString(cache("go_dns"))?.takeIf { it.isNotBlank() } ?: "yandex"
-                    val deviceId=DataStore.profileCacheStore.getString(cache("device_id"))
-                        ?.takeIf { it.isNotBlank() } ?: (editingOutbound as? tkm.vitamin.vpn.outbound.types.Qwdtt)?.deviceId.orEmpty()
-                    hashCheckJob=lifecycleScope.launch {
-                        try {
-                            val update: (Int,String) -> Unit = { slot,status -> runOnUiThread { if(hashCheck===session) { results[slot]=status;showResults() } } }
-                            withContext(Dispatchers.IO) {
-                                // Each client checks its hashes its own way, as its original app does.
-                                if(editingOutbound.type=="mrtt") session.runCsqtt(this@NativeTransportSettingsActivity,hashes,update,"libmrtt_client.so")
-                                else if(editingOutbound.type=="csqtt") session.runCsqtt(this@NativeTransportSettingsActivity,hashes,update)
-                                else if(editingOutbound.type=="wdttplus") session.runWdttPlus(this@NativeTransportSettingsActivity,hashes,captchaMode,update)
-                                else session.run(this@NativeTransportSettingsActivity,hashes,captchaMode,anonPath,dns,deviceId,update)
-                            }
-                        } catch(error: kotlinx.coroutines.CancellationException) { throw error }
-                        catch(_: Exception) { if(hashCheck===session) { results.replaceAll { _,status -> if(status in listOf("В очереди","Проверяется…")) "Ошибка проверки" else status };showResults() } }
-                        finally { if(hashCheck===session) { session.close();hashCheck=null;hashCheckJob=null;unlockHashes() } }
-                    }
-                }
-            }
-            true
-        }
-        refreshEditors()
-        // The original qWDTT list shows the password's device slots and frees this phone's one.
-        val qwdtt=editingOutbound as? tkm.vitamin.vpn.outbound.types.Qwdtt
-        if(qwdtt!=null && qwdtt.type=="qwdtt" && DataStore.editingId!=0L) preferenceScreen.addPreference(Preference(requireContext()).apply {
-            title="Устройства на сервере";summary="Сколько устройств привязано к паролю";isPersistent=false
-            setOnPreferenceClickListener {
-                summary="Проверка…"
-                lifecycleScope.launch {
-                    val status=withContext(Dispatchers.IO) { tkm.vitamin.vpn.bg.carrier.QwdttProfileApi.status(qwdtt) }
-                    if(status==null) { summary="Сервер не сообщает об устройствах для этого пароля";return@launch }
-                    summary="Привязано ${status.boundDevices} из ${status.maxDevices}, активно ${status.activeDevices}"+
-                        if(status.currentBound) ". Это устройство привязано" else ". Это устройство не привязано"
-                    if(!status.currentBound) return@launch
-                    tkm.vitamin.vpn.ui.MobileAlertDialogBuilder(requireContext()).setTitle("Отвязать устройство")
-                        .setMessage("Отвязать это устройство от пароля? Место на сервере освободится, а следующее подключение привяжет устройство снова, если место будет свободно.")
-                        .setPositiveButton("Отвязать") { _,_ ->
-                            lifecycleScope.launch {
-                                val ok=withContext(Dispatchers.IO) { tkm.vitamin.vpn.bg.carrier.QwdttProfileApi.unbind(qwdtt) }
-                                Toast.makeText(requireContext(),if(ok) "Устройство отвязано" else "Не удалось отвязать устройство",Toast.LENGTH_SHORT).show()
-                                if(ok) summary="Это устройство отвязано"
-                            }
-                        }.setNegativeButton(android.R.string.cancel,null).show()
-                }
-                true
-            }
-        })
         if(editingOutbound.type in dnsTypes) preferenceScreen.addPreference(Preference(requireContext()).apply {
             summary=(if(editingOutbound.type=="slipstream" || tkm.vitamin.vpn.outbound.types.DnsTunnel.keyed(editingOutbound.type)) "Резолверы: по одному в строке, IP или IP:порт (UDP)."
                 else "Резолверы: по одному в строке — IP или IP:порт (UDP), https://… (DoH), tls://… (DoT).")+

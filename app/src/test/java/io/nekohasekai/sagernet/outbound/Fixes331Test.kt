@@ -1,11 +1,9 @@
 package tkm.vitamin.vpn.outbound
 
-import tkm.vitamin.vpn.bg.carrier.NativeHashPolicy
 import tkm.vitamin.vpn.outbound.common.Transport
 import tkm.vitamin.vpn.outbound.config.flagCountry
 import tkm.vitamin.vpn.outbound.json.JsonArray
 import tkm.vitamin.vpn.outbound.json.JsonObject
-import tkm.vitamin.vpn.outbound.types.Qwdtt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,25 +43,5 @@ class Fixes331Test {
         assertEquals("FI", flagCountry("[VLESS] 🇫🇮 ws"))
         assertEquals("", flagCountry("Без флага"))
         assertEquals("", flagCountry("🏳️ Белый"))
-    }
-
-    @Test fun anAutoProfileLaunchesWithItsOwnHashes() {
-        val saved = Qwdtt().apply {
-            server = "192.0.2.1"; password = "fixture"; hashSource = "auto"; workers = 108
-            hashes = listOf("a".repeat(16), "b".repeat(16))
-        }
-        val runtime = NativeHashPolicy.runtimeProfile(saved)
-        assertEquals(saved.hashes, runtime.hashes)
-        assertEquals("manual", runtime.hashSource)
-        // The stored profile is not rewritten by the launch.
-        assertEquals("auto", saved.hashSource)
-    }
-
-    @Test fun anAutoProfileWithoutHashesStopsTheLaunch() {
-        val saved = Qwdtt().apply { server = "192.0.2.1"; password = "fixture"; hashSource = "auto" }
-        try {
-            NativeHashPolicy.runtimeProfile(saved)
-            throw AssertionError("a profile without hashes must not launch")
-        } catch (_: IllegalStateException) {}
     }
 }

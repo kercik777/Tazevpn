@@ -619,7 +619,7 @@ class BaseService {
             // Tracks the underlying network for VpnService.setUnderlyingNetworks only; the
             // "reset on network change" switch is applied by NativeInterface's monitor callback.
             var observedNetwork=SagerNet.underlyingNetwork
-            // As the original qWDTT: the set of validated non-VPN networks, not which of them is the default.
+            // The set of validated non-VPN networks, not which of them is the default.
             fun validatedNetworks()=@Suppress("DEPRECATION") SagerNet.connectivity.allNetworks.filter { n ->
                 SagerNet.connectivity.getNetworkCapabilities(n)?.let {
                     it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&

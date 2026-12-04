@@ -158,12 +158,12 @@ class UiTourTest {
         val gb = 1024L * 1024 * 1024
         return group("Серверы", tkm.vitamin.vpn.database.SubUserInfo(valid = true, hasQuota = true, download = 3 * gb + 800 * 1024 * 1024, total = 200 * gb), listOf(
             Triple("🇳🇱 Нидерланды", tkm.vitamin.vpn.outbound.types.Vless(), 61),
-            Triple("🇫🇮 Финляндия", tkm.vitamin.vpn.outbound.types.Qwdtt(), 197),
-            Triple("🇸🇪 Швеция", tkm.vitamin.vpn.outbound.types.Csqtt(), 214),
-            Triple("🇪🇪 Эстония", tkm.vitamin.vpn.outbound.types.Mrtt(), 88),
+            Triple("🇫🇮 Финляндия", tkm.vitamin.vpn.outbound.types.Shadowsocks(), 197),
+            Triple("🇸🇪 Швеция", tkm.vitamin.vpn.outbound.types.Trojan(), 214),
+            Triple("🇪🇪 Эстония", tkm.vitamin.vpn.outbound.types.Vmess(), 88),
             Triple("🇱🇹 Литва", tkm.vitamin.vpn.outbound.types.TrustTunnel(), 73),
-            Triple("🇫🇷 Франция", tkm.vitamin.vpn.outbound.types.WdttPlus(), 165),
-            Triple("🇨🇿 Чехия", tkm.vitamin.vpn.outbound.types.Freeturn(), 142),
+            Triple("🇫🇷 Франция", tkm.vitamin.vpn.outbound.types.Sstp(), 165),
+            Triple("🇨🇿 Чехия", tkm.vitamin.vpn.outbound.types.Socks(), 142),
             Triple("🇳🇴 Норвегия", tkm.vitamin.vpn.outbound.types.S3Bypass(), 158),
         ))
     }
@@ -247,7 +247,7 @@ class UiTourTest {
         fixtures()
         // The first visit plays the tutorial over the editor; only its own pictures want it.
         DataStore.configurationStore.putBoolean("qmobileLayoutTutorialSeen", !tutorial)
-        if (reset) { MobileHomeLayout.tilesNearList = false; MobileHomeLayout.tilesBottom = false; MobileHomeLayout.controlBottom = false; MobileHomeLayout.chipBottom = false; MobileHomeLayout.chipNearList = false; MobileHomeLayout.extendedTiles = false; MobileHomeLayout.controlSwitches = false }
+        if (reset) { MobileHomeLayout.tilesNearList = false; MobileHomeLayout.tilesBottom = false; MobileHomeLayout.controlBottom = false; MobileHomeLayout.chipBottom = false; MobileHomeLayout.chipNearList = false; MobileHomeLayout.controlSwitches = false }
         open(MobileLayoutEditorActivity::class.java)
     }
     private fun shot(name: String, contentOnly: Boolean = false) {
@@ -294,10 +294,10 @@ class UiTourTest {
         },
         "home-sheet" to { home("groups"); tap("ru-tcp-reality"); Thread.sleep(1500) },
         "home-picker" to { home("groups"); tapTopmost("Sub 3") },
-        "home-menu" to { home("groups"); tap(R.string.qmobile_quick_menu) },
+        "home-menu" to { home("groups"); tap(R.string.qmobile_more) },
         "home-notice" to { home("groups"); instrumentation.runOnMainSync { MobileTopNotice.show(resumed(), "Подписка «Sub 3» успешно обновлена") }; Thread.sleep(600) },
         "home-add" to { home("groups"); tap(R.string.qmobile_add) },
-        "home-tests" to { home("groups"); tap(R.string.qmobile_tests) },
+        "home-tests" to { home("groups"); tap(R.string.qmobile_ping) },
         "home-more" to { home("groups"); tap(R.string.qmobile_more) },
         "settings" to { main(R.id.nav_settings) },
         "about" to { main(R.id.nav_about) },
@@ -338,7 +338,7 @@ class UiTourTest {
             DataStore.configurationStore.putString("qmobileHomeTilesMode", "standard")
             home("groups")
         },
-    ) + listOf("vless", "trojan", "hysteria", "wireguard", "openvpn", "qwdtt", "csqtt", "wdttplus", "openflux", "chain", "autoselector").map { type ->
+    ) + listOf("vless", "trojan", "hysteria", "wireguard", "openvpn", "openflux", "openfluxkey", "olcrtc", "chain", "autoselector").map { type ->
         "new-$type" to { fixtures(); open(settingsActivityFor(type)) { putExtra("qmobileProfileType", type); putExtra("qmobileGroupId", fixtures().first.id) } }
     } + listOf(
         "layout-editor" to { editor() },
@@ -361,15 +361,6 @@ class UiTourTest {
             check(MobileHomeLayout.tilesBottom) { "dragging the tiles down did not move them" }
             val moved = frameOf(R.string.qmobile_layout_tiles)
             check(moved.top > y) { "the tiles are still drawn at the top" }
-            // Two quick taps.
-            repeat(2) {
-                val at = android.os.SystemClock.uptimeMillis()
-                touch(android.view.MotionEvent.ACTION_DOWN, moved.exactCenterX(), moved.exactCenterY(), at)
-                touch(android.view.MotionEvent.ACTION_UP, moved.exactCenterX(), moved.exactCenterY(), at)
-                Thread.sleep(90)
-            }
-            Thread.sleep(700)
-            check(MobileHomeLayout.extendedTiles) { "a double tap did not switch the tiles" }
             val control = frameOf(R.string.qmobile_layout_control)
             repeat(2) {
                 val at = android.os.SystemClock.uptimeMillis()
@@ -432,7 +423,6 @@ class UiTourTest {
             }
         },
         "home-after-editor" to { open(MainActivity::class.java); Thread.sleep(1000) },
-        "new-mrtt" to { fixtures(); open(settingsActivityFor("mrtt")) { putExtra("qmobileProfileType", "mrtt"); putExtra("qmobileGroupId", fixtures().first.id) } },
         // The routing line under the subscription opens the profiles' sheet.
         "home-route-sheet" to { RouteManager.ensureDefault(); home("groups"); click(R.string.qmobile_route_chip) },
         "readme-top" to { orb(true, readme = true) },
@@ -442,7 +432,6 @@ class UiTourTest {
         "home-switch-removed-connected" to { layout(hiddenSwitch = tkm.vitamin.vpn.Key.MODE_PROXY); orb(true, control = "switches", lines = true) },
         "home-compact-connected" to { layout(compact = true); orb(true) },
         "home-compact-idle" to { layout(compact = true); home("groups") },
-        "home-tile-removed" to { layout(hiddenTiles = setOf("groups")); home("groups", tiles = "on") },
         "layout-editor-selected" to {
             layout(); editor()
             Thread.sleep(1200)
@@ -747,10 +736,9 @@ class UiTourTest {
         },
     )
 
-    /** The editor's choices back to the defaults, then [hiddenSwitch], [hiddenTiles] and [compact]. */
-    private fun layout(hiddenSwitch: String = "", hiddenTiles: Set<String> = emptySet(), compact: Boolean = false) {
+    /** The editor's choices back to the defaults, then [hiddenSwitch] and [compact]. */
+    private fun layout(hiddenSwitch: String = "", compact: Boolean = false) {
         MobileHomeLayout.hiddenSwitch = hiddenSwitch
-        MobileHomeLayout.hiddenTiles = hiddenTiles
         MobileHomeLayout.compactControl = compact
         MobileHomeLayout.compactTiles = false
         MobileHomeLayout.scrollParts = emptySet()

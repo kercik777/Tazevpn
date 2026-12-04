@@ -74,10 +74,8 @@ class NativeWarpChainTest {
 
     @Test fun wireGuardAndMasqueKeepTheAuthenticatedNativeEntry() {
         val links=listOf(
-            "qwdtt://config?peer=192.0.2.1%3A56002&pass=fixture&hashes=demo_hash_123456789",
-            "qwdtt://config?peer=192.0.2.1%3A56000&pass=fixture&hashes=demo_hash_123456789&mode=raw",
-            "csqtt://connect?v=2&host=192.0.2.1&peer=46000&password=fixture&hashes=demo_hash_123456789",
-            "wdtt://connect?v=1&host=192.0.2.1&dtls=56000&wg=56001&local=9000&password=fixture&hashes=demo_hash_123456789",
+            """{"type":"openfluxkey","transport":"boards","doc_url":"https://boards.yandex.ru/whiteboard/?hash=0123456789abcdef0123456789abcdef","key_token":"fixture"}""",
+            """{"type":"sstp","server":"192.0.2.1","server_port":443,"username":"fixture","password":"fixture"}""",
             "openflux://v1/TMpBCsIwEAXQu_y1aTCJm4B4EHEhNehAnAmTaUVK7y6ii771W2B65d5ErSOfF9i7FWSMU-vClbhgh0krMh5mrWfvia3oTOU1fNPwW77SXNwoN-K7P6nI87j_cyGE4GKM0aWUkjtsYL2snwAAAP__",
         )
         for(link in links) for(mode in listOf("wireguard","masque")) {

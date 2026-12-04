@@ -175,7 +175,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         canvas.drawArc(box, -55f, 290f, false, paint)
         canvas.drawLine(cx, cy - glyph * 1.3f, cx, cy - glyph * .15f, paint)
 
-        // Caption under the waves, with the workers of WDTT, qWDTT and CSQTT beside the time.
+        // Caption under the waves.
         paint.style = Paint.Style.FILL; paint.textAlign = Paint.Align.CENTER; paint.typeface = font
         val wide = (if (textRoom > 0f) minOf(textRoom, bounds.width().toFloat()) else bounds.width().toFloat()) * .94f
         // Measure wrapping at the design size. Measuring at the fitted size lets the extra line change
@@ -191,7 +191,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         val fit = ((bounds.bottom - cy - rest) / ((if (withServer) 70f + (serverLines - 1) * 17f else 51f) * density)).coerceIn(.6f, 1f)
         val top = cy + rest + 22f * density * fit
         val timerBaseline = top + 25f * density * fit
-        val idleInTimer = compact && !connected && statusText.isEmpty() && workersText.isEmpty()
+        val idleInTimer = compact && !connected && statusText.isEmpty()
         fun line(text: String, size: Float, y: Float, available: Float = wide) {
             paint.textSize = size * density * fit
             val measured = paint.measureText(text)
@@ -203,16 +203,13 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         else line(statusText.ifEmpty { idleText }, 13f, top)
         if (connected) {
             paint.color = ink; paint.isFakeBoldText = true
-            line(if (workersText.isEmpty()) elapsedText else "$elapsedText   $workersText", 16f, timerBaseline)
+            line(elapsedText, 16f, timerBaseline)
             paint.isFakeBoldText = false
-        } else if (workersText.isNotEmpty()) {
-            paint.color = MobilePalette.muted
-            line(workersText, 13f, top + 22f * density * fit)
         }
         // The compact layout keeps the selected subscription and profile at the same height when idle.
         serverHitArea.setEmpty()
         if (withServer) {
-            val baseline = top + (if (connected || workersText.isNotEmpty() || idleInTimer) 44f else 22f) * density * fit
+            val baseline = top + (if (connected || idleInTimer) 44f else 22f) * density * fit
             val size = 12f * density * fit
             serverLine(canvas, cx, baseline, size, wide, ink)
             serverHitArea.set(cx - wide / 2, baseline - size * 1.2f, cx + wide / 2,

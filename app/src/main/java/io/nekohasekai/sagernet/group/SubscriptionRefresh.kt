@@ -1,19 +1,15 @@
 package tkm.vitamin.vpn.group
 
 import android.os.SystemClock
-import tkm.vitamin.vpn.bg.carrier.NativeHashPolicy
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.bg.BaseService
 import tkm.vitamin.vpn.bg.XrayGeoAssets
 import tkm.vitamin.vpn.database.DataStore
-import tkm.vitamin.vpn.database.GroupSortAction
-import tkm.vitamin.vpn.database.GroupSortMethod
 import tkm.vitamin.vpn.database.ServerSortRule
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.outbound.types.Custom
 import tkm.vitamin.vpn.outbound.types.OlcRtc
-import tkm.vitamin.vpn.outbound.types.Qwdtt
 import tkm.vitamin.vpn.route.ProviderGeoAssets
 import tkm.vitamin.vpn.route.ProviderRouteProfiles
 import tkm.vitamin.vpn.route.ProviderRouting
@@ -84,6 +80,8 @@ internal object SubscriptionRefresh {
     suspend fun refresh(gid: Long, surface: Surface, notifyErrors: Boolean) {
         val group = GroupRepo.get(gid) ?: return
         if (group.archive) return
+        // The servers are named by their position, so a kept sort by name has nothing to sort (before anything queues a resort).
+        SubscriptionRenamer.stopNameSort(gid)
         val options = group.subOptions
         val url = group.url.trim()
 
@@ -122,9 +120,8 @@ internal object SubscriptionRefresh {
             latest.name = info.title.ifBlank { runCatching { java.net.URI(latest.url.trim()).host }.getOrNull().orEmpty() }
             if (latest.name.isNotBlank()) SagerDatabase.groupDao.update(latest)
         }
-        // Taken before anything is deleted: qWDTT nodes keep their hashes, qWDTT and olcRTC their device across the update.
+        // Taken before anything is deleted: an olcRTC node keeps its device across the update.
         val previousOutbounds = ProfileManager.members(gid).associate { it.id to it.outbound }
-        val previousNative = previousOutbounds.values.filterIsInstance<Qwdtt>()
 
         // Deleted for good, for the route rules that named them.
         val removed = ArrayList<Long>()
@@ -142,10 +139,7 @@ internal object SubscriptionRefresh {
         val sink = ImportSink(gid, if (cleared) null else index)
 
         Logs.i(">>>>>>>> " + str(R.string.subs_processing))
-        for (outbound in servers) {
-            if (outbound is Qwdtt) NativeHashPolicy.preserve(outbound, previousNative)
-            sink.add(outbound)
-        }
+        for (outbound in servers) sink.add(outbound)
         sink.finish(old)
         Logs.i(">>>>>>>> " + str(R.string.subs_process_complete))
         val report = result.report()
@@ -166,14 +160,7 @@ internal object SubscriptionRefresh {
                 val previous = previousOutbounds[id] ?: continue
                 val entity = ProfileManager.getProfile(id) ?: continue
                 val incoming = entity.outbound
-                when {
-                    incoming is Qwdtt && previous is Qwdtt -> {
-                        incoming.deviceId = previous.deviceId
-                        incoming.hashSource = previous.hashSource
-                    }
-                    incoming is OlcRtc && previous is OlcRtc -> incoming.deviceId = previous.deviceId
-                    else -> continue
-                }
+                if (incoming is OlcRtc && previous is OlcRtc) incoming.deviceId = previous.deviceId else continue
                 SagerDatabase.proxyDao.updateOutbound(id, entity.type, entity.name, incoming.exportToJson().toCompact())
             }
 
@@ -252,7 +239,8 @@ internal object SubscriptionRefresh {
         SubscriptionRouteRebind.rebind(gid, removed, snapshot.routeNames)
         // The subscription's own order replaced the group's above.
         if (disturbed.isNotEmpty() || ProfileManager.memberIds(gid) != snapshot.membersBefore) GroupSort.resortLater(gid)
-        if (options.effectiveSortRule == ServerSortRule.NAME) GroupSort.sortProfiles(gid, GroupSortAction(GroupSortMethod.BY_NAME))
+        // Vitamin 1, 2, 3...: the servers are named by their position before the lists hear that the group changed.
+        SubscriptionRenamer.rename(gid)
         // Stamped only once the update went through, so an interrupted one is retried instead of counting as fresh.
         if (!urlChanged(gid, url)) {
             SagerDatabase.groupDao.setSubscriptionInfo(gid, System.currentTimeMillis() / 1000, metadata)
@@ -503,6 +491,8 @@ internal object SubscriptionRefresh {
             Logs.i("<<<<<<<< $heading${result.report}")
             SubscriptionQueue.report(gid, heading.removeSuffix(":"), result.report.trim(), false)
         }
+        // Servers may have gone and the rest may have been sorted: the names follow the positions they have now.
+        SubscriptionRenamer.rename(gid)
         SubscriptionQueue.groupChanged(gid, result.deleted)
     }
 
@@ -539,19 +529,17 @@ internal object SubscriptionRefresh {
     private fun parse(body: String): ProfileImport.Result =
         ProfileImport.parse(body, SettingsMapper.xrayVlessPreference(), SettingsMapper.buildContext())
 
-    /** The stored JSON of a type this build cannot parse is kept as is (re-exporting would drop its fields). */
-    private fun contentKey(profile: ProxyEntity): String = SubscriptionReconcile.contentKey(
-        if (profile.outbound.invalid) profile.outboundJson else profile.outbound.exportToJson().toCompact()
-    )
+    /**
+     * The stored JSON itself, which is the compact ExportToJson the arrivals are compared with: a server renamed by
+     * its position (SubscriptionRenamer) keeps the JSON the provider sent and is still known to the diff.
+     */
+    private fun contentKey(profile: ProxyEntity): String = SubscriptionReconcile.contentKey(profile.outboundJson)
 
     private fun identityKey(profile: ProxyEntity): String =
         subscriptionIdentityKey(profile.outbound)
 
-    private fun subscriptionIdentityKey(outbound: Outbound): String = SubscriptionReconcile.identityKey(
-        outbound.type,
-        if (outbound is tkm.vitamin.vpn.outbound.types.Qwdtt) NativeHashPolicy.subscriptionIdentity(outbound)
-        else outbound.exportIdentity().toCompact()
-    )
+    private fun subscriptionIdentityKey(outbound: Outbound): String =
+        SubscriptionReconcile.identityKey(outbound.type, outbound.exportIdentity().toCompact())
 
     /**
      * ImportSink (GroupUpdater.cpp:112-154): inserts in chunks, claiming old ids by identical content first. Against a
@@ -570,10 +558,6 @@ internal object SubscriptionRefresh {
         private val pending = ArrayList<Outbound>()
 
         suspend fun add(outbound: Outbound) {
-            if(outbound is tkm.vitamin.vpn.outbound.types.Qwdtt && !outbound.deviceIdProvided) {
-                outbound.deviceId=NativeHashPolicy.defaultDeviceId(DeviceDetails.get().hwid)
-                outbound.deviceIdProvided=true
-            }
             val entry = NewEntry(outbound.displayTypeAndName())
             if (index != null) {
                 entry.content = SubscriptionReconcile.contentKey(outbound.exportToJson().toCompact())

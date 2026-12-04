@@ -13,14 +13,11 @@ object CarrierPool {
         val closed=CompletableDeferred<Unit>()
         val listeners=java.util.concurrent.CopyOnWriteArrayList<Listener>()
         @Volatile var stage:NativeConnectionStage?=null
-        @Volatile var workers:Pair<Int,Int>?=null
-        fun status(value:NativeConnectionStage) { stage=value;listeners.forEach { runCatching { it.onStatus(value) } } }
-        fun workers(active:Int,total:Int) { workers=active to total;listeners.forEach { runCatching { it.onWorkers(active,total) } } }
+            fun status(value:NativeConnectionStage) { stage=value;listeners.forEach { runCatching { it.onStatus(value) } } }
     }
-    private class Listener(val onStatus:(NativeConnectionStage)->Unit,val onWorkers:(Int,Int)->Unit)
+    private class Listener(val onStatus:(NativeConnectionStage)->Unit)
     private class Acquisition(val entry:Entry?=null,val owner:Boolean=false,val wait:CompletableDeferred<Unit>?=null)
     private val entries=mutableMapOf<String,Entry>()
-    private val probeStartup=NativeProbeStartupGate()
     fun activePlan(key:String):CarrierPlan?=synchronized(entries) { entries[key]?.takeUnless { it.closing }?.plan }
     fun isActive(plan:CarrierPlan)=synchronized(entries) { entries[plan.key]?.let { !it.closing && it.plan===plan }==true }
     fun recoveryFailure(plan:CarrierPlan):Pair<String,Boolean>?=synchronized(entries) {
@@ -30,21 +27,9 @@ object CarrierPool {
         private val closed=AtomicBoolean()
         override fun close() { if(closed.compareAndSet(false,true)) release() }
     }
-    suspend fun acquire(plan:CarrierPlan, interactive: Boolean=true,latencyProbe:Boolean=!interactive,
-        onStatus:(NativeConnectionStage)->Unit={},onWorkers:(Int,Int)->Unit={ _,_ -> }):Lease {
-        if(!interactive && plan.kind in listOf(CarrierKind.QWDTT,CarrierKind.CSQTT,CarrierKind.MRTT,CarrierKind.WDTTPLUS,CarrierKind.FREETURN,CarrierKind.FREETURN_TCP) && activePlan(plan.key)==null) {
-            // Do not publish a queued test entry: a user connection must not wait behind it.
-            var lease:Lease?=null
-            try {
-                return probeStartup.prepare { acquireNow(plan,interactive,latencyProbe,onStatus,onWorkers).also { lease=it } }
-            } catch(error:Throwable) {
-                // Timeout/cancellation can win after acquisition but before withTimeout returns.
-                lease?.close()
-                throw error
-            }
-        }
-        return acquireNow(plan,interactive,latencyProbe,onStatus,onWorkers)
-    }
+    suspend fun acquire(plan:CarrierPlan, interactive:Boolean=true,latencyProbe:Boolean=!interactive,
+        onStatus:(NativeConnectionStage)->Unit={}):Lease =
+        acquireNow(plan,interactive,latencyProbe,onStatus)
     private suspend fun takeEntry(plan:CarrierPlan,interactive:Boolean,latencyProbe:Boolean):Acquisition {
         while(true) {
             val choice=synchronized(entries) {
@@ -69,14 +54,14 @@ object CarrierPool {
             return choice
         }
     }
-    private suspend fun acquireNow(plan:CarrierPlan,interactive:Boolean,latencyProbe:Boolean,onStatus:(NativeConnectionStage)->Unit,onWorkers:(Int,Int)->Unit):Lease {
+    private suspend fun acquireNow(plan:CarrierPlan,interactive:Boolean,latencyProbe:Boolean,onStatus:(NativeConnectionStage)->Unit):Lease {
         val acquisition=takeEntry(plan,interactive,latencyProbe)
         val entry=acquisition.entry!!
         val owner=acquisition.owner
-        val listener=Listener(onStatus,onWorkers)
+        val listener=Listener(onStatus)
         entry.listeners.add(listener)
         // A lease that joins a running session starts from what it already reported.
-        if(!owner) { entry.stage?.let { runCatching { onStatus(it) } };entry.workers?.let { (active,total) -> runCatching { onWorkers(active,total) } } }
+        if(!owner) entry.stage?.let { runCatching { onStatus(it) } }
         fun release() {
             entry.listeners.remove(listener)
             val last=synchronized(entries) {
@@ -100,10 +85,9 @@ object CarrierPool {
             if(owner) {
                 val context=tkm.vitamin.vpn.ktx.app
                 try {
-                    val privateJson=NativeSessionPolicy.probeConfig(plan.kind,plan.privateJson,interactive,latencyProbe)
                     val started=CarrierProcess.start(plan.kind,java.io.File(context.applicationInfo.nativeLibraryDir),
                         java.io.File(context.cacheDir,"carriers"),android.os.Build.VERSION.SDK_INT,
-                        privateJson,plan.port,plan.credentials,allowInteractions=interactive,onStatus=entry::status,onWorkers=entry::workers,
+                        plan.privateJson,plan.port,plan.credentials,allowInteractions=interactive,onStatus=entry::status,
                         onCreated={ process -> synchronized(entries) { entry.process=process } })
                     synchronized(entries) { entry.process=started }
                     entry.ready.complete(started)

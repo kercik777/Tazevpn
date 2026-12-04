@@ -274,7 +274,7 @@ internal abstract class LatencySweep(protected val session: TestSession) {
         try {
             val buildStarted = System.nanoTime()
             val generated = try {
-                // A native profile with automatic hashes fetches them from VK while building; a stop must interrupt that.
+                // A native profile starts its client while building; a stop must interrupt that.
                 runInterruptible(Dispatchers.IO) { CoreConfigs.buildTest(ids, ports) }
             } catch (e: CancellationException) {
                 throw e
@@ -330,18 +330,11 @@ internal abstract class LatencySweep(protected val session: TestSession) {
             return null
         }
         try {
-            val status=if(session.kind==TestSpec.KIND_URL && probe.carrierPlans.isNotEmpty())
-                tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Writer(probe.profileIds.first(),testing=true) else null
-            try {
-            status?.update(tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.PREPARING)
-            // CSQTT must obtain its tunnel config before the short HTTP latency deadline starts.
             // CarrierProcess owns the startup deadline; coroutine cancellation still stops preparation.
             withPreparedTransports(probe.carrierPlans,{ plan -> tkm.vitamin.vpn.bg.carrier.CarrierPool.acquire(plan,
-                session.interactive && session.kind!=TestSpec.KIND_URL,onStatus={ status?.update(it) }).closedInBackground() }) {
-                status?.update(tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CONNECTED)
+                session.interactive && session.kind!=TestSpec.KIND_URL).closedInBackground() }) {
                 measure(probe, batch, emit)
             }
-            } finally { status?.close() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -27,8 +27,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus
-import tkm.vitamin.vpn.bg.carrier.NativeConnectionStage
 import tkm.vitamin.vpn.bg.carrier.CarrierPool
 
 abstract class BoxInstance(
@@ -40,7 +38,6 @@ abstract class BoxInstance(
     lateinit var box: Instance
 
     private val carrierProcesses = mutableListOf<tkm.vitamin.vpn.bg.carrier.CarrierPool.Lease>()
-    private var nativeStatus:NativeConnectionStatus.Writer?=null
     private var nativeWatchdog:Job?=null
     private var selectorCarrierJob: Job? = null
     private var wakeCheck:Job?=null
@@ -114,13 +111,7 @@ abstract class BoxInstance(
         }
         try {
             val requiredCarriers = config.carrierPlans.filterNot { it.key in config.optionalCarrierKeys }
-            if(requiredCarriers.any { it.kind in listOf(tkm.vitamin.vpn.bg.carrier.CarrierKind.QWDTT,tkm.vitamin.vpn.bg.carrier.CarrierKind.CSQTT,tkm.vitamin.vpn.bg.carrier.CarrierKind.MRTT,tkm.vitamin.vpn.bg.carrier.CarrierKind.WDTTPLUS,tkm.vitamin.vpn.bg.carrier.CarrierKind.FREETURN,tkm.vitamin.vpn.bg.carrier.CarrierKind.FREETURN_TCP) }) {
-                nativeStatus=NativeConnectionStatus.Writer(profile.id).also { it.update(NativeConnectionStage.PREPARING) }
-            }
-            for(plan in requiredCarriers) {
-                carrierProcesses.add(CarrierPool.acquire(plan,onStatus={ nativeStatus?.update(it) },onWorkers={ active,total -> nativeStatus?.updateWorkers(active,total) }))
-            }
-            nativeStatus?.update(NativeConnectionStage.CONNECTED)
+            for(plan in requiredCarriers) carrierProcesses.add(CarrierPool.acquire(plan))
             loadConfig()
         } catch(error:Throwable) {
             carrierProcesses.asReversed().forEach { it.close() };carrierProcesses.clear()
@@ -170,24 +161,6 @@ abstract class BoxInstance(
         ))
         startSelectorCarriers()
         if(config.carrierPlans.isNotEmpty()) holdLocks()
-        if(nativeStatus!=null) nativeWatchdog=CoroutineScope(Dispatchers.IO).launch {
-            while(isActive) {
-                delay(1000)
-                val failure=config.carrierPlans.firstNotNullOfOrNull {
-                    if (it.key in config.optionalCarrierKeys) null else CarrierPool.recoveryFailure(it)
-                } ?: continue
-                nativeStatus?.update(NativeConnectionStage.RECONNECTING)
-                if(!failure.second) delay(2_000)
-                withContext(Dispatchers.Main) {
-                    val service=DataStore.baseService
-                    if(service!=null && service.data.proxy===this@BoxInstance && service.data.state==tkm.vitamin.vpn.bg.BaseService.State.Connected) {
-                        if(failure.second) service.stopRunner(msg=failure.first)
-                        else { Logs.i("Native transport watchdog: reconnecting");tkm.vitamin.vpn.SagerNet.reloadService() }
-                    }
-                }
-                break
-            }
-        }
         if (deferRuleSets) DeferredRuleSets.afterStart(box, config.coreConfig)
     }
 
@@ -215,13 +188,13 @@ abstract class BoxInstance(
     }
 
     /**
-     * Sleep kills the sockets of native transports (qWDTT, CSQTT, DNS tunnels...) while their clients may still report
-     * live workers, so the watchdog never fires: after a wake, test the connection and reconnect when it stays dead.
+     * Sleep kills the sockets of native transports (DNS tunnels, OpenFlux...) while their clients may still look alive:
+     * after a wake, test the connection and reconnect when it stays dead.
      */
     fun checkAfterWake() {
-        if(!isInitialized() || (config.carrierPlans.none { !it.kind.isFreeTurn } && config.xrayConfig == null && config.xrayFullConfigs.isEmpty()) || wakeCheck?.isActive==true) return
+        if(!isInitialized() || (config.carrierPlans.isEmpty() && config.xrayConfig == null && config.xrayFullConfigs.isEmpty()) || wakeCheck?.isActive==true) return
         wakeCheck=CoroutineScope(Dispatchers.IO).launch {
-            // As the original qWDTT: test only once the phone's own network is validated again, up to 20 s.
+            // Test only once the phone's own network is validated again, up to 20 s.
             delay(2_000)
             val deadline=android.os.SystemClock.elapsedRealtime()+20_000
             while(!underlyingValidated() && android.os.SystemClock.elapsedRealtime()<deadline) delay(500)
@@ -249,8 +222,8 @@ abstract class BoxInstance(
     }==true
 
     /**
-     * The original qWDTT and CSQTT apps hold the CPU and Wi-Fi awake for the whole tunnel: without it the phone's sleep
-     * stops their keepalives and the TURN/DNS sessions expire, so after an unlock nothing is left to resume.
+     * A native tunnel holds the CPU and Wi-Fi awake for its whole length: without it the phone's sleep
+     * stops its keepalives and the sessions expire, so after an unlock nothing is left to resume.
      */
     @Suppress("DEPRECATION")
     private fun holdLocks() {

@@ -2,7 +2,7 @@
 
 Android-клиент VPN на ядрах sing-box и Xray. Производная работа от открытых Android-клиентов SagerNet, NekoBoxForAndroid, ThroneForAndroid и RawlineMobile; распространяется по GPL-3.0 (см. [LICENSE](LICENSE) и [AUTHORS](AUTHORS)).
 
-Помимо стандартных протоколов sing-box и Xray поддерживает MRTT, qWDTT, CSQTT, WDTT Plus, FreeTurn, olcRTC, OpenFlux, DNSTT, VayDNS, SlipStream, MasterDNS, CottenDNS, Soar, S3 Bypass и обфускацию WireGuard (wg-obfuscator, Phobos, wgobfs) - с подписками, тестом пинга и раздельной маршрутизацией.
+Помимо стандартных протоколов sing-box и Xray поддерживает olcRTC, OpenFlux, OpenFlux Key, DNSTT, VayDNS, SlipStream, MasterDNS, CottenDNS, Soar, S3 Bypass и обфускацию WireGuard (wg-obfuscator, Phobos, wgobfs) - с подписками, тестом пинга и раздельной маршрутизацией.
 
 ## Подписка и активация
 
@@ -41,9 +41,9 @@ Android-клиент VPN на ядрах sing-box и Xray. Производна�
 
 ## Что убрано
 
-Деплой протоколов и управление собственными серверами (WDTT Panel, SSH, клиенты, резервные копии) удалены из приложения.
+Деплой протоколов и управление собственными серверами (панель деплоя, SSH, клиенты, резервные копии) удалены из приложения.
 
-Привязка аккаунта VK и вход в MAX удалены вместе с пунктом «VK и MAX» в настройках: вход через OAuth, обмен токенов и автоматическое получение хешей звонков. Сами профили MRTT, qWDTT, CSQTT и WDTT Plus остались, но хеши звонков и токен указываются в самом профиле; профиль, который ждал их от аккаунта, не запустится, пока их не указать. Ссылки `mrtt://` с параметром `max` больше не принимаются.
+Привязка аккаунта VK и вход в MAX удалены вместе с пунктом «VK и MAX» в настройках. Протоколы MRTT, qWDTT, CSQTT, WDTT Plus и FreeTurn удалены полностью: типы профилей, ссылки, нативные клиенты, проверка хешей звонков и токен. Остались olcRTC, OpenFlux и OpenFlux Key с проверкой Яндекса.
 
 На главном экране скрыты заголовок подписки, чип с её названием и кнопка «+»; действия подписки (обновить, тест, поиск, меню группы) - в быстром меню. Полоса трафика показывается, только если сервер подписки прислал квоту. Скрытое не удалено: за это отвечают константы `MobileHomeLayout.SHOW_GROUP_HEADER`, `SHOW_GROUP_CHIP` и `SHOW_ADD` в `ui/MobileLayoutEditorActivity.kt`.
 
@@ -73,7 +73,7 @@ Android-клиент VPN на ядрах sing-box и Xray. Производна�
 | QUIC | Hysteria, Hysteria2, TUIC, MASQUE |
 | VPN | WireGuard, AmneziaWG, OpenVPN, OpenConnect, SSTP |
 | Другие прокси | ShadowTLS, NaïveProxy, AnyTLS, Mieru, Snell, Juicity, TrustTunnel |
-| VK и WebRTC | MRTT, qWDTT, CSQTT, WDTT Plus, FreeTurn, olcRTC, OpenFlux |
+| WebRTC | olcRTC, OpenFlux, OpenFlux Key |
 | DNS-туннели | DNSTT, VayDNS, SlipStream, MasterDNS (и StormDNS), CottenDNS, Soar |
 | Обфускация WireGuard | wg-obfuscator (маскировка STUN и MEDIA под видеозвонок), Phobos (STUN, MEDIA, TLS, режим SOCKS5), wgobfs |
 | S3-хранилище | S3 Bypass |
@@ -82,7 +82,7 @@ Android-клиент VPN на ядрах sing-box и Xray. Производна�
 
 ## Как добавить профиль
 
-Серверы приходят из встроенной подписки; кнопка «+» на главном экране скрыта. В коде она осталась (`MobileHomeLayout.SHOW_ADD`) и добавляет профиль из буфера обмена, по QR-коду, из файла или вручную. Профили попадают в текущую группу; ссылка на подписку не добавляется. Понимает ссылки всех перечисленных протоколов - в том числе `mrtt://`, `freeturn://`, `qwdtt://`, `csqtt://`, `olcrtc://`, `openflux://`, `dnst://`, `slipnet://`, `masterdns://`, `stormdns://`, `cottendns://`, `soar://` и `phobos://`, - а также JSON-конфиги sing-box и Xray (S3 Bypass импортируется из Xray-конфига с outbound `fedarisha`). Обфускатор WireGuard и ключ Phobos задаются и вручную, в редакторе профиля.
+Серверы приходят из встроенной подписки; кнопка «+» на главном экране скрыта. В коде она осталась (`MobileHomeLayout.SHOW_ADD`) и добавляет профиль из буфера обмена, по QR-коду, из файла или вручную. Профили попадают в текущую группу; ссылка на подписку не добавляется. Понимает ссылки всех перечисленных протоколов - в том числе `olcrtc://`, `openflux://`, `dnst://`, `slipnet://`, `masterdns://`, `stormdns://`, `cottendns://`, `soar://` и `phobos://`, - а также JSON-конфиги sing-box и Xray (S3 Bypass импортируется из Xray-конфига с outbound `fedarisha`). Обфускатор WireGuard и ключ Phobos задаются и вручную, в редакторе профиля.
 
 ## Лицензия
 
@@ -92,7 +92,7 @@ Android-клиент VPN на ядрах sing-box и Xray. Производна�
 
 - Ядра: [SagerNet/sing-box](https://github.com/SagerNet/sing-box), [XTLS/Xray-core](https://github.com/XTLS/Xray-core), [RawlineCore](https://github.com/ttrroyy/Rawline)
 - Основа клиента: [ThroneForAndroid](https://github.com/throneproj/ThroneForAndroid), [NekoBoxForAndroid](https://github.com/MatsuriDayo/NekoBoxForAndroid), [SagerNet](https://github.com/SagerNet/SagerNet)
-- VK и WebRTC: [MRTT](https://github.com/ttrroyy/mrtt), [proxy-turn-vk-android](https://github.com/SpaceNeuroX/proxy-turn-vk-android), [amurcanov/csqtt](https://github.com/amurcanov/csqtt), [WDTT Plus](https://github.com/Ivan4537/WDTT-Plus), [free-turn-proxy](https://github.com/hackdiaz-dev/free-turn-proxy), [olcRTC](https://github.com/openlibrecommunity/olcrtc), [OpenFlux](https://github.com/p1neappleXpress/OpenFlux), [openflux-server](https://github.com/wlruscfd/openflux-server)
+- WebRTC: [olcRTC](https://github.com/openlibrecommunity/olcrtc), [OpenFlux](https://github.com/p1neappleXpress/OpenFlux), [openflux-server](https://github.com/wlruscfd/openflux-server)
 - DNS-туннели: [dnstt](https://www.bamsoftware.com/software/dnstt/), [VayDNS](https://github.com/net2share/vaydns), [slipstream-rust](https://github.com/Mygod/slipstream-rust), [MasterDnsVPN](https://github.com/masterking32/MasterDnsVPN), [CottenDNS](https://github.com/TaJirax/cottenDNS), [Soar](https://github.com/getlantern/soar), [dnst-url-spec](https://github.com/net2share/dnst-url-spec), [SlipNet](https://github.com/anonvector/SlipNet), [WhiteDNS](https://github.com/WhiteDNS/WhiteDNS-Android)
 - S3 Bypass и TrustTunnel: [s3-bypass](https://github.com/SpaceNeuroX/s3-bypass), [Xray-core-fedarisha](https://github.com/Fedarisha/Xray-core-fedarisha), [sing-trusttunnel](https://github.com/xchacha20-poly1305/sing-trusttunnel), [TrustTunnelClient](https://github.com/TrustTunnel/TrustTunnelClient)
 - SSTP: [SwiftSSTP](https://github.com/alichdrdzn/swiftsstp)

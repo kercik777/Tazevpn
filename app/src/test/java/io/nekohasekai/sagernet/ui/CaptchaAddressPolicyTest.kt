@@ -4,14 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CaptchaAddressPolicyTest {
-    @Test fun freeTurnAcceptsBothLocalPresenterNamesAndRejectsOtherOrigins() {
-        for (address in listOf("http://localhost:8765/captcha?token=fixture", "http://127.0.0.1:8765/")) assertTrue(address, CaptchaAddressPolicy.allowedFreeTurn(address))
-        for (address in listOf("http://localhost.evil.test:8765/", "http://127.0.0.1.evil.test:8765/", "http://user@localhost:8765/", "http://localhost:0/", "http://localhost:65536/", "https://localhost:8765/", "file:///data/private")) assertFalse(address, CaptchaAddressPolicy.allowedFreeTurn(address))
-    }
-    @Test fun acceptsProviderHttpsAddresses() {
-        for(address in listOf("https://vk.com/captcha?session=fixture","https://id.vk.ru/captcha","https://ok.ru/captcha","https://captcha.okcdn.ru:443/check")) assertTrue(address,CaptchaAddressPolicy.allowed(address))
+    @Test fun acceptsTheProvidersHttpsAddresses() {
+        for(address in listOf("https://captcha.yandex.ru/","https://yandex.ru/captcha?session=fixture","https://passport.yandex.ru/auth",
+            "https://id.yandex.ru/","https://ya.ru/","https://mail.ru/","https://disk.yandex.ru/","https://docs.yandex.ru/d/A")) assertTrue(address,CaptchaAddressPolicy.allowedOpenFlux(address))
     }
     @Test fun rejectsOtherOriginsAndLocalResources() {
-        for(address in listOf("about:blank","file:///data/private","http://vk.com/captcha","https://vk.com.evil.test/","https://evilvk.com/","https://vk.com@evil.test/","https://user@vk.com/","https://vk.com:8080/","https://127.0.0.1/","javascript:alert(1)","https://vk%2ecom/","not a URL")) assertFalse(address,CaptchaAddressPolicy.allowed(address))
+        for(address in listOf("about:blank","file:///data/private","http://yandex.ru/captcha","https://yandex.ru.evil.test/","https://evilyandex.ru/",
+            "https://yandex.ru@evil.test/","https://user@yandex.ru/","https://yandex.ru:8080/","https://127.0.0.1/","http://localhost:8765/",
+            "javascript:alert(1)","https://yandex%2eru/","not a URL")) assertFalse(address,CaptchaAddressPolicy.allowedOpenFlux(address))
+    }
+    @Test fun aCheckpointIsStillTheCheckAndNotTheDocumentBehindIt() {
+        for(address in listOf("https://captcha.yandex.ru/","https://yandex.ru/showcaptcha?key=a","https://passport.yandex.ru/auth","https://yandex.ru/captcha/x"))
+            assertTrue(address,CaptchaAddressPolicy.openFluxCheckpoint(address))
+        for(address in listOf("https://disk.yandex.ru/d/A","https://docs.yandex.ru/document/d/A","https://boards.yandex.ru/whiteboard/?hash=a"))
+            assertFalse(address,CaptchaAddressPolicy.openFluxCheckpoint(address))
     }
 }

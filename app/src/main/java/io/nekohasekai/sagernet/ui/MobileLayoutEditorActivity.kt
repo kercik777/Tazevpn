@@ -40,9 +40,6 @@ object MobileHomeLayout {
     var tilesNearList: Boolean
         get() = store.getBoolean("qmobileTilesNearList", false)
         set(value) = store.putBoolean("qmobileTilesNearList", value)
-    var extendedTiles: Boolean
-        get() = store.getString("qmobileNewTiles") == "on"
-        set(value) = store.putString("qmobileNewTiles", if (value) "on" else "off")
     var controlBottom: Boolean
         get() = store.getString("qmobileControlPosition") == "bottom"
         set(value) = store.putString("qmobileControlPosition", position(value))
@@ -97,11 +94,7 @@ object MobileHomeLayout {
         return if (proxySwitchFirst) modes.asReversed() else modes
     }
 
-    /** The quick tiles of the tile bar, by id; the settings tile always stays. */
-    val QUICK_TILES = listOf("mode", "route", "groups")
-    var hiddenTiles: Set<String>
-        get() = store.getString("qmobileHiddenTiles").orEmpty().split(',').filter { it in QUICK_TILES }.toSet()
-        set(value) = store.putString("qmobileHiddenTiles", QUICK_TILES.filter { it in value }.joinToString(","))
+    /** The height of the home screen's four buttons: refresh, latency test, the menu and settings. */
     fun tileSize() = if (compactTiles) 40 else 48
 
     /**

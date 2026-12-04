@@ -7,6 +7,15 @@
     <string name="qmobile_subscriptions">Настройки подписок</string>
     <string name="qmobile_backup">Резервное копирование и восстановление</string>
     <string name="qmobile_updates">Обновления</string>
+    <string name="qmobile_updates_installed">Установлена версия %1$s (%2$d)</string>
+    <string name="qmobile_updates_check">Проверить обновления</string>
+    <string name="qmobile_updates_checking">Проверка…</string>
+    <string name="qmobile_updates_latest">У вас последняя версия</string>
+    <string name="qmobile_updates_none">Новых версий пока нет</string>
+    <string name="qmobile_updates_available">Доступна версия %1$s</string>
+    <string name="qmobile_updates_download">Скачать</string>
+    <string name="qmobile_updates_failed">Не удалось проверить обновления</string>
+    <string name="qmobile_subscription_updated">Обновлено: %1$s</string>
 <string name="qmobile_mtu_manual">Ввести вручную</string>
 <string name="qmobile_mtu_range">Введите значение от 1000 до 10000</string>
 </resources>

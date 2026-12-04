@@ -1869,9 +1869,6 @@
     <string name="provider_routing_proxy_ips">Proxied IPs</string>
     <string name="provider_routing_block_sites">Blocked domains</string>
     <string name="provider_routing_block_ips">Blocked IPs</string>
-    <string name="qmobile_native_authorizing">Authorization…</string>
-    <string name="qmobile_native_captcha">Confirmation…</string>
-    <string name="qmobile_native_waiting">Waiting…</string>
     <string name="qmobile_reconnecting">Reconnecting…</string>
     <string name="wg_obfs_settings">Obfuscation</string>
     <string name="wg_obfs_type">Obfuscator</string>

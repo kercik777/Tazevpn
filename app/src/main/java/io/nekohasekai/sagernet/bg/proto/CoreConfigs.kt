@@ -150,11 +150,6 @@ object CoreConfigs {
             }
         }
         var context = SettingsMapper.buildContext(dns)
-        if (tkm.vitamin.vpn.outbound.config.TransportIpPolicy.ipv4Only(profile.outbound, profiles)) {
-            settings = tkm.vitamin.vpn.outbound.config.TransportIpPolicy.settings(settings)
-            context = tkm.vitamin.vpn.outbound.config.TransportIpPolicy.context(context)
-            moe.matsuri.nb4a.utils.CoreLog.write("[Info] ${profile.outbound.displayType()} uses IPv4-only tunnel and DNS; saved IPv6 preference is unchanged")
-        }
         moe.matsuri.nb4a.utils.CoreLog.write("[Info] "+DnsDiagnostics.summary(settings,providerRouting!=null))
         val generated = ConfigGenerator(profiles, settings, context, routing).build(profile.id, landing, front, ports, groupName)
         if (!generated.ok) error(generated.error ?: "config generation failed")

@@ -44,8 +44,6 @@ class UnifiedJsonImportTest {
 
     @Test fun nativeTransportsDoNotHideOtherProfilesInMixedArrays() {
         val native=listOf(
-            """{"type":"qwdtt","server":"192.0.2.1","password":"test","hashes":["test_hash_123456789"],"device_id":"phone"}""",
-            """{"type":"csqtt","server":"192.0.2.2","password":"test","hashes":["test_hash_123456789"],"device_id":"phone"}""",
             """{"type":"openflux","secret":"01234567890123456789","transports":[{"type":"direct","dial":"192.0.2.3:443"}]}""",
             """{"type":"olcrtc","room":"https://meet.example.org/room","key":"${"a".repeat(64)}","device_id":"phone"}"""
         )
@@ -53,7 +51,7 @@ class UnifiedJsonImportTest {
             """{"protocol":"hysteria","settings":{"address":"example.org","port":443,"version":2}}"""
         val body="[${all.joinToString(",")}]"
         val expected=ProfileImport.parse(body)
-        assertEquals(expected.messages.toString(),6,expected.outbounds.size)
+        assertEquals(expected.messages.toString(),4,expected.outbounds.size)
         for(input in listOf(body,"""{"version":2,"servers":$body}""","""{"profiles":$body}""","json://#"+Base64Strict.encode(body,urlSafe=true,padding=false),
             "rawline://add/"+Base64Strict.encode(body,urlSafe=true,padding=false))) {
             val result=ProfileImport.parse(input)

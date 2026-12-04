@@ -20,7 +20,7 @@ internal object CarrierUiRequests {
             val lock=access.channel.lock()
             try { block() } finally { lock.release() }
         }
-    fun post(id: String,url: String,turn: Boolean=false,onlyIfIdle: Boolean=false,automatic: Boolean=false,client: String="qwdtt"): Boolean {
+    fun post(id: String,url: String,onlyIfIdle: Boolean=false,automatic: Boolean=false,client: String="openflux"): Boolean {
         var previousId: String? = null
         val posted = locked {
             val previous=runCatching { JSONObject(String(file().readFully(),Charsets.UTF_8)) }.getOrNull()
@@ -28,7 +28,7 @@ internal object CarrierUiRequests {
                 if(onlyIfIdle) return@locked false
                 previousId=previous.optString("id").takeIf { it.isNotEmpty() && it!=id }
             }
-            val json=JSONObject().put("id",id).put("url",url).put("turn",turn).put("automatic",automatic).put("client",client)
+            val json=JSONObject().put("id",id).put("url",url).put("automatic",automatic).put("client",client)
                 .put("ownerPid",android.os.Process.myPid())
                 .put("expires",System.currentTimeMillis()+if(automatic) NativeCaptchaPolicy.automaticTimeout(client) else 5*60_000L)
             val store=file();val out=store.startWrite()
@@ -78,9 +78,8 @@ internal object CarrierUiRequests {
         }
         Intent(app.packageName+".CAPTCHA_REQUEST").setPackage(app.packageName)
             .putExtra("id",json.getString("id")).putExtra("url",json.getString("url"))
-            .putExtra("turn",json.optBoolean("turn"))
             .putExtra("automatic",json.optBoolean("automatic"))
-            .putExtra("client",json.optString("client","qwdtt"))
+            .putExtra("client",json.optString("client","openflux"))
     }.getOrNull() }
     fun clear(id: String) {
         // Called while a request finishes on any thread; a failed lock must never end the VPN process.

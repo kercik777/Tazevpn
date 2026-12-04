@@ -1,6 +1,5 @@
 package tkm.vitamin.vpn.bg.carrier
 
-import tkm.vitamin.vpn.outbound.types.Qwdtt
 import tkm.vitamin.vpn.outbound.types.Socks
 import java.net.ServerSocket
 import java.net.DatagramSocket
@@ -17,17 +16,16 @@ class CarrierPlan private constructor(
         it.username=credentials.username;it.password=credentials.password
     }
     companion object {
-        /** The profile as it is launched: its own hashes and token, no account behind it. */
-        fun qwdtt(profileId:Long, profile:NativeCarrier):CarrierPlan {
+        /** The profile as it is launched. */
+        fun of(profileId:Long, profile:NativeCarrier):CarrierPlan {
             val identity=(profile as tkm.vitamin.vpn.outbound.Outbound).exportToJson().also { it.remove("name");it.remove("tag") }.toCompact()
             val key=java.security.MessageDigest.getInstance("SHA-256").digest(identity.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
             CarrierPool.activePlan(key)?.let { return it }
-            val runtimeProfile = if(profile is Qwdtt) NativeHashPolicy.runtimeProfile(profile) else profile
             val loopback=InetAddress.getByName("127.0.0.1")
             val credentials=CarrierBridgeCredentials.fresh()
             return ServerSocket(0,1,loopback).use { tcp -> DatagramSocket(0,loopback).use { udp ->
                 CarrierPlan(profileId,profile.carrierKind,tcp.localPort,key,profile.isTcpOnlyBridge,credentials,
-                    runtimeProfile.privateConfig(tcp.localPort,udp.localPort,credentials).toCompact())
+                    profile.privateConfig(tcp.localPort,udp.localPort,credentials).toCompact())
             } }
         }
     }

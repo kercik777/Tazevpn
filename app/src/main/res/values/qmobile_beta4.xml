@@ -7,6 +7,15 @@
     <string name="qmobile_subscriptions">Subscription settings</string>
     <string name="qmobile_backup">Backup and restore</string>
     <string name="qmobile_updates">Updates</string>
+    <string name="qmobile_updates_installed">Installed version %1$s (%2$d)</string>
+    <string name="qmobile_updates_check">Check for updates</string>
+    <string name="qmobile_updates_checking">Checking…</string>
+    <string name="qmobile_updates_latest">You have the latest version</string>
+    <string name="qmobile_updates_none">No new versions yet</string>
+    <string name="qmobile_updates_available">Version %1$s is available</string>
+    <string name="qmobile_updates_download">Download</string>
+    <string name="qmobile_updates_failed">Could not check for updates</string>
+    <string name="qmobile_subscription_updated">Updated: %1$s</string>
 <string name="qmobile_mtu_manual">Enter manually</string>
 <string name="qmobile_mtu_range">Enter a value from 1000 to 10000</string>
 </resources>

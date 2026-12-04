@@ -6,7 +6,6 @@ import tkm.vitamin.vpn.outbound.json.JsonObject
 import tkm.vitamin.vpn.outbound.json.jsonObjectOf
 import tkm.vitamin.vpn.outbound.types.OpenConnect
 import tkm.vitamin.vpn.outbound.types.Socks
-import tkm.vitamin.vpn.outbound.types.Qwdtt
 import tkm.vitamin.vpn.outbound.BuildContext
 import tkm.vitamin.vpn.bg.carrier.VpnListenerPolicy
 import org.junit.Assert.*
@@ -191,27 +190,6 @@ class RemoteLanAndSharingTest {
         val mixed=JsonInput.parseObject(result.coreConfig).array("inbounds").filterIsInstance<JsonObject>().first { it.string("type")=="socks" }
         assertEquals("0.0.0.0",mixed.string("listen"))
         assertEquals(1,mixed.array("users").size)
-    }
-    @Test fun qwdttUsesRuntimeIpv4WithoutChangingGlobalPreferences() {
-        val original=GeneratorSettings(vpnMode=true,ipv6Enabled=true,remoteDnsDisableIpv6=false)
-        assertTrue(TransportIpPolicy.ipv4Only(Qwdtt(),ProfileProvider { null }))
-        assertTrue(TransportIpPolicy.ipv4Only(tkm.vitamin.vpn.outbound.types.Csqtt(),ProfileProvider { null }))
-        assertFalse(TransportIpPolicy.ipv4Only(Socks(),ProfileProvider { null }))
-        val effective=TransportIpPolicy.settings(original)
-        assertFalse(effective.ipv6Enabled)
-        assertTrue(effective.remoteDnsDisableIpv6)
-        assertEquals("ipv4_only",TransportIpPolicy.context(BuildContext()).directDomainStrategy())
-        val proxy=Socks().apply { server="192.0.2.1";serverPort=1080 }
-        val generated=ConfigGenerator(ProfileProvider { proxy },effective,TransportIpPolicy.context(BuildContext())).build(1)
-        assertNull(generated.error)
-        val config=JsonInput.parseObject(generated.coreConfig)
-        val tun=config.array("inbounds").filterIsInstance<JsonObject>().first { it.string("type")=="tun" }
-        assertEquals(1,tun.array("address").size)
-        assertTrue(config.obj("dns").array("rules").filterIsInstance<JsonObject>().any {
-            it.string("action")=="predefined" && it.array("query_type").contains("AAAA")
-        })
-        assertTrue(original.ipv6Enabled)
-        assertFalse(original.remoteDnsDisableIpv6)
     }
     @Test fun browsersFallBackFromQuicAndUnusableIpv6() {
         val proxy=Socks().apply { server="192.0.2.1";serverPort=1080 }

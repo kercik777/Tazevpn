@@ -15,11 +15,8 @@ import tkm.vitamin.vpn.outbound.types.Http
 import tkm.vitamin.vpn.outbound.types.OpenFluxKey
 import tkm.vitamin.vpn.outbound.types.S3Bypass
 import tkm.vitamin.vpn.outbound.types.Aivpn
-import tkm.vitamin.vpn.outbound.types.Freeturn
-import tkm.vitamin.vpn.outbound.types.Mrtt
 import tkm.vitamin.vpn.outbound.types.Sstp
 import tkm.vitamin.vpn.outbound.types.Ipsec
-import tkm.vitamin.vpn.outbound.types.WdttPlus
 import tkm.vitamin.vpn.outbound.types.Shadowsocks
 import tkm.vitamin.vpn.outbound.types.ShadowsocksR
 import tkm.vitamin.vpn.outbound.types.Socks
@@ -47,13 +44,13 @@ object OutboundFactory {
     /** Every factory string of OutboundFactory.cpp:35-61 (R2 Р В РІР‚в„ўР вЂ™Р’В§A). */
     @JvmField
     val ALL_TYPES: List<String> = listOf(
-        "qwdtt", "csqtt", "mrtt", "wdttplus", "freeturn", "openflux", "openfluxkey", "olcrtc", "dnstt", "vaydns", "slipstream", "masterdns", "cottendns", "soar", "s3bypass", "aivpn", "sstp", "l2tp", "ikev2", "socks", "http", "shadowsocks", "chain", "autoselector", "vmess", "trojan", "vless", "xrayvless", "hysteria",
+        "openflux", "openfluxkey", "olcrtc", "dnstt", "vaydns", "slipstream", "masterdns", "cottendns", "soar", "s3bypass", "aivpn", "sstp", "l2tp", "ikev2", "socks", "http", "shadowsocks", "chain", "autoselector", "vmess", "trojan", "vless", "xrayvless", "hysteria",
         "shadowsocksr", "tuic", "juicity", "trusttunnel", "anytls", "mieru", "snell", "shadowtls", "wireguard", "masque", "openvpn",
         "openconnect", "tailscale", "ssh", "custom", "extracore", "naive", "direct",
     )
 
     /** OutboundFactory.cpp:44 and the JSON alias of openvpn.cpp:157-158. */
-    private val TYPE_ALIASES = mapOf("wdtt" to "qwdtt", "hysteria2" to "hysteria", "openvpn-client" to "openvpn", "ssr" to "shadowsocksr")
+    private val TYPE_ALIASES = mapOf("hysteria2" to "hysteria", "openvpn-client" to "openvpn", "ssr" to "shadowsocksr")
 
     /** Not ported (tailscale) or desktop-only (extracore); always an [InvalidOutbound]. */
     @JvmField
@@ -67,7 +64,7 @@ object OutboundFactory {
         "anytls" to "AnyTls", "mieru" to "Mieru", "snell" to "Snell", "shadowtls" to "ShadowTls",
         "wireguard" to "WireGuard", "masque" to "Masque", "openvpn" to "OpenVpn", "openconnect" to "OpenConnect",
         "ssh" to "Ssh", "custom" to "Custom", "naive" to "Naive", "direct" to "Direct", "chain" to "Chain",
-        "autoselector" to "AutoSelector", "qwdtt" to "Qwdtt", "csqtt" to "Csqtt", "mrtt" to "Mrtt", "openflux" to "OpenFlux", "olcrtc" to "OlcRtc", "sstp" to "Sstp", "freeturn" to "Freeturn",
+        "autoselector" to "AutoSelector", "openflux" to "OpenFlux", "olcrtc" to "OlcRtc", "sstp" to "Sstp",
     )
 
     private const val TYPES_PACKAGE = "tkm.vitamin.vpn.outbound.types."
@@ -89,9 +86,6 @@ object OutboundFactory {
         "sstp" to { Sstp() },
         "l2tp" to { Ipsec(true) },
         "ikev2" to { Ipsec(false) },
-        "freeturn" to { Freeturn() },
-        "mrtt" to { Mrtt() },
-        "wdttplus" to { WdttPlus() },
     )
 
     private val registry = ConcurrentHashMap<String, () -> Outbound>()
@@ -157,12 +151,6 @@ object OutboundFactory {
         Protocol("sstp", listOf("sstp://"), listOf("sstp"), emptyList()),
         Protocol("l2tp", emptyList(), listOf("l2tp"), emptyList()),
         Protocol("ikev2", emptyList(), listOf("ikev2"), emptyList()),
-        Protocol("freeturn", listOf("freeturn://"), listOf("freeturn"), emptyList()),
-        Protocol("csqtt", listOf("csqtt://"), listOf("csqtt"), emptyList()),
-        Protocol("mrtt", listOf("mrtt://"), listOf("mrtt"), emptyList()),
-        // Every wdtt:// link speaks the original WDTT protocol, which WDTT Plus runs with all its workers; qwdtt:// is qWDTT.
-        Protocol("wdttplus", listOf("wdtt://"), listOf("wdttplus"), emptyList()),
-        Protocol("qwdtt", listOf("qwdtt://", "qwdtt:config"), listOf("qwdtt"), emptyList()),
         Protocol("socks", listOf("socks5://", "socks4://", "socks4a://", "socks://"), listOf("socks"), listOf("socks5")),
         Protocol("http", listOf("http://", "https://"), listOf("http"), listOf("http")),
         Protocol("shadowsocks", listOf("ss://"), listOf("shadowsocks"), listOf("ss")),
@@ -190,9 +178,9 @@ object OutboundFactory {
     /** typeForScheme (SubscriptionParser.cpp:69-76): case-sensitive prefix match. */
     @JvmStatic
     fun typeForScheme(link: String): String? {
-        // The desktop reads qWDTT and CSQTT schemes in any letter case.
+        // The desktop reads these schemes in any letter case.
         for (p in PROTOCOLS) for (scheme in p.schemes)
-            if (link.startsWith(scheme, ignoreCase = p.type in listOf("qwdtt", "csqtt", "mrtt", "wdttplus", "freeturn", "sstp", "shadowsocksr"))) return p.type
+            if (link.startsWith(scheme, ignoreCase = p.type in listOf("sstp", "shadowsocksr"))) return p.type
         return null
     }
 
@@ -306,9 +294,9 @@ object OutboundFactory {
         val outbound = if (line.startsWith("vless://") && useXrayVless(line, preference)) newByType("xrayvless")
         else if (line.startsWith("dnst://") && DnsTunnels.linkTransport(line) == "masterdns") newByType("masterdns")
         else newByType(profileType)
-        // QWDTT:// or Csqtt:// reach the model with the scheme it parses.
+        // SSTP:// reaches the model with the scheme it parses.
         val scheme = PROTOCOLS.first { it.type == profileType }.schemes.firstOrNull { line.startsWith(it, ignoreCase = true) }
-        val link = if (scheme != null && profileType in listOf("qwdtt", "csqtt", "mrtt", "wdttplus", "freeturn", "sstp")) scheme + line.substring(scheme.length) else line
+        val link = if (scheme != null && profileType == "sstp") scheme + line.substring(scheme.length) else line
         if (!outbound.parseFromLink(link)) return null
         return outbound
     }

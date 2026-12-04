@@ -36,10 +36,7 @@ internal class SpeedTestRunner(private val session: TestSession) {
     private val traffic = TrafficCredit(session.options.creditTraffic)
 
     suspend fun run(profiles: List<ProxyEntity>) {
-        val slices=if(countryOnly) {
-            val (native,regular)=profiles.partition { it.type in listOf("qwdtt","csqtt","mrtt","wdttplus","freeturn") }
-            regular.chunked(TEST_BATCH_SIZE)+native.map { listOf(it) }
-        } else profiles.chunked(1)
+        val slices=if(countryOnly) profiles.chunked(TEST_BATCH_SIZE) else profiles.chunked(1)
         for (slice in slices) {
             if (session.cancelled) break
             val excluded = session.screenXrayFullConfigs(slice)
