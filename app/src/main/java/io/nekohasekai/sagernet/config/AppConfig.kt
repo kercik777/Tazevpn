@@ -14,24 +14,11 @@ object AppConfig {
      * the same provider, each with an `enabled` flag and a `priority`. One search of the whole panel is one
      * subscription: its servers are the servers of all these links, so its settings hold for every one of them.
      *
-     * The list replaces [SUBSCRIPTION_URLS] once it is fetched, so a link added, removed or reordered there reaches
-     * the app without a new build. A version the app already has is used as it is.
+     * The list is the only place the links come from: nothing is built into the app, so a link added, removed or
+     * reordered there reaches every installation without a new build, and a build never carries a subscription of its
+     * own. The fetched list is kept with its version (see [tkm.vitamin.vpn.group.SubscriptionLinks]).
      */
     const val SUBSCRIPTION_LINKS_URL = "https://config-6nr.pages.dev/config.json"
-
-    /**
-     * The links the build carries, used until [SUBSCRIPTION_LINKS_URL] answers and whenever it cannot be reached. The
-     * order is the order of the list: the first link is the one the subscription is known by.
-     */
-    val SUBSCRIPTION_URLS = listOf(
-        "https://pozor.bond/sub/ry2627uz9cp7",
-        "https://pozor.bond/sub/h29399r90wnq",
-        "https://pozor.bond/sub/utcwry9vug6k",
-        "https://pozor.bond/sub/fdxvhj7zoh",
-        "https://pozor.bond/sub/5qsbui9cf4",
-        "https://pozor.bond/sub/6i9dnv37cudz",
-        "https://pozor.bond/sub/vzal49dpeu1f",
-    )
 
     /**
      * Where "Обновления" looks for a newer version: the latest release of the public repository, as GitHub's API

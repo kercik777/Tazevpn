@@ -19,7 +19,8 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The subscription that ships with the app. It is one subscription, created on the first start after activation, and
+ * The subscription the app keeps: the provider's, not one of the build's own. It is one subscription, created on the
+ * first start after activation as soon as the provider's list of links is known, and
  * it carries the servers of every link the provider publishes ([SubscriptionLinks]): the screen and the settings show
  * one subscription, while its list is the list of them all. It is updated when the app's own settings say so (the
  * common period, or the one its server asks for), not on every start.
@@ -80,9 +81,12 @@ object BuiltInSubscription {
         // by another link now follows it. The app is on the screen here, so a Yandex challenge may be put to the user.
         SubscriptionLinks.refresh(interactive = true)
         val id = ensure()
-        if (id <= 0) return
+        if (id <= 0) {
+            Logs.w("[Subscription] there is no subscription yet: no list of links has been fetched")
+            return
+        }
         val group = withContext(Dispatchers.IO) { GroupRepo.get(id) } ?: return
-        // A link the app brings that the list has not seen yet is fetched and merged at once.
+        // A link the list has not been merged for yet is fetched and merged at once.
         val linksChanged = DataStore.profileCacheStore.getString(KEY_LINKS) != linksSignature()
         if (!hasServers(id) || linksChanged || (!DataStore.subUpdateOnOpen && SubscriptionScheduler.isDue(group))) {
             refresh()

@@ -10,6 +10,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import tkm.vitamin.vpn.config.AppConfig
+import tkm.vitamin.vpn.database.SagerDatabase
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.ktx.appHttpClient
@@ -34,16 +35,14 @@ import java.io.File
  * ([YandexCaptchaSolver]).
  *
  * A list that cannot be fetched changes nothing: the last one that was fetched is used, and while there is none the
- * links the build carries ([AppConfig.SUBSCRIPTION_URLS]) are used.
+ * link of the subscription the app already has is used, so the app never shows a subscription of its own that the
+ * provider did not publish. Nothing is built into the app: a build without a fetched list and without a subscription
+ * has no servers at all.
  */
 object SubscriptionLinks {
 
     /** One list as it was read; [version] is the number its publisher bumps when the links change. */
-    private class Snapshot(val version: Int, val links: List<String>) {
-
-        /** The link the subscription is known by: the first one of the list. */
-        val primary get() = links.firstOrNull().orEmpty()
-    }
+    private class Snapshot(val version: Int, val links: List<String>)
 
     private const val FILE_NAME = "subscription-links.json"
     private const val KEY_VERSION = "version"
@@ -74,11 +73,22 @@ object SubscriptionLinks {
     @Volatile
     private var fetched = false
 
-    /** The links to use now: the online list the app has, or, while there is none, the ones the build carries. */
-    fun current(): List<String> = snapshot().links
+    /** The link of the subscription the app already has, when no list was fetched in this run of the app. */
+    @Volatile
+    private var adoptedLink: String? = null
+
+    /** Whether [adoptedLink] was already looked up. */
+    @Volatile
+    private var adoptedLooked = false
+
+    /**
+     * The links to use now: the online list the app has, or, while there is none, the link of the subscription the
+     * app already has - never a link of the build's own.
+     */
+    fun current(): List<String> = effective()
 
     /** The link the app's single subscription is known by; the other links are only fetched into it. */
-    fun primary(): String = snapshot().primary
+    fun primary(): String = effective().firstOrNull().orEmpty()
 
     /**
      * Whether [url] is the subscription the app creates: every other subscription URL is refused, wherever it comes
@@ -92,7 +102,7 @@ object SubscriptionLinks {
     /** Whether [url] is one of the links the app's subscription is made of. */
     fun contains(url: String?): Boolean {
         val trimmed = url?.trim().orEmpty()
-        return trimmed.isNotEmpty() && current().any { it == trimmed }
+        return trimmed.isNotEmpty() && effective().any { it == trimmed }
     }
 
     /**
@@ -204,16 +214,37 @@ object SubscriptionLinks {
         cached?.let { return it }
         synchronized(this) {
             cached?.let { return it }
-            val loaded = readCache() ?: builtIn()
+            val loaded = readCache() ?: Snapshot(0, emptyList())
             cached = loaded
             return loaded
         }
     }
 
-    private fun builtIn() = Snapshot(
-        0,
-        AppConfig.SUBSCRIPTION_URLS.map { it.trim() }.filter { it.isNotEmpty() },
-    )
+    /** The links in force: the list, or, while the app has no list, the link of the subscription it already has. */
+    private fun effective(): List<String> {
+        val links = snapshot().links
+        if (links.isNotEmpty()) return links
+        val known = adopted()
+        return if (known.isEmpty()) emptyList() else listOf(known)
+    }
+
+    /**
+     * The link of the subscription the app already has, so that the app keeps updating it when the list cannot be
+     * fetched. Looked up once per run of the app: the subscription's link does not change.
+     */
+    private fun adopted(): String {
+        adoptedLink?.let { return it }
+        if (adoptedLooked) return ""
+        // The table itself, not the repository: this is asked from the screen's thread, and reading must not create
+        // the Default group or raise a tab order on the way.
+        val found = runCatching {
+            SagerDatabase.groupDao.allGroups().firstOrNull { it.isSubscription }?.url.orEmpty().trim()
+        }.getOrNull() ?: return ""
+        adoptedLink = found
+        adoptedLooked = true
+        if (found.isNotEmpty()) Logs.i("[Subscription] no list yet, the app keeps the subscription it has")
+        return found
+    }
 
     /** Keeps [snapshot] when the app does not have it yet. */
     private fun store(snapshot: Snapshot) {

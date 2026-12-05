@@ -47,6 +47,7 @@ object YandexTranslate {
     private val PARAGRAPH_START = Regex("<p[^>]*>", RegexOption.IGNORE_CASE)
     private val ANY_TAG = Regex("<[^>]+>")
     private val NUMERIC_ENTITY = Regex("&#(x?)([0-9a-fA-F]+);")
+    private val WHITESPACE = Regex("\\s+")
 
     /** What one request answered: the page's text, or why there is none. */
     class Answer(
@@ -69,8 +70,22 @@ object YandexTranslate {
     /**
      * One request through the compact view, cookies and the pause included. Blocking: call it away from the main
      * thread.
+     *
+     * A 403 that is not a challenge is a refusal of the session as much as of the address: a stale `spravka` answers
+     * 403 on its own, so the session is dropped once and the page is asked for again, the way a first visit would.
      */
     fun get(target: String, lang: String = "en-ru", timeoutSeconds: Long = 8L): Answer {
+        val answer = request(target, lang, timeoutSeconds)
+        if (answer.status == 403 && !answer.captcha && stored().isNotEmpty()) {
+            clearCookies()
+            Logs.w("[Subscription] Yandex refused the page, the session is dropped and the page is asked for again")
+            return request(target, lang, timeoutSeconds)
+        }
+        return answer
+    }
+
+    /** The request itself, with the session as it is kept now. */
+    private fun request(target: String, lang: String, timeoutSeconds: Long): Answer {
         val url = translateUrl(target, lang)
         pause()
         val request = Request.Builder()
@@ -106,7 +121,9 @@ object YandexTranslate {
                 }
                 val finalUrl = response.request.url.toString()
                 val code = response.code
+                val type = response.header("Content-Type").orEmpty().ifEmpty { "no type" }
                 val body = runCatching { response.body?.string() }.getOrNull()
+                val captcha = isCaptcha(body, finalUrl)
                 when {
                     // ProBela reads the address the challenge redirected to, not the one it asked for.
                     isCaptchaUrl(finalUrl) -> {
@@ -121,19 +138,18 @@ object YandexTranslate {
                         Answer(null, code, captcha = false, rateLimited = true, retryAfterMs = retryMs)
                     }
                     code == 403 -> {
-                        // The error body of a 403 is the challenge page of a blocked address.
-                        val captcha = isCaptcha(body, finalUrl)
-                        Logs.w("[Subscription] Yandex answered HTTP 403 (captcha=$captcha)")
+                        // The body of a 403 is either the challenge page of a blocked address or a refusal, and the
+                        // log says which one it was: the page's own words are what tells the two apart.
+                        Logs.w("[Subscription] Yandex answered HTTP 403 (captcha=$captcha, $type): ${head(body)}")
                         Answer(body, code, captcha, if (captcha) finalUrl else null)
                     }
                     code in 200..299 -> {
-                        val captcha = isCaptcha(body, finalUrl)
-                        if (captcha) Logs.w("[Subscription] Yandex answered with a challenge")
+                        if (captcha) Logs.w("[Subscription] Yandex answered with a challenge ($type): ${head(body)}")
                         Answer(body, code, captcha, if (captcha) finalUrl else null)
                     }
                     else -> {
-                        Logs.w("[Subscription] Yandex answered HTTP $code")
-                        Answer(null, code, captcha = false)
+                        Logs.w("[Subscription] Yandex answered HTTP $code ($type): ${head(body)}")
+                        Answer(null, code, captcha = captcha)
                     }
                 }
             }
@@ -167,8 +183,18 @@ object YandexTranslate {
     fun isCaptcha(body: String?, url: String? = null): Boolean {
         if (isCaptchaUrl(url)) return true
         val text = body?.lowercase() ?: return false
+        // Only the marks of the challenge pages themselves: the page that was asked for is wrapped in Yandex's own
+        // scripts, and a word about a captcha in them must not turn a good answer into a challenge.
         return text.contains("smartcaptcha") || text.contains("checkboxcaptcha") || text.contains("showcaptcha") ||
-            text.contains("captcha.yandex") || (text.contains("<title>") && text.contains("captcha"))
+            text.contains("advancedcaptcha") || text.contains("captcha.yandex") ||
+            (text.contains("<title>") && text.contains("captcha"))
+    }
+
+    /** The first words of an answer, for the log: what Yandex said instead of the page. */
+    private fun head(body: String?, limit: Int = 160): String {
+        val text = body?.replace(WHITESPACE, " ")?.trim().orEmpty()
+        if (text.isEmpty()) return "no body"
+        return if (text.length <= limit) "\"$text\"" else "\"${text.take(limit)}…\""
     }
 
     private fun isCaptchaUrl(url: String?): Boolean {
