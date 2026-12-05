@@ -84,6 +84,11 @@ internal object SubscriptionRefresh {
         SubscriptionRenamer.stopNameSort(gid)
         val options = group.subOptions
         val url = group.url.trim()
+        // The links the subscription is made of are the provider's list: a manual update asks for it again, and may
+        // put a Yandex challenge to the user on the way. An automatic one does not wait for the list at all.
+        if (surface == Surface.Diff && SubscriptionLinks.isBuiltIn(url)) {
+            SubscriptionLinks.refresh(force = true, interactive = true)
+        }
 
         val (info, result, routing, commands, apps) = fetchAndParse(group, url, surface, notifyErrors) ?: return
         // One subscription, many links: the servers of the app's other links join the list of the one it is known by,

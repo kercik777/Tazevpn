@@ -77,8 +77,8 @@ object BuiltInSubscription {
         // The group as the last known list makes it, so that the screen has its subscription at once...
         ensure()
         // ...and then the list itself: it decides which links the subscription is made of, and a group that is known
-        // by another link now follows it.
-        SubscriptionLinks.refresh()
+        // by another link now follows it. The app is on the screen here, so a Yandex challenge may be put to the user.
+        SubscriptionLinks.refresh(interactive = true)
         val id = ensure()
         if (id <= 0) return
         val group = withContext(Dispatchers.IO) { GroupRepo.get(id) } ?: return

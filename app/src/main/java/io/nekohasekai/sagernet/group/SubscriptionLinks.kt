@@ -1,6 +1,8 @@
 package tkm.vitamin.vpn.group
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,6 +28,11 @@ import java.io.File
  * order of their `priority`, and the links with `enabled` set to false are left out, so a link added, removed or
  * reordered by the provider reaches the app without a new build.
  *
+ * A page is asked for at the provider's own address first. When that one fails or answers with something else, the
+ * same page is fetched through Yandex Translate ([YandexTranslate]), whose network is not the one the app is on, and
+ * the document is taken from its answer as it was written. A challenge of Yandex is answered in a WebView
+ * ([YandexCaptchaSolver]).
+ *
  * A list that cannot be fetched changes nothing: the last one that was fetched is used, and while there is none the
  * links the build carries ([AppConfig.SUBSCRIPTION_URLS]) are used.
  */
@@ -48,6 +55,15 @@ object SubscriptionLinks {
 
     /** The list is a few hundred bytes and the app is starting while it is asked for, so the request is a short one. */
     private const val TIMEOUT_SECONDS = 8L
+
+    /** The versions of the list this build reads. A newer one is left aside: the last list the app has stays. */
+    private const val SUPPORTED_VERSION = 1
+
+    /**
+     * The pairs the compact view is asked for: `en-ru` as ProBela asks it, then `en-en` for the page without a
+     * translation, whose text a document of ours must match to the letter.
+     */
+    private val LANGUAGES = listOf("en-ru", "en-en")
 
     private val lock = Mutex()
 
@@ -80,21 +96,109 @@ object SubscriptionLinks {
     }
 
     /**
-     * Asks the provider for the list, once per run of the app, and returns the links to use. A list the app already
-     * has - the same version and the same links - is not written again; a request that fails leaves the stored list in
-     * place.
+     * Asks the provider for the list - once per run of the app, or on every call with [force] - and returns the links
+     * to use. Only a whole list of a version this build reads replaces the stored one: a request that fails, an answer
+     * that is not a list, and a version from the future all leave the last good list in place. [interactive] lets a
+     * Yandex challenge be put to the user, when the caller is acting on their behalf.
      */
-    suspend fun refresh(): List<String> = lock.withLock {
-        if (!fetched) {
-            fetched = true
-            val url = AppConfig.SUBSCRIPTION_LINKS_URL.trim()
-            if (url.isNotEmpty()) {
-                val answer = withContext(Dispatchers.IO) { download(url) }
-                if (answer != null) store(answer)
+    suspend fun refresh(force: Boolean = false, interactive: Boolean = false): List<String> {
+        return lock.withLock {
+            if (!fetched || force) {
+                fetched = true
+                val fresh = try {
+                    withContext(Dispatchers.IO) { fetch(interactive) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Whatever went wrong, the app keeps the list it has.
+                    Logs.w("[Subscription] the list could not be fetched", e)
+                    null
+                }
+                if (fresh != null) store(fresh)
+                else Logs.w("[Subscription] the list stays as it was, ${current().size} links")
+            }
+            current()
+        }
+    }
+
+    /**
+     * The list from the provider's own address, or, when that one does not answer with a list, from Yandex Translate,
+     * which fetches the page from its own network. Null when neither has it.
+     */
+    private suspend fun fetch(interactive: Boolean): Snapshot? {
+        val url = AppConfig.SUBSCRIPTION_LINKS_URL.trim()
+        if (url.isEmpty()) return null
+        val body = direct(url)
+        if (body != null) {
+            parse(body)?.let {
+                Logs.i("[Subscription] the list came from the provider")
+                return it
+            }
+            Logs.w("[Subscription] the provider's answer is not a list this build reads")
+        }
+        return viaYandex(url, interactive)
+    }
+
+    /** The provider's own address: the way the list is meant to be fetched. */
+    private fun direct(url: String): String? = runCatching {
+        val client = appHttpClient(viaProxy = serviceConnected(), timeoutSeconds = TIMEOUT_SECONDS)
+        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                Logs.w("[Subscription] the provider answered HTTP ${response.code}")
+                return@runCatching null
+            }
+            response.body?.string()
+        }
+    }.onFailure { Logs.w("[Subscription] the provider cannot be reached", it) }.getOrNull()
+
+    /**
+     * The same address through Yandex Translate: the page comes back as text in a `<pre>` block, and the document is
+     * taken from it untouched ([YandexTranslate.extract]). A challenge is answered in a WebView and the page is asked
+     * for once more; a 429 is waited out once, as ProBela's updater does.
+     */
+    private suspend fun viaYandex(url: String, interactive: Boolean): Snapshot? {
+        for (lang in LANGUAGES) {
+            var answer = askYandex(url, lang)
+            document(answer)?.let {
+                Logs.i("[Subscription] the list came through Yandex ($lang)")
+                return it
+            }
+            if (!answer.captcha) {
+                Logs.w("[Subscription] Yandex answered without the list ($lang)")
+                continue
+            }
+            val challenge = answer.captchaUrl ?: YandexTranslate.translateUrl(url, lang)
+            if (!YandexCaptchaSolver.solve(challenge, interactive)) {
+                Logs.w("[Subscription] the Yandex challenge was not passed")
+                return null
+            }
+            answer = askYandex(url, lang)
+            document(answer)?.let {
+                Logs.i("[Subscription] the list came through Yandex after the challenge")
+                return it
+            }
+            if (answer.captcha) {
+                Logs.w("[Subscription] Yandex asks for a challenge again")
+                return null
             }
         }
-        current()
+        return null
     }
+
+    /** One request, and a second one after the pause a 429 named. */
+    private suspend fun askYandex(url: String, lang: String): YandexTranslate.Answer {
+        var answer = YandexTranslate.get(url, lang)
+        if (answer.rateLimited) {
+            Logs.w("[Subscription] Yandex asked to wait ${answer.retryAfterMs} ms")
+            delay(answer.retryAfterMs)
+            answer = YandexTranslate.get(url, lang)
+        }
+        return answer
+    }
+
+    /** The list the page printed, when it printed one. */
+    private fun document(answer: YandexTranslate.Answer): Snapshot? =
+        answer.body?.let { YandexTranslate.extract(it) }?.let { parse(it) }
 
     private fun snapshot(): Snapshot {
         cached?.let { return it }
@@ -111,40 +215,38 @@ object SubscriptionLinks {
         AppConfig.SUBSCRIPTION_URLS.map { it.trim() }.filter { it.isNotEmpty() },
     )
 
-    private fun download(url: String): String? = runCatching {
-        val client = appHttpClient(viaProxy = serviceConnected(), timeoutSeconds = TIMEOUT_SECONDS)
-        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (!response.isSuccessful) {
-                Logs.w("[Subscription] the links could not be fetched: HTTP ${response.code}")
-                return@runCatching null
-            }
-            response.body?.string()
-        }
-    }.onFailure { Logs.w("[Subscription] the links could not be fetched", it) }.getOrNull()
-
-    /** Keeps [text] when it is a list the app does not have yet. */
-    private fun store(text: String) {
-        val remote = parse(text)
-        if (remote == null || remote.links.isEmpty()) {
-            Logs.w("[Subscription] the links list could not be read")
-            return
-        }
+    /** Keeps [snapshot] when the app does not have it yet. */
+    private fun store(snapshot: Snapshot) {
         val known = cached ?: readCache()
-        if (known != null && known.version == remote.version && known.links == remote.links) {
-            Logs.i("[Subscription] the links are unchanged, version ${remote.version}")
+        if (known != null && known.version == snapshot.version && known.links == snapshot.links) {
+            cached = known
+            Logs.i("[Subscription] the list is the one the app has, version ${snapshot.version}")
             return
         }
-        writeCache(remote)
-        cached = remote
-        Logs.i("[Subscription] ${remote.links.size} links, version ${remote.version}")
+        writeCache(snapshot)
+        cached = snapshot
+        Logs.i("[Subscription] ${snapshot.links.size} links, version ${snapshot.version}")
     }
 
+    /**
+     * The list a document holds: the version it names (0 for a document that names none) and the links it carries.
+     * Null when it is not a document of this kind, carries no links, or is of a version newer than this build reads.
+     */
     private fun parse(text: String): Snapshot? = runCatching {
         val body = text.trim()
         // A bare array of links is read too: the version is then the one the app has, so the list is kept.
-        if (body.startsWith("[")) return@runCatching Snapshot(0, linksOf(JSONArray(body)))
+        if (body.startsWith("[")) {
+            val links = linksOf(JSONArray(body))
+            return@runCatching if (links.isEmpty()) null else Snapshot(0, links)
+        }
         val json = JSONObject(body)
-        Snapshot(json.optInt(KEY_VERSION, 0), linksOf(json.optJSONArray(KEY_SUBSCRIPTIONS) ?: JSONArray()))
+        val version = json.optInt(KEY_VERSION, 0)
+        if (version < 0 || version > SUPPORTED_VERSION) {
+            Logs.w("[Subscription] the list is version $version, and this build reads up to $SUPPORTED_VERSION")
+            return@runCatching null
+        }
+        val links = linksOf(json.optJSONArray(KEY_SUBSCRIPTIONS) ?: JSONArray())
+        if (links.isEmpty()) null else Snapshot(version, links)
     }.getOrNull()
 
     /** The enabled links of [array], in the order of their priority. */
