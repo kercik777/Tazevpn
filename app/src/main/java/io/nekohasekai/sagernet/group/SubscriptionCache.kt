@@ -6,25 +6,30 @@ import tkm.vitamin.vpn.ktx.app
 import java.io.File
 
 /**
- * The last successful answer of the built-in subscription, kept in the app's files so that the servers stay
- * available when the subscription server cannot be reached. Only [AppConfig.SUBSCRIPTION_URL] is cached.
+ * The last successful answer of a built-in subscription, kept in the app's files so that the servers stay
+ * available when the subscription server cannot be reached. Only the app's own subscriptions are cached, each
+ * in its own file.
  */
 object SubscriptionCache {
 
-    private val file: File get() = File(app.filesDir, "subscription-cache.bin")
+    private fun file(url: String): File {
+        val key = url.trim().hashCode().toUInt().toString(16)
+        return File(app.filesDir, "subscription-cache-$key.bin")
+    }
 
-    private fun isBuiltIn(url: String) =
-        AppConfig.SUBSCRIPTION_URL.isNotBlank() && url.trim() == AppConfig.SUBSCRIPTION_URL.trim()
+    private fun isBuiltIn(url: String) = AppConfig.isBuiltInSubscription(url)
 
     fun load(url: String): String? {
-        if (!isBuiltIn(url) || !file.isFile) return null
-        return runCatching { file.readText(Charsets.UTF_8) }.getOrNull()?.takeIf { it.isNotBlank() }
+        if (!isBuiltIn(url)) return null
+        val target = file(url)
+        if (!target.isFile) return null
+        return runCatching { target.readText(Charsets.UTF_8) }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     fun save(url: String, body: String) {
         if (!isBuiltIn(url) || body.isBlank()) return
         runCatching {
-            val target = file
+            val target = file(url)
             val temp = File(target.parentFile, target.name + ".tmp")
             temp.writeText(body, Charsets.UTF_8)
             if (!temp.renameTo(target)) {

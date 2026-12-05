@@ -9,12 +9,28 @@ package tkm.vitamin.vpn.config
  */
 object AppConfig {
 
-    /** The subscription that ships with the app. It is created on the first start after activation and downloaded at start and on "Обновить". */
-    const val SUBSCRIPTION_URL = "https://pozor.bond/sub/ry2627uz9cp7"
+    /**
+     * The subscriptions that ship with the app, all from the same provider. They are created on the first start after
+     * activation and downloaded at start and on "Обновить"; the first is the one the app starts with.
+     */
+    val SUBSCRIPTION_URLS = listOf(
+        "https://pozor.bond/sub/ry2627uz9cp7",
+        "https://pozor.bond/sub/h29399r90wnq",
+        "https://pozor.bond/sub/utcwry9vug6k",
+        "https://pozor.bond/sub/fdxvhj7zoh",
+        "https://pozor.bond/sub/5qsbui9cf4",
+        "https://pozor.bond/sub/6i9dnv37cudz",
+        "https://pozor.bond/sub/vzal49dpeu1f",
+    )
 
-    /** The only subscription the app accepts: every other subscription URL is refused, wherever it comes from. */
-    fun isBuiltInSubscription(url: String?): Boolean =
-        SUBSCRIPTION_URL.isNotBlank() && url?.trim() == SUBSCRIPTION_URL
+    /** The built-in subscription the app uses when none of them is in use. */
+    val SUBSCRIPTION_URL get() = SUBSCRIPTION_URLS.first()
+
+    /** The only subscriptions the app accepts: every other subscription URL is refused, wherever it comes from. */
+    fun isBuiltInSubscription(url: String?): Boolean {
+        val trimmed = url?.trim().orEmpty()
+        return trimmed.isNotEmpty() && SUBSCRIPTION_URLS.any { it == trimmed }
+    }
 
     /**
      * Where "Обновления" looks for a newer version: the latest release of the public repository, as GitHub's API

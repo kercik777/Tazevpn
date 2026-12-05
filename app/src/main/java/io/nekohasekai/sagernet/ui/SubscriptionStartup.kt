@@ -9,7 +9,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import tkm.vitamin.vpn.aidl.ISubscriptionCallback
 import tkm.vitamin.vpn.bg.CoreServiceClient
 import tkm.vitamin.vpn.bg.test.TestSpec
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.GroupSort
@@ -66,7 +65,10 @@ class SubscriptionStartupViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val groups = withContext(Dispatchers.IO) {
-                    GroupRepo.all().filter { it.isSubscription && !it.archive && AppConfig.isBuiltInSubscription(it.url) }
+                    // The subscription in use alone: the app brings several, and updating or testing them all on
+                    // every start would spend the network on lists nothing is connecting through.
+                    val current = GroupRepo.currentId()
+                    GroupRepo.all().filter { it.isSubscription && !it.archive && it.id == current }
                 }
                 if (DataStore.subUpdateOnOpen) {
                     delay(5_000)

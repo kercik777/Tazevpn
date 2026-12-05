@@ -15,7 +15,7 @@
     <string name="qmobile_updates_available">Доступна версия %1$s</string>
     <string name="qmobile_updates_download">Скачать</string>
     <string name="qmobile_updates_failed">Не удалось проверить обновления</string>
-    <string name="qmobile_subscription_updated_at">Обновлено: %1$s</string>
+    <string name="qmobile_subscription_updated_at">%1$s</string>
 <string name="qmobile_mtu_manual">Ввести вручную</string>
 <string name="qmobile_mtu_range">Введите значение от 1000 до 10000</string>
 </resources>

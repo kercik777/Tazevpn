@@ -20,30 +20,46 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The subscription that ships with the app, from [AppConfig.SUBSCRIPTION_URL]. It is created on the first start
- * after activation and then behaves like any other subscription: it is updated when the app's own settings say so
- * (the common period, or the one its server asks for), not on every start.
+ * The subscriptions that ship with the app, from [AppConfig.SUBSCRIPTION_URLS]. They are created on the first start
+ * after activation and then behave like any other subscription: they are updated when the app's own settings say so
+ * (the common period, or the one their server asks for), not on every start. The one in use is the only one updated
+ * with the app.
  */
 object BuiltInSubscription {
 
     private val running = AtomicBoolean(false)
     private val selectorLock = Mutex()
 
-    /** The group of the built-in subscription, created on first use; 0 when there is none. */
-    suspend fun ensure(): Long = withContext(Dispatchers.IO) {
-        val url = AppConfig.SUBSCRIPTION_URL.trim()
-        if (url.isEmpty()) return@withContext 0L
-        // It is the only subscription: one that came with a restored backup or an older database goes with its servers.
+    /** The groups of the app's own subscriptions, created on first use; empty when there are none. */
+    suspend fun ensure(): List<Long> = withContext(Dispatchers.IO) {
+        val urls = AppConfig.SUBSCRIPTION_URLS.map { it.trim() }.filter { it.isNotEmpty() }
+        if (urls.isEmpty()) return@withContext emptyList()
+        // The app brings its own subscriptions: one that came with a restored backup or an older database goes with
+        // its servers.
         for (group in GroupRepo.all()) {
-            if (group.isSubscription && group.url.trim() != url) {
-                Logs.i("[Subscription] removed a subscription that is not the built-in one: ${group.displayName()}")
+            if (group.isSubscription && group.url.trim() !in urls) {
+                Logs.i("[Subscription] removed a subscription that is not one of the built-in ones: ${group.displayName()}")
                 GroupRepo.delete(group.id)
             }
         }
-        GroupRepo.all().firstOrNull { it.url.trim() == url }?.let { return@withContext it.id }
-        val id = SubscriptionClient.subscribeUrl(url, app.getString(R.string.builtin_subscription_name), true)
-        if (id > 0) GroupRepo.setCurrent(id)
-        id
+        val known = GroupRepo.all()
+        val ids = urls.mapIndexedNotNull { index, url ->
+            known.firstOrNull { it.url.trim() == url }?.id
+                ?: SubscriptionClient.subscribeUrl(url, builtInName(index), true).takeIf { it > 0 }
+        }
+        if (ids.isEmpty()) return@withContext emptyList()
+        if (GroupRepo.currentId() !in ids) GroupRepo.setCurrent(ids.first())
+        ids
+    }
+
+    /** "Подписка" for the first of them and "Подписка 2"... for the rest: they all come from the same provider. */
+    private fun builtInName(index: Int): String =
+        app.getString(R.string.builtin_subscription_name) + if (index == 0) "" else " ${index + 1}"
+
+    /** The group in use among [ids], or the first of them. */
+    private suspend fun currentOf(ids: List<Long>): Long = withContext(Dispatchers.IO) {
+        val current = GroupRepo.currentId()
+        ids.firstOrNull { it == current } ?: ids.first()
     }
 
     /**
@@ -51,8 +67,9 @@ object BuiltInSubscription {
      * update is due, and its auto selector is put in place. "Update on open" is [tkm.vitamin.vpn.ui.SubscriptionStartup]'s.
      */
     suspend fun start() {
-        val id = ensure()
-        if (id <= 0) return
+        val ids = ensure()
+        if (ids.isEmpty()) return
+        val id = currentOf(ids)
         val group = withContext(Dispatchers.IO) { GroupRepo.get(id) } ?: return
         if (!hasServers(id) || (!DataStore.subUpdateOnOpen && SubscriptionScheduler.isDue(group))) {
             refresh()
@@ -67,8 +84,9 @@ object BuiltInSubscription {
     suspend fun refresh(): Boolean {
         if (!running.compareAndSet(false, true)) return false
         try {
-            val id = ensure()
-            if (id <= 0) return false
+            val ids = ensure()
+            if (ids.isEmpty()) return false
+            val id = currentOf(ids)
             val updated = refreshAndWait(id)
             // After the import, never before it: the import must not meet a selector it did not load.
             selectFirstProfile(id, ensureAutoSelector(id))

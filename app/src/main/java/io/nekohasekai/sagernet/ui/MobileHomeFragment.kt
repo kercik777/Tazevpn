@@ -338,6 +338,8 @@ class MobileHomeFragment : ToolbarFragment() {
         }
     }
     private var chromeKey: String? = null
+    /** The key's time left, the first block of the card the connect button sits on. */
+    private var licenseCard: LicenseCardView? = null
     /** The provider's own name of the profiles on the page, what their flags are read from. */
     private var providerTags: Map<Long, String> = emptyMap()
     private fun tilesAtBottom()=MobileHomeLayout.tilesBottom
@@ -735,7 +737,7 @@ class MobileHomeFragment : ToolbarFragment() {
         openSwipe=null; renderedStructure=null
         stopGroupScroll()
         serverScrollView=null; serverRows=null; chromeKey=null; subscriptionTop=null
-        serverHeader=null; groupHeads.clear()
+        serverHeader=null; groupHeads.clear(); licenseCard=null
         groupStrip?.removeCallbacks(previewHoveredGroup)
         groupStrip=null;groupStripScroll=null;groupLeftIndicator=null;groupRightIndicator=null;serverDropArea=null;renderedGroupId=0L
         serverScrollRestorePending = false
@@ -867,7 +869,22 @@ class MobileHomeFragment : ToolbarFragment() {
                 val centre = FrameLayout(requireContext()).apply { setTag(R.id.home_part,"control") }
                 var statusRow: LinearLayout?=null
                 val dockBottom=controlAtBottom() && !landscape
-                val controlParent=if(dockBottom) LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL } else side
+                // One card holds the key's time and the connect button: the screen opens with it, without a gap
+                // between the time left and the button the way a card of its own above the screen had.
+                val hero=LinearLayout(requireContext()).apply {
+                    orientation=LinearLayout.VERTICAL
+                    // Docked at the bottom the button brings its own glass: the time left keeps a card of its own there.
+                    if(!dockBottom) background=MobilePalette.cardShape(requireContext())
+                    setPadding(dp(12),if(dockBottom) 0 else dp(10),dp(12),if(dockBottom) 0 else dp(8))
+                    setTag(R.id.home_part,"control")
+                }
+                licenseCard=LicenseCardView(requireContext()).apply {
+                    if(dockBottom) {
+                        background=MobilePalette.cardShape(context)
+                        setPadding(dp(12),dp(10),dp(12),dp(10))
+                    }
+                }.also { hero.addView(it,LinearLayout.LayoutParams(-1,-2)) }
+                val controlParent=hero
                 var dockLeft: FrameLayout?=null
                 if(homeSwitchesOn()) {
                     val rows=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL;setTag(R.id.home_part,"control") }
@@ -921,7 +938,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     // Docked at the bottom, the state and the server in use sit above the switches, read first.
                     else if(dockBottom) rows.addView(power,0,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(6) })
                     else rows.addView(power,LinearLayout.LayoutParams(-1,-2))
-                    controlParent.addView(rows,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(if(dockBottom) 2 else 10) })
+                    controlParent.addView(rows,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
                 } else {
                 power = action("") { if(!powerCovered()) { host().toggleService() } }.apply {
                     contentDescription = getString(R.string.qmobile_connect)
@@ -989,6 +1006,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     } }
                 }
                 }
+                if(!dockBottom) side.addView(hero,LinearLayout.LayoutParams(-1,-2))
                 run {
                     sheetDown=text("↓ "+rateText(lastDown),12f,muted).apply { setPadding(dp(6),dp(2),dp(6),dp(2));maxLines=1 }
                     sheetUp=text("↑ "+rateText(lastUp),12f,muted).apply { setPadding(dp(6),dp(2),dp(6),dp(2));maxLines=1 }
@@ -1314,24 +1332,23 @@ class MobileHomeFragment : ToolbarFragment() {
                     contentDescription=signature.route
                     isFocusable=true;setOnClickListener { routePicker() };MobileFeedback.apply(this,radius=12f)
                 },LinearLayout.LayoutParams(-2,-2).apply { bottomMargin=dp(4) })
-                // Refresh, latency test, the menu and the settings, right of the lines above.
+                // Refresh, latency test, the menu and the settings, right of the lines above. They are the buttons the
+                // subscription's row has always had: a thin frame on the screen, the same size, not a filled tile.
                 val actions = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setTag(R.id.home_part,"tiles") }
-                actions.addView(headerIcon(R.drawable.ic_mobile_refresh,getString(R.string.qmobile_refresh)) { SubscriptionClient.refreshGroup(group.id,false) }.apply {
-                    // The arrow spins while the subscription is being updated; a group without a subscription has nothing to update.
-                    val glyph = drawable
-                    setImageDrawable(android.graphics.drawable.RotateDrawable().apply { drawable = glyph; fromDegrees = 0f; toDegrees = 360f })
+                actions.addView(subscriptionAction(R.drawable.ic_mobile_refresh,getString(R.string.qmobile_refresh)) { SubscriptionClient.refreshGroup(group.id,false) }.apply {
+                    // A group without a subscription has nothing to update.
                     if (group.isSubscription) { isEnabled = !SubscriptionClient.states.value.containsKey(group.id); alpha = 1f; nextRefreshButtons[group.id] = this }
                     else { isEnabled = false; alpha = .4f }
-                }, LinearLayout.LayoutParams(dp(38), dp(38)))
-                actions.addView(headerIcon(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping)) { pingGroup(group) }, LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginStart = dp(4) })
+                }, LinearLayout.LayoutParams(dp(40), dp(48)))
+                actions.addView(subscriptionAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping)) { pingGroup(group) }, LinearLayout.LayoutParams(dp(40),dp(48)))
                 lateinit var groupMore: ImageButton
-                groupMore = headerIcon(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { groupMenu(group, groupMore) }
-                actions.addView(groupMore, LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginStart = dp(4) })
-                actions.addView(headerIcon(R.drawable.ic_mobile_settings,getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }, LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginStart = dp(4) })
+                groupMore = subscriptionAction(R.drawable.ic_mobile_more,getString(R.string.qmobile_more)) { groupMenu(group, groupMore) }
+                actions.addView(groupMore, LinearLayout.LayoutParams(dp(40),dp(48)))
+                actions.addView(subscriptionAction(R.drawable.ic_mobile_settings,getString(R.string.qmobile_settings)) { host().displayFragmentWithId(R.id.nav_settings) }, LinearLayout.LayoutParams(dp(40),dp(48)))
                 // The lines keep the width, the buttons their place; a subscription without them still shows the buttons.
-                val metaRow = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(heading.paddingStart + names.paddingStart, 0, dp(6), 0) }
+                val metaRow = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(heading.paddingStart + names.paddingStart, 0, 0, 0) }
                 metaRow.addView(meta, LinearLayout.LayoutParams(0,-2,1f))
-                metaRow.addView(actions, LinearLayout.LayoutParams(-2,-2).apply { marginStart = dp(6) })
+                metaRow.addView(actions, LinearLayout.LayoutParams(-2,-2).apply { marginStart = dp(2) })
                 head.addView(metaRow, LinearLayout.LayoutParams(-1,-2))
                 if (group.isSubscription && group.subOptions.showInfoCard) {
                     val quota=group.subInfo
@@ -1552,6 +1569,8 @@ class MobileHomeFragment : ToolbarFragment() {
     }
     fun updateState() {
         if(!isAdded || !isResumed || isHidden || power==null) return
+        // The card reads the key on its own schedule: the words it shows change by hours, not by seconds.
+        licenseCard?.update()
         if(renderedSelectedProxy != DataStore.selectedProxy) {
             val previous = renderedSelectedProxy
             renderedSelectedProxy=DataStore.selectedProxy
@@ -1605,12 +1624,13 @@ class MobileHomeFragment : ToolbarFragment() {
             val seconds=((android.os.SystemClock.elapsedRealtime()-DataStore.mobileConnectedAt)/1000).coerceAtLeast(0)
             if(background !is MobilePowerArtwork) {
                 val elapsed=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
-                val (group,server)=if(state.connected) runningServer() else "" to ""
+                val server=if(state.connected) runningServer().second else ""
                 // A line each, cut to the width on its own: a long subscription name no longer pushes the server out.
                 val room=(width-totalPaddingLeft-totalPaddingRight).toFloat()
                 val first=caption.ifEmpty { getString(R.string.qmobile_orb_idle) }+(if(state.connected) "  $elapsed" else "")
                 // Half a row is narrow for the state and the time: the time alone then, it says connected by itself.
-                val label=listOf(if(state.connected && room>0f && paint.measureText(first)>room) elapsed else first,group,server)
+                // The server alone: the subscription's own name says nothing the screen does not already say.
+                val label=listOf(if(state.connected && room>0f && paint.measureText(first)>room) elapsed else first,server)
                     .filter { it.isNotEmpty() }
                     .joinToString("\n") { if(room>0f && tag != SWITCH_CELL) android.text.TextUtils.ellipsize(it,paint,room,android.text.TextUtils.TruncateAt.END).toString() else it }
                 if(text.toString()!=label) text=label
@@ -1622,8 +1642,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 elapsedText=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
                 if(this is MobileOrbArtwork) {
                     // The selected subscription and server, connected or not, on their own line under the button.
-                    val (group,server)=runningServer()
-                    groupText=group;serverText=server
+                    groupText="";serverText=runningServer().second
                 } else serverText=if(state.connected) runningServer().let { (group,server) -> if(group.isEmpty()) server else "[$group] $server" } else ""
             }
         }

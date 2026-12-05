@@ -1,97 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The time left of the key and the way to a new one: one compact card above the home screen. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:paddingStart="12dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="6dp">
+<!-- The time left of the key and the way to a new one: the first block of the card that holds the connect button. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <LinearLayout
-        android:id="@+id/license_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="14dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="8dp">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/license_dot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="10dp" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <View
-                android:id="@+id/license_dot"
-                android:layout_width="8dp"
-                android:layout_height="8dp"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="10dp" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/license_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    app:autoSizeMaxTextSize="17sp"
-                    app:autoSizeMinTextSize="12sp"
-                    app:autoSizeStepGranularity="1sp"
-                    app:autoSizeTextType="uniform" />
-
-                <TextView
-                    android:id="@+id/license_until"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:textSize="11sp" />
-
-            </LinearLayout>
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
-                android:id="@+id/license_activate"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginStart="4dp"
-                android:drawablePadding="6dp"
-                android:gravity="center"
-                android:paddingStart="10dp"
-                android:paddingEnd="12dp"
-                android:text="@string/license_activate_key"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:id="@+id/license_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                app:autoSizeMaxTextSize="17sp"
+                app:autoSizeMinTextSize="12sp"
+                app:autoSizeStepGranularity="1sp"
+                app:autoSizeTextType="uniform" />
+
+            <TextView
+                android:id="@+id/license_until"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textSize="11sp" />
 
         </LinearLayout>
 
         <TextView
-            android:id="@+id/license_warning"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="2dp"
-            android:layout_marginTop="3dp"
-            android:maxLines="1"
-            android:textSize="11sp"
-            android:visibility="gone" />
-
-        <tkm.vitamin.vpn.ui.LicenseBarView
-            android:id="@+id/license_progress"
-            android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginStart="2dp"
-            android:layout_marginTop="7dp"
-            android:layout_marginEnd="4dp" />
+            android:id="@+id/license_activate"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:drawablePadding="6dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="12dp"
+            android:text="@string/license_activate_key"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
     </LinearLayout>
 
-</FrameLayout>
+    <TextView
+        android:id="@+id/license_warning"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="2dp"
+        android:layout_marginTop="3dp"
+        android:maxLines="1"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <tkm.vitamin.vpn.ui.LicenseBarView
+        android:id="@+id/license_progress"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginStart="2dp"
+        android:layout_marginTop="7dp"
+        android:layout_marginEnd="2dp" />
+
+</merge>

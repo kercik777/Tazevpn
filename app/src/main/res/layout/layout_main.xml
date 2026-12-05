@@ -19,10 +19,6 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <include
-                android:id="@+id/license_bar"
-                layout="@layout/layout_license_bar" />
-
             <androidx.coordinatorlayout.widget.CoordinatorLayout
                 android:id="@+id/fragment_holder"
                 android:layout_width="match_parent"
