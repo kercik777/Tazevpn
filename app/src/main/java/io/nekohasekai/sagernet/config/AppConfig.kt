@@ -17,8 +17,17 @@ object AppConfig {
      * The list is the only place the links come from: nothing is built into the app, so a link added, removed or
      * reordered there reaches every installation without a new build, and a build never carries a subscription of its
      * own. The fetched list is kept with its version (see [tkm.vitamin.vpn.group.SubscriptionLinks]).
+     *
+     * More than one address is kept, because the host of the list can be blocked by the network the phone is on -
+     * Cloudflare's `pages.dev` is, in Russia, unreachable both from the phone and through Yandex Translate - while
+     * the provider's own host answers. They are asked for in this order, each directly and then through Yandex, and
+     * the first answer that is a list is the one used. The same document is enough at any of them.
      */
-    const val SUBSCRIPTION_LINKS_URL = "https://config-6nr.pages.dev/config.json"
+    val SUBSCRIPTION_LINKS_URLS = listOf(
+        "https://config-6nr.pages.dev/config.json",
+        "https://pozor.bond/config.json",
+        "https://pozor.bond/sub/config.json",
+    )
 
     /**
      * Where "Обновления" looks for a newer version: the latest release of the public repository, as GitHub's API

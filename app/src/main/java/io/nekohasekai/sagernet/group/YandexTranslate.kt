@@ -157,6 +157,12 @@ object YandexTranslate {
                         Logs.w("[Subscription] Yandex is rate-limiting, waiting ${retryMs / 1000}s")
                         Answer(null, code, captcha = false, rateLimited = true, retryAfterMs = retryMs)
                     }
+                    code == 403 && refused(body) -> {
+                        // The translator itself could not open the address: its own page says so, and no check of
+                        // any kind stands behind this answer. Opening it in a browser would only show the same page.
+                        Logs.w("[Subscription] Yandex cannot open the address itself: ${head(body)}")
+                        Answer(body, code, captcha = false)
+                    }
                     code == 403 -> {
                         // A 403 is the page refusing the request, and its body is either the challenge itself or a
                         // refusal a browser's session clears (ProBela opens the page whenever the body says nothing
@@ -240,6 +246,27 @@ object YandexTranslate {
             text.contains("advancedcaptcha") || text.contains("captcha.yandex") || text.contains("/captcha") ||
             (text.contains("<title>") && text.contains("captcha"))
     }
+
+    /**
+     * Whether the page is the translator's own refusal: it fetched the address and gave up - the address is blocked
+     * for Yandex too, or it is not a page Yandex translates at all (a JSON document is not). No challenge is behind
+     * such an answer, so no browser is opened for it.
+     */
+    fun refused(body: String?): Boolean {
+        if (body == null) return false
+        val text = body.lowercase()
+        return REFUSED.any { text.contains(it) }
+    }
+
+    /** The words of the translator's refusal page, in the languages it is shown in. */
+    private val REFUSED = listOf(
+        "не удалось перевести",
+        "не удалось загрузить",
+        "could not translate",
+        "unable to translate",
+        "couldn't translate",
+        "failed to translate",
+    )
 
     /** The first words of an answer, for the log: what Yandex said instead of the page. */
     private fun head(body: String?, limit: Int = 160): String {

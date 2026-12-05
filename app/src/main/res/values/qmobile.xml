@@ -5,7 +5,9 @@
 <string name="qmobile_clipboard">From clipboard</string>
 <string name="qmobile_qr">QR code</string>
 <string name="qmobile_profiles">Profiles and tests</string>
-<string name="qmobile_empty">To use the app, add a proxy server and/or subscription to the server list.</string>
+<string name="qmobile_subscription_waiting">Updating the subscription…</string>
+<string name="qmobile_subscription_failed">The subscription could not be updated. Check the connection and try again.</string>
+<string name="qmobile_retry">Try again</string>
 <string name="qmobile_settings">Settings</string>
 <string name="qmobile_add">Add profile or subscription</string>
 <string name="qmobile_refresh">Update subscription</string>

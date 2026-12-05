@@ -11,6 +11,9 @@ import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.outbound.types.AutoSelector
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +32,10 @@ object BuiltInSubscription {
 
     private val running = AtomicBoolean(false)
     private val selectorLock = Mutex()
+
+    /** Whether the subscription could not be brought in at all: the screen says so instead of waiting forever. */
+    private val failedState = MutableStateFlow(false)
+    val failed: StateFlow<Boolean> = failedState.asStateFlow()
 
     /** The links the last update merged; a link added since is merged at the next start rather than at the next period. */
     private const val KEY_LINKS = "builtinSubscriptionLinks"
@@ -74,18 +81,24 @@ object BuiltInSubscription {
      * The start of the app: the subscription is created, downloaded when it has no servers yet or when its automatic
      * update is due, and its auto selector is put in place. "Update on open" is [tkm.vitamin.vpn.ui.SubscriptionStartup]'s.
      */
-    suspend fun start() {
+    suspend fun start(force: Boolean = false) {
+        failedState.value = false
         // The group as the last known list makes it, so that the screen has its subscription at once...
         ensure()
         // ...and then the list itself: it decides which links the subscription is made of, and a group that is known
         // by another link now follows it. The app is on the screen here, so a Yandex challenge may be put to the user.
-        SubscriptionLinks.refresh(interactive = true)
+        SubscriptionLinks.refresh(force = force, interactive = true)
         val id = ensure()
         if (id <= 0) {
             Logs.w("[Subscription] there is no subscription yet: no list of links has been fetched")
+            failedState.value = true
             return
         }
-        val group = withContext(Dispatchers.IO) { GroupRepo.get(id) } ?: return
+        val group = withContext(Dispatchers.IO) { GroupRepo.get(id) }
+        if (group == null) {
+            failedState.value = true
+            return
+        }
         // A link the list has not been merged for yet is fetched and merged at once.
         val linksChanged = DataStore.profileCacheStore.getString(KEY_LINKS) != linksSignature()
         if (!hasServers(id) || linksChanged || (!DataStore.subUpdateOnOpen && SubscriptionScheduler.isDue(group))) {
@@ -95,6 +108,8 @@ object BuiltInSubscription {
         }
         // Vitamin 1, 2, 3...: a list stored before the renaming, or one an interrupted update left behind, is named here.
         SubscriptionRenamer.rename(id)
+        // A subscription without servers is one that did not come in; the screen offers another try.
+        failedState.value = !hasServers(id)
     }
 
     /** Downloads and parses the subscription again; false when it is already being refreshed. */
@@ -102,12 +117,16 @@ object BuiltInSubscription {
         if (!running.compareAndSet(false, true)) return false
         try {
             val id = ensure()
-            if (id <= 0) return false
+            if (id <= 0) {
+                failedState.value = true
+                return false
+            }
             val updated = refreshAndWait(id)
             // The links of the list are all in it now.
             if (updated) DataStore.profileCacheStore.putString(KEY_LINKS, linksSignature())
             // After the import, never before it: the import must not meet a selector it did not load.
             selectFirstProfile(id, ensureAutoSelector(id))
+            failedState.value = !hasServers(id)
             return updated
         } finally {
             running.set(false)

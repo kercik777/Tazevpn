@@ -362,6 +362,35 @@ class MobileHomeFragment : ToolbarFragment() {
         text = value; textSize = size; setTextColor(color)
         setPadding(dp(14), dp(12), dp(14), dp(12))
     }
+    /**
+     * What the screen says while it has no servers at all: the subscription is on its way, or it could not come and
+     * the user is offered another try. The app has one subscription and no other, so there is nothing to add here.
+     */
+    private fun emptyState() = LinearLayout(requireContext()).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(dp(16),dp(18),dp(16),dp(14))
+        if (tkm.vitamin.vpn.group.BuiltInSubscription.failed.value) {
+            addView(text(getString(R.string.qmobile_subscription_failed),14f,muted).apply { gravity=Gravity.CENTER })
+            addView(action(getString(R.string.qmobile_retry)) { retrySubscription() },LinearLayout.LayoutParams(-2,-2))
+        } else {
+            addView(android.widget.ProgressBar(requireContext()).apply {
+                indeterminateTintList=android.content.res.ColorStateList.valueOf(blue)
+            },LinearLayout.LayoutParams(dp(26),dp(26)))
+            addView(text(getString(R.string.qmobile_subscription_waiting),14f,muted).apply {
+                gravity=Gravity.CENTER;setPadding(0,dp(10),0,0)
+            })
+        }
+    }
+
+    /** Asks for the list of links and for the subscription itself again: the way out of a first launch without a network. */
+    private fun retrySubscription() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            tkm.vitamin.vpn.group.BuiltInSubscription.start(force = true)
+            refresh()
+        }
+    }
+
     private fun action(label: String, callback: () -> Unit) = text(label, 16f, blue).apply {
         gravity = Gravity.CENTER; minHeight = dp(48)
         isFocusable = true; setOnClickListener { callback() }
@@ -682,6 +711,7 @@ class MobileHomeFragment : ToolbarFragment() {
             override fun onInvalidated(tables: Set<String>) = scheduleRefresh()
         }.also { SagerDatabase.instance.invalidationTracker.addObserver(it) }
         GroupRepo.addListener(groupListener)
+        viewLifecycleOwner.lifecycleScope.launch { tkm.vitamin.vpn.group.BuiltInSubscription.failed.collect { refresh() } }
         viewLifecycleOwner.lifecycleScope.launch { SubscriptionClient.states.collect { updateSubscriptionButtons() } }
         viewLifecycleOwner.lifecycleScope.launch { tkm.vitamin.vpn.route.ProviderGeoAssets.states.collect { updateGeoStatus() } }
         viewLifecycleOwner.lifecycleScope.launch { TestSessionClient.queuedProfiles.collect { updateLatencies() } }
@@ -1153,7 +1183,7 @@ class MobileHomeFragment : ToolbarFragment() {
                         setPadding(dp(13),dp(13),dp(13),dp(13))
                     },LinearLayout.LayoutParams(dp(40),dp(40)))
                     body.addView(identity,LinearLayout.LayoutParams(-1,-2))
-                    body.addView(text(getString(R.string.qmobile_empty),14f).apply { gravity=Gravity.CENTER; setPadding(dp(16),dp(16),dp(16),dp(12)) })
+                    body.addView(emptyState(),LinearLayout.LayoutParams(-1,-2))
                     if (MobileHomeLayout.SHOW_ADD) body.addView(imports,LinearLayout.LayoutParams(-1,dp(48)))
                 }
                 if(chipBottom && chipNear) chipRow?.let { body.addView(it,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) }) }
@@ -1477,7 +1507,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     rows.addView(paging)
                 }
                 rows.visibility=if(signature.collapsed) View.GONE else View.VISIBLE
-                if(hasServers && profiles.isEmpty()) rows.addView(text(getString(if(groups.any { it.first.isSubscription }) R.string.qmobile_group_empty else R.string.qmobile_empty),14f,muted).apply { gravity=Gravity.CENTER })
+                if(hasServers && profiles.isEmpty()) rows.addView(emptyState(),LinearLayout.LayoutParams(-1,-2))
                 box.addView(rows)
 
                 box.layoutParams=LinearLayout.LayoutParams(-1,-2).apply { topMargin=if(firstGroup) 0 else dp(16) }

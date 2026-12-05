@@ -18,7 +18,7 @@ import tkm.vitamin.vpn.ktx.serviceConnected
 import java.io.File
 
 /**
- * The links the app's subscription is made of, as the provider publishes them at [AppConfig.SUBSCRIPTION_LINKS_URL]:
+ * The links the app's subscription is made of, as the provider publishes them at [AppConfig.SUBSCRIPTION_LINKS_URLS]:
  *
  * ```json
  * {"version": 1, "subscriptions": [{"id": "sub-1", "url": "https://...", "enabled": true, "priority": 1}]}
@@ -132,21 +132,24 @@ object SubscriptionLinks {
     }
 
     /**
-     * The list from the provider's own address, or, when that one does not answer with a list, from Yandex Translate,
-     * which fetches the page from its own network. Null when neither has it.
+     * The list from every address of [AppConfig.SUBSCRIPTION_LINKS_URLS] in turn: directly first, then through Yandex
+     * Translate, which fetches the page from its own network. Null when none of them has it.
      */
     private suspend fun fetch(interactive: Boolean): Snapshot? {
-        val url = AppConfig.SUBSCRIPTION_LINKS_URL.trim()
-        if (url.isEmpty()) return null
-        val body = direct(url)
-        if (body != null) {
-            parse(body)?.let {
-                Logs.i("[Subscription] the list came from the provider")
-                return it
+        for (address in AppConfig.SUBSCRIPTION_LINKS_URLS) {
+            val url = address.trim()
+            if (url.isEmpty()) continue
+            val body = direct(url)
+            if (body != null) {
+                parse(body)?.let {
+                    Logs.i("[Subscription] the list came from the provider")
+                    return it
+                }
+                Logs.w("[Subscription] the provider's answer is not a list this build reads")
             }
-            Logs.w("[Subscription] the provider's answer is not a list this build reads")
+            viaYandex(url, interactive)?.let { return it }
         }
-        return viaYandex(url, interactive)
+        return null
     }
 
     /** The provider's own address: the way the list is meant to be fetched. */
@@ -174,7 +177,11 @@ object SubscriptionLinks {
                 return it
             }
             if (!answer.captcha) {
-                Logs.w("[Subscription] Yandex answered without the list ($lang)")
+                if (YandexTranslate.refused(answer.body)) {
+                    Logs.w("[Subscription] Yandex cannot open this address itself ($lang)")
+                } else {
+                    Logs.w("[Subscription] Yandex answered without the list ($lang)")
+                }
                 continue
             }
             val challenge = answer.captchaUrl ?: YandexTranslate.translateUrl(url, lang)
