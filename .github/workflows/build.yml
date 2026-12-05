@@ -61,7 +61,7 @@ jobs:
       - name: Install Golang
         uses: actions/setup-go@v7
         with:
-          go-version: '1.27.0'
+          go-version: '1.27.2'
           cache: false
 
       - name: Go module cache
@@ -80,6 +80,15 @@ jobs:
             echo "== $script"
             python3 "scripts/$script.py" "$CORE_DIR/core"
           done
+
+      # The overlay copies third_party/sing-box into core/.rawline/sing-box and patches it (REALITY, WireGuard
+      # detour, sing-box-urltest.patch, auto selection, TUN). Everything that compiles the core afterwards — the
+      # protocol check, the AAR, the regressions, the schema — must see that patched module, so it runs here first;
+      # script/build_android.sh repeats it inside the build and produces the same copy.
+      - name: Apply the sing-box overlay
+        shell: bash
+        working-directory: ${{ env.CORE_DIR }}/core
+        run: python3 ../script/reality_overlay.py --in-place
 
       - name: Setup Java
         uses: actions/setup-java@v6

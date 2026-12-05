@@ -38,7 +38,8 @@
       ],
       "verdict": "useful",
       "difficulty": "low",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Проверено: уже в дереве (Ipsec.kt, OutboundFactory l2tp/ikev2, sstpRemoteLan, ProfileSettingsRouter). Переносить нечего."
     },
     "U002": {
       "title": "Готовность Xray перед тестами: AwaitObservations + awaitBox в xraydns",
@@ -51,7 +52,8 @@
       ],
       "verdict": "useful",
       "difficulty": "low",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Перенесено: core/internal/xray/observe.go(+тест), awaitBox в xraydns, вызов в mobile/test.go. Файлы идентичны upstream dev."
     },
     "U003": {
       "title": "Мгновенный автовыбор при tolerance=0 (EnableImmediateSelection в форке sing-box)",
@@ -63,7 +65,8 @@
       ],
       "verdict": "study",
       "difficulty": "medium",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Перенесено в ядре: internal/karing/selector.go вызывает EnableImmediateSelection при Tolerance=0. Метод добавляет штатный оверлей сборки (script/reality_overlay.py), вендоренный sing-box остаётся чистым."
     },
     "U004": {
       "title": "Независимые URL-пробы вместо батчей",
@@ -75,7 +78,8 @@
       ],
       "verdict": "useful",
       "difficulty": "low",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Проверено: уже в дереве (UrlTestRunner.runIndependentProbes, TestProbe URL-скоуп)."
     },
     "U005": {
       "title": "Этапы подключения carrier в главном экране (NativeConnectionStatus/NativeConnectionStage)",
@@ -136,7 +140,8 @@
       ],
       "verdict": "useful",
       "difficulty": "low",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Проверено: androidx.profileinstaller:1.3.1 уже в app/build.gradle.kts."
     },
     "U010": {
       "title": "Go 1.27.2 в CI для ядра/gomobile",
@@ -147,7 +152,8 @@
       ],
       "verdict": "useful",
       "difficulty": "low",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Сделано: go-version 1.27.0 -> 1.27.2 в .github/workflows/build.yml; добавлен шаг «Apply the sing-box overlay» перед проверкой протоколов (иначе go list не видит EnableImmediateSelection)."
     },
     "U011": {
       "title": "Обновление транспортов: MasterDnsVPN 7198b45b, патч LAN-bypass olcRTC",
