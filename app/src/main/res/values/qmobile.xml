@@ -16,6 +16,9 @@
 <string name="qmobile_expiry">Expiry: %1$s</string>
 <string name="qmobile_quota_unknown">Traffic not provided</string>
 <string name="qmobile_connected">Connected</string>
+<string name="qmobile_carrier_authorizing">Authorizing…</string>
+<string name="qmobile_carrier_captcha">Solving the captcha…</string>
+<string name="qmobile_carrier_waiting">Waiting for a free channel…</string>
 <string name="qmobile_connecting">Connecting…</string>
 <string name="qmobile_disconnected">Not connected</string>
 <string name="qmobile_clipboard_empty">Clipboard is empty</string>

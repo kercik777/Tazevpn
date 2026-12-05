@@ -15,6 +15,9 @@
 <string name="qmobile_expiry">Срок действия: %1$s</string>
 <string name="qmobile_quota_unknown">Трафик не указан</string>
 <string name="qmobile_connected">Подключено</string>
+<string name="qmobile_carrier_authorizing">Авторизация…</string>
+<string name="qmobile_carrier_captcha">Решение капчи…</string>
+<string name="qmobile_carrier_waiting">Ожидание свободного канала…</string>
 <string name="qmobile_connecting">Подключение…</string>
 <string name="qmobile_disconnected">Не подключено</string>
 <string name="qmobile_clipboard_empty">Буфер обмена пуст</string>

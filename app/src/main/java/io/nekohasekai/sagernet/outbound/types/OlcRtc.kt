@@ -25,9 +25,9 @@ class OlcRtc:Outbound("olcrtc"),NativeCarrier {
     }
     private fun valid():Boolean {
         val provider=data.string("provider");val transport=data.string("transport");val room=data.string("room")
-        if(provider !in listOf("jitsi","telemost","wbstream","mtslink","dion","salutejazz") || transport !in listOf("datachannel","vp8channel","seichannel","videochannel")) return false
+        if(provider !in listOf("jitsi","telemost","wbstream","mtslink","dion","salutejazz","ktalk") || transport !in listOf("datachannel","vp8channel","seichannel","videochannel")) return false
         if(provider in listOf("mtslink","dion") && transport!="vp8channel") return false
-        if(provider=="salutejazz" && transport!="datachannel") return false
+        if(provider in listOf("salutejazz","ktalk") && transport!="datachannel") return false
         if(provider=="telemost" && transport in listOf("datachannel","seichannel")) return false
         if(provider=="wbstream" && transport=="datachannel" && data.string("token").isEmpty()) return false
         if(room.isBlank() || room.any { it in "\r\n" } || !data.string("key").matches(Regex("[0-9a-fA-F]{64}"))) return false

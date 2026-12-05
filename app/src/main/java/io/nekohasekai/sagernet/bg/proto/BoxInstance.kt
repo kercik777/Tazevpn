@@ -38,6 +38,7 @@ abstract class BoxInstance(
     lateinit var box: Instance
 
     private val carrierProcesses = mutableListOf<tkm.vitamin.vpn.bg.carrier.CarrierPool.Lease>()
+    private var nativeStatus: tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Writer? = null
     private var nativeWatchdog:Job?=null
     private var selectorCarrierJob: Job? = null
     private var wakeCheck:Job?=null
@@ -111,7 +112,15 @@ abstract class BoxInstance(
         }
         try {
             val requiredCarriers = config.carrierPlans.filterNot { it.key in config.optionalCarrierKeys }
-            for(plan in requiredCarriers) carrierProcesses.add(CarrierPool.acquire(plan))
+            if (requiredCarriers.isNotEmpty()) {
+                // The screen says which step a slow native transport is on instead of one endless «Connecting…».
+                nativeStatus = tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Writer(profile.id)
+                    .also { it.update(tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.PREPARING) }
+            }
+            for(plan in requiredCarriers) {
+                carrierProcesses.add(CarrierPool.acquire(plan, onStatus = { stage -> nativeStatus?.update(stage) }))
+            }
+            nativeStatus?.update(tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CONNECTED)
             loadConfig()
         } catch(error:Throwable) {
             carrierProcesses.asReversed().forEach { it.close() };carrierProcesses.clear()
@@ -161,6 +170,25 @@ abstract class BoxInstance(
         ))
         startSelectorCarriers()
         if(config.carrierPlans.isNotEmpty()) holdLocks()
+        // A dead native transport says so itself (health markers): reconnect once, or stop with its reason.
+        if(nativeStatus!=null) nativeWatchdog=CoroutineScope(Dispatchers.IO).launch {
+            while(isActive) {
+                delay(1000)
+                val failure=config.carrierPlans.firstNotNullOfOrNull {
+                    if (it.key in config.optionalCarrierKeys) null else CarrierPool.recoveryFailure(it)
+                } ?: continue
+                nativeStatus?.update(tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.RECONNECTING)
+                if(!failure.second) delay(2_000)
+                withContext(Dispatchers.Main) {
+                    val service=DataStore.baseService
+                    if(service!=null && service.data.proxy===this@BoxInstance && service.data.state==tkm.vitamin.vpn.bg.BaseService.State.Connected) {
+                        if(failure.second) service.stopRunner(msg=failure.first)
+                        else { Logs.i("Native transport watchdog: reconnecting");tkm.vitamin.vpn.SagerNet.reloadService() }
+                    }
+                }
+                break
+            }
+        }
         if (deferRuleSets) DeferredRuleSets.afterStart(box, config.coreConfig)
     }
 
@@ -253,6 +281,7 @@ abstract class BoxInstance(
             boxOrNull?.close()
         } finally {
             carrierProcesses.asReversed().forEach { it.close() };carrierProcesses.clear()
+            nativeStatus?.close();nativeStatus=null
             ports.close()
         }
     }

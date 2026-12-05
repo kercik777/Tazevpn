@@ -93,7 +93,8 @@
       ],
       "verdict": "study",
       "difficulty": "medium",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Перенесено: bg/carrier/NativeConnectionStatus.kt (снимок+broadcast), этапы PREPARING/CONNECTED в BoxInstance, watchdog переподключения по recoveryFailure(), приём статуса в MobileHomeFragment (подпись кнопки вместо бесконечного «Подключение…»), строки qmobile_carrier_authorizing/captcha/waiting. Счётчик воркеров не переносил: он нужен только клиентам qWDTT/CSQTT/MRTT."
     },
     "U006": {
       "title": "Соединения процесса внутри раскрытой строки",
@@ -119,7 +120,7 @@
       "verdict": "useful",
       "difficulty": "low",
       "status": "migrated",
-      "note": "Перенесено: подпись поля OpenConnect (values/values-ru) и убран tooltip пункта меню цепочки. Остальные правки 1.1.9 у нас уже были."
+      "note": "Перенесено: подпись поля OpenConnect (values/values-ru), убран tooltip пункта меню цепочки, добавлен провайдер ktalk в разбор olcRTC-ссылок. Остальные правки 1.1.9 у нас уже были."
     },
     "U008": {
       "title": "Удаление настройки «сворачивать подписку»",
@@ -169,7 +170,8 @@
       ],
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending"
+      "status": "pending",
+      "note": "Заблокировано сборкой: бандла masterdns-7198b45b в релизах qThrone нет, архив транспортов собирается нашим build_carrier_clients.sh из наших carriers/ — подменять его чужим архивом нельзя (в нём наши патчи). Нужен прогон CI со сменой ревизии."
     },
     "U012": {
       "title": "Account lab: несколько VK/MAX-аккаунтов для релеев",

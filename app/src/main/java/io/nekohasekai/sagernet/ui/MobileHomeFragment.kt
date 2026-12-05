@@ -50,6 +50,17 @@ private const val SWITCH_CELL = "switchCell"
 
 /** Mobile dashboard backed by the existing Room repositories and subscription queue. */
 class MobileHomeFragment : ToolbarFragment() {
+    /** What the native transport last reported for the running profile; null when none runs. */
+    private var nativeConnection: tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Snapshot?=null
+    private var nativeReceiverRegistered=false
+    private val nativeStatusReceiver=object:android.content.BroadcastReceiver() {
+        override fun onReceive(context:android.content.Context,intent:android.content.Intent) {
+            if(intent.getBooleanExtra("testing",false)) return
+            val stage=runCatching { tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.valueOf(intent.getStringExtra("stage").orEmpty()) }.getOrNull() ?: return
+            nativeConnection=tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.Snapshot(intent.getLongExtra("profileId",0),stage)
+            updateState()
+        }
+    }
     // Palette preferences live in SQLite. Read them once per refresh, never once per widget/server.
     private var blue = Color.rgb(87,190,229)
     private var surface = Color.rgb(49,51,54)
@@ -695,6 +706,15 @@ class MobileHomeFragment : ToolbarFragment() {
     }
     override fun onViewCreated(view: View, state: Bundle?) {
         super.onViewCreated(view, state)
+        // Only changes are broadcast, so a screen made anew starts from what the service last wrote down.
+        androidx.core.content.ContextCompat.registerReceiver(requireContext(),nativeStatusReceiver,
+            android.content.IntentFilter(tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.action()),requireContext().packageName+".SERVICE",null,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        nativeReceiverRegistered=true
+        viewLifecycleOwner.lifecycleScope.launch {
+            nativeConnection=withContext(Dispatchers.IO) { tkm.vitamin.vpn.bg.carrier.NativeConnectionStatus.read() }
+            updateState()
+        }
         // The screen appears whole, not piece by piece: nothing is drawn before its first render, for a second at most.
         val shownAt=android.os.SystemClock.uptimeMillis()
         view.viewTreeObserver.addOnPreDrawListener(object: android.view.ViewTreeObserver.OnPreDrawListener {
@@ -754,6 +774,7 @@ class MobileHomeFragment : ToolbarFragment() {
         super.onPause()
     }
     override fun onDestroyView() {
+        if(nativeReceiverRegistered) { requireContext().unregisterReceiver(nativeStatusReceiver);nativeReceiverRegistered=false }
         groupPickerSheet?.dismiss()
         groupPickerSheet = null
         activeProfileDrag?.cancel()
@@ -1630,10 +1651,18 @@ class MobileHomeFragment : ToolbarFragment() {
         }
         val test=TestSessionClient.state.value
         val testing=test.running && test.kind==TestSpec.KIND_URL
+        // A native transport reports its own steps, so a slow start no longer reads as one endless «Connecting…».
+        val stage=nativeConnection?.takeIf { it.profileId==(if(state.connected) DataStore.currentProfile else DataStore.selectedProxy) }?.stage
         val caption=if(state == tkm.vitamin.vpn.bg.BaseService.State.Stopping) getString(R.string.stopping)
-        else if(testing || state.canStop || state.connected) getString(
-            if(testing || currentTestArmed) R.string.qmobile_ping_checking else if(state.connected) R.string.qmobile_connected else R.string.qmobile_connecting
-        ) else ""
+        else if(testing || state.canStop || state.connected) getString(when(stage) {
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.AUTHORIZING -> R.string.qmobile_carrier_authorizing
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CAPTCHA -> R.string.qmobile_carrier_captcha
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.WAITING -> R.string.qmobile_carrier_waiting
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.RECONNECTING -> R.string.qmobile_reconnecting
+            tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.PREPARING, tkm.vitamin.vpn.bg.carrier.NativeConnectionStage.CONNECTING ->
+                R.string.qmobile_connecting
+            else -> if(testing || currentTestArmed) R.string.qmobile_ping_checking else if(state.connected) R.string.qmobile_connected else R.string.qmobile_connecting
+        }) else ""
         val description=getString(R.string.qmobile_connect) + ", " + caption.ifEmpty { getString(R.string.qmobile_disconnected) }
         power?.setTextColor(muted)
         (power?.background as? MobilePowerArtwork)?.connecting=state==tkm.vitamin.vpn.bg.BaseService.State.Connecting
