@@ -1,8 +1,5 @@
 package tkm.vitamin.vpn.group
 
-import okhttp3.Cookie
-import okhttp3.CookieJar
-import okhttp3.HttpUrl
 import okhttp3.Request
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ktx.Logs
@@ -44,7 +41,7 @@ object YandexTranslate {
     /** The cookies of the session, by name; `spravka` is the one a passed SmartCaptcha leaves. */
     private const val KEY_COOKIES = "yandexTranslateCookies"
 
-    private val PRE_TAG = Regex("<pre[^>]*>(.*?)</pre>", setOf(RegexOption.DOTALL, RegexOption.IGNORE_CASE))
+    private val PRE_TAG = Regex("<pre[^>]*>(.*?)</pre>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val BREAK_TAG = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
     private val PARAGRAPH_END = Regex("</p>", RegexOption.IGNORE_CASE)
     private val PARAGRAPH_START = Regex("<p[^>]*>", RegexOption.IGNORE_CASE)
@@ -93,13 +90,20 @@ object YandexTranslate {
             .header("Sec-Fetch-Site", "none")
             .header("Sec-Fetch-User", "?1")
             .header("Upgrade-Insecure-Requests", "1")
+            .apply {
+                // The session of the earlier requests, as the browser would send it.
+                val session = stored()
+                if (session.isNotEmpty()) header("Cookie", session)
+            }
             .build()
         val client = appHttpClient(viaProxy = serviceConnected(), timeoutSeconds = timeoutSeconds)
-            .newBuilder()
-            .cookieJar(jar)
-            .build()
         return try {
             client.newCall(request).execute().use { response ->
+                // The cookies of the answer join the session: "name=value" is all of a Set-Cookie that is kept.
+                val setCookies = response.headers.values("Set-Cookie")
+                if (setCookies.isNotEmpty()) {
+                    saveCookies(setCookies.joinToString("; ") { it.substringBefore(';') })
+                }
                 val finalUrl = response.request.url.toString()
                 val code = response.code
                 val body = runCatching { response.body?.string() }.getOrNull()
@@ -232,25 +236,6 @@ object YandexTranslate {
 
     private fun joinCookies(cookies: Map<String, String>): String =
         cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
-
-    /** The session of the requests: Yandex's own domains only, the newest value of a name wins. */
-    private val jar = object : CookieJar {
-
-        override fun loadForRequest(url: HttpUrl): List<Cookie> {
-            if (!url.host.contains("yandex")) return emptyList()
-            val header = stored()
-            if (header.isEmpty()) return emptyList()
-            return runCatching { Cookie.parseAll(url, header) }.getOrDefault(emptyList())
-        }
-
-        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-            if (cookies.isEmpty()) return
-            val merged = linkedMapOf<String, String>()
-            parseCookies(merged, stored())
-            for (cookie in cookies) merged[cookie.name] = cookie.value
-            DataStore.profileCacheStore.putString(KEY_COOKIES, joinCookies(merged))
-        }
-    }
 
     // ------------------------------------------------------------------------------------------------ rate limit
 
