@@ -282,6 +282,19 @@
       "verdict": "not_needed",
       "difficulty": "high",
       "status": "pending"
+    },
+    "U021": {
+      "title": "Центр обновлений приложения (update/, UpdateSettingsFragment, значок в главном экране)",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/update/",
+        "app/src/main/res/xml/settings_updates.xml"
+      ],
+      "verdict": "rejected",
+      "difficulty": "medium",
+      "status": "rejected",
+      "note": "Решение пользователя 2026-12-05: сейчас не нужен. Upstream тянет релизы ttrroyy/RawlineMobile и ставит APK app.rawline.mobile. Позже пользователь создаст свой JSON на GitHub и будет управлять обновлениями оттуда — тогда реализуем против его источника."
     }
   },
   "parity_sweep": {
@@ -299,8 +312,8 @@
       "core/internal/relay/*"
     ],
     "left_out_pending": [
-      "update/ (центр обновлений) — ждёт решения по каналу релизов",
-      "MasterDnsVPN 7198b45b — ждёт пересборки архива транспортов"
-    ]
+      "MasterDnsVPN 7198b45b — ждёт пересборки архива транспортов (сборку запускает пользователь)"
+    ],
+    "update_center": "отложен по решению пользователя: свой JSON на GitHub, затем реализация против него (см. U021)"
   }
 }
