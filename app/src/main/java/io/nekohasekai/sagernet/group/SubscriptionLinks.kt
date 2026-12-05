@@ -18,7 +18,7 @@ import tkm.vitamin.vpn.ktx.serviceConnected
 import java.io.File
 
 /**
- * The links the app's subscription is made of, as the provider publishes them at [AppConfig.SUBSCRIPTION_LINKS_URLS]:
+ * The links the app's subscription is made of, as the provider publishes them at [AppConfig.SUBSCRIPTION_LINKS_URL]:
  *
  * ```json
  * {"version": 1, "subscriptions": [{"id": "sub-1", "url": "https://...", "enabled": true, "priority": 1}]}
@@ -132,24 +132,21 @@ object SubscriptionLinks {
     }
 
     /**
-     * The list from every address of [AppConfig.SUBSCRIPTION_LINKS_URLS] in turn: directly first, then through Yandex
-     * Translate, which fetches the page from its own network. Null when none of them has it.
+     * The list from the provider's own address, or, when that one does not answer with a list, from Yandex Translate,
+     * which fetches the page from its own network. Null when neither has it.
      */
     private suspend fun fetch(interactive: Boolean): Snapshot? {
-        for (address in AppConfig.SUBSCRIPTION_LINKS_URLS) {
-            val url = address.trim()
-            if (url.isEmpty()) continue
-            val body = direct(url)
-            if (body != null) {
-                parse(body)?.let {
-                    Logs.i("[Subscription] the list came from the provider")
-                    return it
-                }
-                Logs.w("[Subscription] the provider's answer is not a list this build reads")
+        val url = AppConfig.SUBSCRIPTION_LINKS_URL.trim()
+        if (url.isEmpty()) return null
+        val body = direct(url)
+        if (body != null) {
+            parse(body)?.let {
+                Logs.i("[Subscription] the list came from the provider")
+                return it
             }
-            viaYandex(url, interactive)?.let { return it }
+            Logs.w("[Subscription] the provider's answer is not a list this build reads")
         }
-        return null
+        return viaYandex(url, interactive)
     }
 
     /** The provider's own address: the way the list is meant to be fetched. */
