@@ -295,6 +295,19 @@
       "difficulty": "medium",
       "status": "rejected",
       "note": "Решение пользователя 2026-12-05: сейчас не нужен. Upstream тянет релизы ttrroyy/RawlineMobile и ставит APK app.rawline.mobile. Позже пользователь создаст свой JSON на GitHub и будет управлять обновлениями оттуда — тогда реализуем против его источника."
+    },
+    "U022": {
+      "title": "Сборка №46 падала на шаге «Apply auto-selection and Android system TUN fixes»",
+      "repo": "сборка",
+      "area": "ci",
+      "files": [
+        ".github/workflows/build.yml",
+        "core-patches/auto-selection-and-system-tun.patch"
+      ],
+      "verdict": "fixed",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Причина: правка EnableImmediateSelection пришла в vendored selector.go вместе с U003, и git apply считал её повторной (patch does not apply, строка 48). Шаг сделан идемпотентным: применяет патч, если тот ещё ложится; принимает «уже применено» через --reverse --check; падает только при настоящем конфликте. Добавлены три проверки: вызов EnableImmediateSelection в selector.go, объявление метода и Android system TUN после оверлея. Патч оставлен как запасной для ядра, которое старше этой правки. Проверено локально: три сценария (уже применено / применяется / конфликт), оверлей прогнан на копии дерева."
     }
   },
   "parity_sweep": {

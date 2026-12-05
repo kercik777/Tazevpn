@@ -54,9 +54,25 @@ jobs:
         shell: bash
         run: python3 scripts/prepare_mobile_core.py "$CORE_DIR/core"
 
+      # The immediate-selection fix is part of the vendored selector.go now, so this patch only covers a core that
+      # predates it: apply when it still applies, accept "already applied", and fail only on a real conflict.
       - name: Apply auto-selection and Android system TUN fixes
         shell: bash
-        run: git -C "$CORE_DIR" apply --whitespace=error "$GITHUB_WORKSPACE/core-patches/auto-selection-and-system-tun.patch"
+        run: |
+          set -euo pipefail
+          patch_file="$GITHUB_WORKSPACE/core-patches/auto-selection-and-system-tun.patch"
+          if git -C "$CORE_DIR" apply --check "$patch_file" 2>/dev/null; then
+            git -C "$CORE_DIR" apply --whitespace=error "$patch_file"
+            echo "patch applied to the vendored core"
+          elif git -C "$CORE_DIR" apply --reverse --check "$patch_file" 2>/dev/null; then
+            echo "fix already present in the vendored core, nothing to apply"
+          else
+            echo "::error::auto-selection patch neither applies nor is already applied"
+            git -C "$CORE_DIR" apply --check -v "$patch_file" || true
+            exit 1
+          fi
+          grep -q 'EnableImmediateSelection()' "$CORE_DIR/core/internal/karing/selector.go" \
+            || { echo "::error::selector.go lost the immediate-selection call"; exit 1; }
 
       - name: Install Golang
         uses: actions/setup-go@v7
@@ -88,7 +104,14 @@ jobs:
       - name: Apply the sing-box overlay
         shell: bash
         working-directory: ${{ env.CORE_DIR }}/core
-        run: python3 ../script/reality_overlay.py --in-place
+        run: |
+          set -euo pipefail
+          python3 ../script/reality_overlay.py --in-place
+          # The overlay is the only place that declares the method selector.go calls.
+          grep -q 'func (s \*URLTest) EnableImmediateSelection' .rawline/sing-box/protocol/group/urltest.go \
+            || { echo "::error::overlay did not add EnableImmediateSelection"; exit 1; }
+          grep -q 'C.IsAndroid && t.platformInterface != nil' .rawline/sing-box/protocol/tun/inbound.go \
+            || { echo "::error::overlay did not apply the Android system TUN fix"; exit 1; }
 
       - name: Setup Java
         uses: actions/setup-java@v6
