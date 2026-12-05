@@ -104,7 +104,8 @@
       ],
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Перенесено: ui/CurrentConnectionsFragment.kt — соединения внутри раскрытой строки процесса, showConnections() для теста. Файл идентичен upstream (кроме имени пакета)."
     },
     "U007": {
       "title": "Мелкие правки UI 1.1.9 (метка задержки, MTU-тест, меню цепочки, подпись OpenConnect)",
@@ -117,7 +118,8 @@
       ],
       "verdict": "useful",
       "difficulty": "low",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Перенесено: подпись поля OpenConnect (values/values-ru) и убран tooltip пункта меню цепочки. Остальные правки 1.1.9 у нас уже были."
     },
     "U008": {
       "title": "Удаление настройки «сворачивать подписку»",
@@ -129,7 +131,8 @@
       ],
       "verdict": "not_needed",
       "difficulty": "low",
-      "status": "pending"
+      "status": "migrated",
+      "note": "Перенесено: убрана настройка «сворачивать подписку» (xml + строки + ключ в списке видимости). Ключ и поле allowCollapse сохранены для чтения старых значений, как в upstream. check_settings_keys.py проходит."
     },
     "U009": {
       "title": "Зависимость androidx.profileinstaller:1.3.1",
@@ -227,7 +230,8 @@
       ],
       "verdict": "study",
       "difficulty": "medium",
-      "status": "pending"
+      "status": "rejected",
+      "note": "Отклонено: полезная часть (проверка доверенного origin) живёт в VkRelayOAuth/VkTurnPayload, которые не переносим; наша CaptchaAddressPolicy уже строже."
     },
     "U017": {
       "title": "Подсистема деплоя серверов (SSH, панель, jsch)",
