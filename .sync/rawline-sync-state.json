@@ -1,0 +1,275 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-05",
+  "note": "Read-only analysis of Rawline/RawlineMobile dev. Nothing ported. status: pending | approved | rejected | migrated",
+  "repositories": {
+    "RawlineMobile": {
+      "url": "https://github.com/ttrroyy/RawlineMobile",
+      "branch": "dev",
+      "checked_sha": "a8932c646485dba8ae65ecf5b6c1eb0e78e4ad53",
+      "checked_release": "rawline-1.1.9",
+      "checked_at": "2026-12-05T14:21:08Z",
+      "our_base_sha": "a625b71f5c94ea28ffdf46617b20dc7cea987ee6",
+      "our_base_release": "rawline-1.1.8",
+      "our_core_ref": "407a68a5d0053a70011c7baca604dc8f8686ae04",
+      "commits_since_base": 38
+    },
+    "Rawline": {
+      "url": "https://github.com/ttrroyy/Rawline",
+      "branch": "dev",
+      "checked_sha": "5ef3195ac890b4010cfeee659dbcbc75018abc5d",
+      "checked_release": "dev (last tag rawline-1.2.2)",
+      "checked_at": "2026-12-05T14:09:14Z",
+      "our_base_sha": "2d9976898fd994fc8e8a7e636c29de9cb8e75a98",
+      "our_base_release": "rawline-1.2.2",
+      "upstream_core_ref": "75b842b9540531ab2b33a77b649e708888f6dd59",
+      "commits_since_base": 24
+    }
+  },
+  "changes": {
+    "U001": {
+      "title": "IPsec/L2TP: доводка (ProfileSettingsRouter, ConfigGenerator.sstpRemoteLan, свежий ipsec.go)",
+      "repo": "both",
+      "area": "core+app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/profile/ProfileSettingsRouter.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt",
+        "core-patches/obfs/ipsec.go"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U002": {
+      "title": "Готовность Xray перед тестами: AwaitObservations + awaitBox в xraydns",
+      "repo": "Rawline",
+      "area": "core",
+      "files": [
+        "rawline-core/core/internal/xray/observe.go",
+        "rawline-core/core/internal/xraydns/resolver.go",
+        "rawline-core/core/mobile/test.go"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U003": {
+      "title": "Мгновенный автовыбор при tolerance=0 (EnableImmediateSelection в форке sing-box)",
+      "repo": "Rawline",
+      "area": "core+app",
+      "files": [
+        "rawline-core/core/internal/karing/selector.go",
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
+      ],
+      "verdict": "study",
+      "difficulty": "medium",
+      "status": "pending"
+    },
+    "U004": {
+      "title": "Независимые URL-пробы вместо батчей",
+      "repo": "both",
+      "area": "app+core",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/bg/test/UrlTestRunner.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/bg/test/TestProbe.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U005": {
+      "title": "Этапы подключения carrier в главном экране (NativeConnectionStatus/NativeConnectionStage)",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/NativeConnectionStatus.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/bg/proto/BoxInstance.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/NativeTransportHealth.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt"
+      ],
+      "verdict": "study",
+      "difficulty": "medium",
+      "status": "pending"
+    },
+    "U006": {
+      "title": "Соединения процесса внутри раскрытой строки",
+      "repo": "RawlineMobile",
+      "area": "app-ui",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/CurrentConnectionsFragment.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "pending"
+    },
+    "U007": {
+      "title": "Мелкие правки UI 1.1.9 (метка задержки, MTU-тест, меню цепочки, подпись OpenConnect)",
+      "repo": "RawlineMobile",
+      "area": "app-ui",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/CurrentConnectionsFragment.kt",
+        "app/src/main/res/menu/chain_settings_menu.xml",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/profile/NativeTransportSettingsActivity.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U008": {
+      "title": "Удаление настройки «сворачивать подписку»",
+      "repo": "RawlineMobile",
+      "area": "app-ui",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/GroupSettingsActivity.kt",
+        "app/src/main/res/xml/group_preferences.xml"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U009": {
+      "title": "Зависимость androidx.profileinstaller:1.3.1",
+      "repo": "RawlineMobile",
+      "area": "build",
+      "files": [
+        "app/build.gradle.kts"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U010": {
+      "title": "Go 1.27.2 в CI для ядра/gomobile",
+      "repo": "RawlineMobile",
+      "area": "build",
+      "files": [
+        ".github/workflows/build.yml"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U011": {
+      "title": "Обновление транспортов: MasterDnsVPN 7198b45b, патч LAN-bypass olcRTC",
+      "repo": "RawlineMobile",
+      "area": "transports",
+      "files": [
+        "native-transports.lock.json",
+        "transport-sources.lock.json",
+        "scripts/build_olcrtc.sh"
+      ],
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "pending"
+    },
+    "U012": {
+      "title": "Account lab: несколько VK/MAX-аккаунтов для релеев",
+      "repo": "both",
+      "area": "app+core",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/AccountLab.kt",
+        "rawline-core/core/internal/relay/accounts.go"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "high",
+      "status": "pending"
+    },
+    "U013": {
+      "title": "MRTT 1.3/1.4/1.5 (клиент, серверный деплой, admin API, MDTT)",
+      "repo": "both",
+      "area": "app+core",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/types/Mrtt.kt",
+        "rawline-core/core/internal/relay/deploy_mrtt.go"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "high",
+      "status": "pending"
+    },
+    "U014": {
+      "title": "FreeTurn 5.0.0, WDTT Plus, qWDTT-bridge на VK-токене",
+      "repo": "both",
+      "area": "app+core",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/types/Freeturn.kt",
+        "rawline-core/core/internal/relay/deploy_freeturn.go"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "high",
+      "status": "pending"
+    },
+    "U015": {
+      "title": "Режим хешей (hash-check) для ключей MRTT/CSQTT",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/CarrierHashCheck.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/VkHashesActivity.kt"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "medium",
+      "status": "pending"
+    },
+    "U016": {
+      "title": "Окна VK OAuth/токена; политика доверенных origin и адресов капчи",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/VkRelayOAuth.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileCaptchaController.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/CaptchaAddressPolicy.kt"
+      ],
+      "verdict": "study",
+      "difficulty": "medium",
+      "status": "pending"
+    },
+    "U017": {
+      "title": "Подсистема деплоя серверов (SSH, панель, jsch)",
+      "repo": "both",
+      "area": "app+core",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/deploy/",
+        "rawline-core/core/internal/relay/panel.go"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "high",
+      "status": "pending"
+    },
+    "U018": {
+      "title": "Транспорт CSQTT (тип, ссылки, epoch)",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/types/Csqtt.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/link/CsqttLinks.kt"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "medium",
+      "status": "pending"
+    },
+    "U019": {
+      "title": "Десктопная часть ядра (relay/rpc, darwin setgroups, cronet darwin)",
+      "repo": "Rawline",
+      "area": "core",
+      "files": [
+        "rawline-core/core/internal/relay/",
+        "rawline-core/core/internal/rpc/",
+        "rawline-core/core/internal/process/process_unix.go"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "low",
+      "status": "pending"
+    },
+    "U020": {
+      "title": "Переход ядра с локального вендоринга на throneproj/*-модули",
+      "repo": "Rawline",
+      "area": "core-build",
+      "files": [
+        "rawline-core/core/go.mod"
+      ],
+      "verdict": "not_needed",
+      "difficulty": "high",
+      "status": "pending"
+    }
+  }
+}
