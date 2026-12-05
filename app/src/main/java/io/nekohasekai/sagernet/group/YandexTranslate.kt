@@ -1,5 +1,7 @@
 package tkm.vitamin.vpn.group
 
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ktx.Logs
@@ -49,7 +51,13 @@ object YandexTranslate {
     private val NUMERIC_ENTITY = Regex("&#(x?)([0-9a-fA-F]+);")
     private val WHITESPACE = Regex("\\s+")
 
-    /** What one request answered: the page's text, or why there is none. */
+    /**
+     * What one request answered: the page's text, or why there is none.
+     *
+     * [captcha] says the page has to be opened by a browser - a challenge, or a refusal that a browser's own session
+     * clears; [challenge] says the marks of the challenge itself were seen, which is what tells a stale session
+     * (worth dropping) from a challenge (worth solving).
+     */
     class Answer(
         @JvmField val body: String?,
         @JvmField val status: Int,
@@ -57,11 +65,19 @@ object YandexTranslate {
         @JvmField val captchaUrl: String? = null,
         @JvmField val rateLimited: Boolean = false,
         @JvmField val retryAfterMs: Long = 0L,
+        @JvmField val challenge: Boolean = captcha,
     )
 
     private val rateLock = Any()
     private var lastRequestAt = 0L
     private var coolDownUntil = 0L
+
+    /** The translator's page is opened once per run of the app; a page that answered nothing is not asked again. */
+    @Volatile
+    private var warmedUp = false
+
+    /** The translator's own page: it is what gives a session its cookies. */
+    private const val HOME_URL = "https://translate.yandex.ru/"
 
     /** The address of the compact view of [target], with [target] encoded as the page wants it. */
     fun translateUrl(target: String, lang: String = "en-ru"): String =
@@ -76,7 +92,7 @@ object YandexTranslate {
      */
     fun get(target: String, lang: String = "en-ru", timeoutSeconds: Long = 8L): Answer {
         val answer = request(target, lang, timeoutSeconds)
-        if (answer.status == 403 && !answer.captcha && stored().isNotEmpty()) {
+        if (answer.status == 403 && !answer.challenge && stored().isNotEmpty()) {
             clearCookies()
             Logs.w("[Subscription] Yandex refused the page, the session is dropped and the page is asked for again")
             return request(target, lang, timeoutSeconds)
@@ -87,6 +103,10 @@ object YandexTranslate {
     /** The request itself, with the session as it is kept now. */
     private fun request(target: String, lang: String, timeoutSeconds: Long): Answer {
         val url = translateUrl(target, lang)
+        pause()
+        // The page of the translator first, when the app has no session at all: the cookies it sets are what a
+        // browser would carry into the request below, and Yandex refuses a request that has none.
+        warmUp(timeoutSeconds)
         pause()
         val request = Request.Builder()
             .url(url)
@@ -111,7 +131,7 @@ object YandexTranslate {
                 if (session.isNotEmpty()) header("Cookie", session)
             }
             .build()
-        val client = appHttpClient(viaProxy = serviceConnected(), timeoutSeconds = timeoutSeconds)
+        val client = yandexClient(timeoutSeconds)
         return try {
             client.newCall(request).execute().use { response ->
                 // The cookies of the answer join the session: "name=value" is all of a Set-Cookie that is kept.
@@ -128,7 +148,7 @@ object YandexTranslate {
                     // ProBela reads the address the challenge redirected to, not the one it asked for.
                     isCaptchaUrl(finalUrl) -> {
                         Logs.w("[Subscription] Yandex redirected to a captcha: $finalUrl")
-                        Answer(null, code, captcha = true, captchaUrl = finalUrl)
+                        Answer(null, code, captcha = true, captchaUrl = finalUrl, challenge = true)
                     }
                     code == 429 -> {
                         val seconds = response.header("Retry-After")?.trim()?.toLongOrNull() ?: 5L
@@ -138,18 +158,20 @@ object YandexTranslate {
                         Answer(null, code, captcha = false, rateLimited = true, retryAfterMs = retryMs)
                     }
                     code == 403 -> {
-                        // The body of a 403 is either the challenge page of a blocked address or a refusal, and the
-                        // log says which one it was: the page's own words are what tells the two apart.
-                        Logs.w("[Subscription] Yandex answered HTTP 403 (captcha=$captcha, $type): ${head(body)}")
-                        Answer(body, code, captcha, if (captcha) finalUrl else null)
+                        // A 403 is the page refusing the request, and its body is either the challenge itself or a
+                        // refusal a browser's session clears (ProBela opens the page whenever the body says nothing
+                        // it can read). Either way the page is opened in a browser, so the answer counts as a
+                        // challenge; [challenge] keeps the marks apart for the log and for a stale session.
+                        Logs.w("[Subscription] Yandex answered HTTP 403 (challenge=$captcha, $type): ${head(body)}")
+                        Answer(body, code, captcha = true, captchaUrl = finalUrl, challenge = captcha)
                     }
                     code in 200..299 -> {
                         if (captcha) Logs.w("[Subscription] Yandex answered with a challenge ($type): ${head(body)}")
-                        Answer(body, code, captcha, if (captcha) finalUrl else null)
+                        Answer(body, code, captcha, if (captcha) finalUrl else null, challenge = captcha)
                     }
                     else -> {
                         Logs.w("[Subscription] Yandex answered HTTP $code ($type): ${head(body)}")
-                        Answer(null, code, captcha = captcha)
+                        Answer(null, code, captcha = false, challenge = captcha)
                     }
                 }
             }
@@ -157,6 +179,35 @@ object YandexTranslate {
             Logs.w("[Subscription] Yandex cannot be reached", e)
             Answer(null, -1, captcha = false)
         }
+    }
+
+    /**
+     * The client of these requests: the app's own (proxy, TLS settings) with HTTP/1.1 only, the way the browser of
+     * ProBela speaks to Yandex. A request of a different protocol is answered differently by the same page.
+     */
+    private fun yandexClient(timeoutSeconds: Long): OkHttpClient =
+        appHttpClient(viaProxy = serviceConnected(), timeoutSeconds = timeoutSeconds).newBuilder()
+            .protocols(listOf(Protocol.HTTP_1_1))
+            .build()
+
+    /** The page that sets the translator's session cookies; asked for once, when the app has none. */
+    private fun warmUp(timeoutSeconds: Long) {
+        if (warmedUp || stored().isNotEmpty()) return
+        warmedUp = true
+        runCatching {
+            val request = Request.Builder()
+                .url(HOME_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
+                .header("Upgrade-Insecure-Requests", "1")
+                .build()
+            yandexClient(timeoutSeconds).newCall(request).execute().use { response ->
+                val setCookies = response.headers.values("Set-Cookie")
+                if (setCookies.isNotEmpty()) saveCookies(setCookies.joinToString("; ") { it.substringBefore(';') })
+                Logs.i("[Subscription] Yandex opened its page: HTTP ${response.code}, ${setCookies.size} cookies")
+            }
+        }.onFailure { Logs.w("[Subscription] Yandex did not open its page", it) }
     }
 
     /**
@@ -186,7 +237,7 @@ object YandexTranslate {
         // Only the marks of the challenge pages themselves: the page that was asked for is wrapped in Yandex's own
         // scripts, and a word about a captcha in them must not turn a good answer into a challenge.
         return text.contains("smartcaptcha") || text.contains("checkboxcaptcha") || text.contains("showcaptcha") ||
-            text.contains("advancedcaptcha") || text.contains("captcha.yandex") ||
+            text.contains("advancedcaptcha") || text.contains("captcha.yandex") || text.contains("/captcha") ||
             (text.contains("<title>") && text.contains("captcha"))
     }
 

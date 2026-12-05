@@ -2,4 +2,6 @@
 <resources>
     <string name="yandex_captcha_title">Проверка Яндекса</string>
     <string name="yandex_captcha_message">Подтвердите, что вы не робот, — и загрузка продолжится сама.</string>
+    <string name="yandex_captcha_notice_title">Подписке нужна ваша помощь</string>
+    <string name="yandex_captcha_notice_text">Яндекс просит проверку. Откройте приложение и пройдите её: обновление продолжится само.</string>
 </resources>

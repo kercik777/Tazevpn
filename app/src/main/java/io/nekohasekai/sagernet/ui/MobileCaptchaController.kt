@@ -39,7 +39,11 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
                 val url=intent.getStringExtra("url") ?: return
                 val client=intent.getStringExtra("client") ?: "openflux"
                 if(!CaptchaAddressPolicy.allowedOpenFlux(url)) { reply(id,"error:invalid captcha address");return }
-                if(client=="openfluxkey") showOpenFluxKey(id,url) else showOpenFlux(id,url)
+                when(client) {
+                    "openfluxkey" -> showOpenfluxKeyIfKnown(id,url)
+                    tkm.vitamin.vpn.group.YandexCaptchaRequests.CLIENT -> showSubscriptionCheck(id,url)
+                    else -> showOpenFlux(id,url)
+                }
             }
         }
     }
@@ -58,6 +62,111 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
     private fun reply(id: String,result: String) {
         host.sendBroadcast(Intent(host.packageName+".CAPTCHA_RESULT").setPackage(host.packageName).putExtra("id",id).putExtra("result",result),host.packageName+".SERVICE")
     }
+    /** Kept apart by name: the two sheets differ in what they read from the page, and both are long. */
+    private fun showOpenfluxKeyIfKnown(id: String,url: String) = showOpenFluxKey(id,url)
+
+    /**
+     * The subscription's check: the translator's page in the sheet, the checkbox on it clicked for the user where the
+     * page allows, and the cookies of the session sent back the moment `spravka` is there - or when the user, seeing a
+     * page without a check, presses "Готово". The update that waits for these cookies is in the service's own process
+     * and asks Yandex again as soon as they arrive.
+     */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun showSubscriptionCheck(id: String,url: String) {
+        if(tkm.vitamin.vpn.bg.carrier.CarrierUiRequests.pending()?.getStringExtra("id")!=id) return
+        val previousSheet=dialog
+        cleanupWeb?.invoke()
+        previousSheet?.dismiss()
+        currentId=id
+        showOnResume=true
+        val ui=ServerUi(host)
+        val sheet=BottomSheetDialog(host)
+        dialog=sheet
+        val body=LinearLayout(host).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(MobilePalette.solid) }
+        body.addView(TextView(host).apply {
+            text="Проверка Яндекса";textSize=19f;setTextColor(MobilePalette.text);setPadding(ui.dp(16),ui.dp(14),ui.dp(16),ui.dp(4))
+        })
+        body.addView(TextView(host).apply {
+            text="Яндекс просит подтвердить, что запросы делает человек. Пройдите проверку и нажмите «Готово»: обновление подписки продолжится само."
+            textSize=13f;setTextColor(MobilePalette.muted);setPadding(ui.dp(16),0,ui.dp(16),ui.dp(10))
+        })
+        var cleaned=false
+        var cookies=""
+        val web=WebView(host).apply {
+            setBackgroundColor(MobilePalette.solid)
+            settings.javaScriptEnabled=true
+            settings.domStorageEnabled=true
+            settings.loadWithOverviewMode=true
+            settings.useWideViewPort=true
+            settings.allowFileAccess=false
+            settings.allowContentAccess=false
+            settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.userAgentString=tkm.vitamin.vpn.group.YandexTranslate.USER_AGENT
+            webChromeClient=android.webkit.WebChromeClient()
+            android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,true)
+            webViewClient=object: WebViewClient() {
+                // Only Yandex's own pages hold the check; nothing else opens here.
+                override fun shouldOverrideUrlLoading(view: WebView,request: WebResourceRequest)=
+                    !CaptchaAddressPolicy.allowedOpenFlux(request.url.toString())
+            }
+        }
+        body.addView(web,LinearLayout.LayoutParams(-1,(host.resources.displayMetrics.heightPixels*.6f).toInt()))
+        fun readCookies(): String {
+            val manager=android.webkit.CookieManager.getInstance()
+            val merged=linkedMapOf<String,String>()
+            for(address in (listOfNotNull(url,web.url)+SUB_CHECK_HOSTS)
+                .filter(CaptchaAddressPolicy::allowedOpenFlux).distinct())
+                manager.getCookie(address).orEmpty().split(';').map { it.trim() }.filter { '=' in it }
+                    .forEach { merged[it.substringBefore('=')]=it.substringAfter('=') }
+            return merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        }
+        fun submit() {
+            if(currentId!=id) return
+            val header=readCookies()
+            if(header.isEmpty() || header.length>16384 || header.any { it=='\n' || it=='\r' }) {
+                return
+            }
+            reply(id,header);currentId=null;cleanupWeb?.invoke();sheet.dismiss()
+        }
+        val buttons=LinearLayout(host).apply { setPadding(ui.dp(16),ui.dp(10),ui.dp(16),ui.dp(16)) }
+        buttons.addView(ui.button("Позже") { sheet.dismiss() },LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd=ui.dp(8) })
+        buttons.addView(ui.button("Готово, проверка пройдена",primary=true) { submit() },LinearLayout.LayoutParams(0,-2,2f))
+        body.addView(buttons)
+        val polling=object: Runnable {
+            override fun run() {
+                if(currentId!=id || cleaned) return
+                cookies=readCookies()
+                // The mark of a passed check, and nothing else, sends the answer by itself; a page without one
+                // waits for the user's "Готово".
+                if("spravka=" in cookies) { submit();return }
+                web.postDelayed(this,500)
+            }
+        }
+        val expiry=android.os.Handler(android.os.Looper.getMainLooper())
+        val expire=Runnable { if(currentId==id) { reply(id,"error:timeout");currentId=null;cleanupWeb?.invoke();sheet.dismiss() } }
+        val cleanup: () -> Unit = {
+            if(!cleaned) {
+                cleaned=true
+                expiry.removeCallbacks(expire)
+                web.removeCallbacks(polling)
+                if(currentId==id) { reply(id,"error:cancelled");currentId=null }
+                web.stopLoading();web.destroy()
+                if(dialog===sheet) dialog=null
+                cleanupWeb=null
+            }
+        }
+        cleanupWeb=cleanup
+        sheet.setOnDismissListener { cleanup() }
+        sheet.setCancelable(false)
+        sheet.setContentView(body)
+        expiry.postDelayed(expire,tkm.vitamin.vpn.bg.carrier.NativeCaptchaPolicy.visibleTimeout(tkm.vitamin.vpn.group.YandexCaptchaRequests.CLIENT))
+        if(host.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) sheet.show()
+        web.onResume()
+        web.loadUrl(url)
+        web.postDelayed(polling,500)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun showOpenFlux(id: String,url: String) {
         if(tkm.vitamin.vpn.bg.carrier.CarrierUiRequests.pending()?.getStringExtra("id")!=id) return
@@ -265,6 +374,9 @@ class MobileCaptchaController(private val host: FragmentActivity): AutoCloseable
         runCatching { host.unregisterReceiver(receiver) }
     }
     private companion object {
+        // The hosts the check leaves its session on: spravka itself lives on .yandex.ru, the rest are its own pages.
+        val SUB_CHECK_HOSTS=listOf("https://translate.yandex.ru","https://yandex.ru","https://yandex.com",
+            "https://captcha.yandex.ru","https://smartcaptcha.yandexcloud.net")
         // openflux-app's CaptchaWebViewDialog: its browser, the hosts it reads cookies from, its consent and ready checks.
         const val FORK_USER_AGENT="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         val FORK_COOKIE_HOSTS=listOf("https://yandex.com/","https://yandex.ru/","https://passport.yandex.ru/","https://auth.yandex.ru/",

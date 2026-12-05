@@ -3,4 +3,7 @@
     <!-- Shown when a Yandex SmartCaptcha stands between the app and its list of links. -->
     <string name="yandex_captcha_title">Yandex check</string>
     <string name="yandex_captcha_message">Confirm that you are not a robot: the answer comes back to the app, and the download continues on its own.</string>
+    <!-- The notification in the shade: an update waits for the user while the app is closed. -->
+    <string name="yandex_captcha_notice_title">The subscription needs you</string>
+    <string name="yandex_captcha_notice_text">Yandex asks for a check. Open the app to pass it: the update continues by itself.</string>
 </resources>

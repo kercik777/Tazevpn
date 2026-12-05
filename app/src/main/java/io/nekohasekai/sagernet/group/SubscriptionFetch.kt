@@ -48,6 +48,15 @@ object SubscriptionFetch {
         } catch (_: Exception) {
             Result("", SubUserInfo(), app.getString(R.string.provider_crypto_import_error))
         }
+        if (result.error != null && !encrypted && SubscriptionCrypto.isHttpUrl(url)) {
+            // The provider's own address does not answer - in Russia it can be the whole of Cloudflare's own - so
+            // the same address is asked for through Yandex Translate, whose network is not the one the app is on.
+            viaYandex(url, name)?.let { answer ->
+                SubscriptionCache.save(url, answer.body)
+                Logs.i("<<<<<<<< " + app.getString(R.string.subs_request_finished, name))
+                return answer
+            }
+        }
         if (result.error != null) {
             // The built-in subscription falls back to the last successful answer when its server is unreachable.
             val cached = SubscriptionCache.load(url)
@@ -72,6 +81,48 @@ object SubscriptionFetch {
         }
         return result
     }
+
+    /** How long the page of a link is waited for through Yandex: it is fetched by Yandex itself, not by the phone. */
+    private const val YANDEX_TIMEOUT_SECONDS = 12L
+
+    /**
+     * The same subscription through Yandex Translate ([YandexTranslate]): the page comes back as the text of its
+     * document, and the servers are read from it untouched. A check Yandex answers with is put to the user
+     * ([YandexCaptchaRequests]) - on the screen or in the shade - and the page is asked for once more with the
+     * cookies the check left. Null when neither the page nor the check worked out.
+     */
+    private fun viaYandex(url: String, name: String): Result? {
+        var answer = YandexTranslate.get(url, "en-ru", YANDEX_TIMEOUT_SECONDS)
+        if (answer.captcha) {
+            Logs.i(">>>>>>>> Yandex asks for a check before the subscription of $name")
+            val page = answer.captchaUrl ?: YandexTranslate.translateUrl(url, "en-ru")
+            if (!YandexCaptchaRequests.ask(page)) {
+                Logs.w("[Subscription] the Yandex check did not come back, the link is left as it was")
+                return null
+            }
+            answer = YandexTranslate.get(url, "en-ru", YANDEX_TIMEOUT_SECONDS)
+        }
+        if (answer.captcha) return null
+        val page = answer.body ?: return null
+        val body = YandexTranslate.extract(page) ?: return null
+        // An error page is not a subscription: it would take the servers of the group away instead of adding them.
+        if (!looksLikeSubscription(body)) {
+            Logs.w("[Subscription] Yandex answered with a page, not with the subscription of $name")
+            return null
+        }
+        return Result(body, SubscriptionMetadata.read({ "" }, body), null, "", ProviderApps.read({ "" }, body))
+    }
+
+    /** Whether [body] can be a subscription at all: server links, a whole config, or the one token of a base64 list. */
+    private fun looksLikeSubscription(body: String): Boolean {
+        val text = body.trim()
+        if (text.isEmpty()) return false
+        if (text.contains("://") || text.contains("proxies:") || text.contains("outbounds")) return true
+        val token = WHITESPACE.replace(text, "")
+        return token.length >= 24 && token.all { it.isLetterOrDigit() || it == '+' || it == '/' || it == '=' }
+    }
+
+    private val WHITESPACE = Regex("\\s+")
 
     private val URL = Regex("""[A-Za-z][A-Za-z0-9+.\-]*://[^\s"'<>]+""")
 

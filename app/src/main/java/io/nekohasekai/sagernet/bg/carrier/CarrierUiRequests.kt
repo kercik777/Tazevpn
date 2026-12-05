@@ -20,7 +20,8 @@ internal object CarrierUiRequests {
             val lock=access.channel.lock()
             try { block() } finally { lock.release() }
         }
-    fun post(id: String,url: String,onlyIfIdle: Boolean=false,automatic: Boolean=false,client: String="openflux"): Boolean {
+    fun post(id: String,url: String,onlyIfIdle: Boolean=false,automatic: Boolean=false,client: String="openflux",
+        title: String?=null,text: String?=null): Boolean {
         var previousId: String? = null
         val posted = locked {
             val previous=runCatching { JSONObject(String(file().readFully(),Charsets.UTF_8)) }.getOrNull()
@@ -49,15 +50,17 @@ internal object CarrierUiRequests {
                 return@runCatching
             if(pending()?.getStringExtra("id")!=id) return@runCatching
             val manager=app.getSystemService(android.app.NotificationManager::class.java)
-            val channel="connection-confirmation"
+            // A check of the subscription has a channel of its own and says what waits: it is not a connection.
+            val channel=if(title==null) "connection-confirmation" else "subscription-check"
             if(android.os.Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(
-                android.app.NotificationChannel(channel,"Подтверждение подключения",android.app.NotificationManager.IMPORTANCE_DEFAULT))
+                android.app.NotificationChannel(channel,if(title==null) "Подтверждение подключения" else "Проверка Яндекса",android.app.NotificationManager.IMPORTANCE_DEFAULT))
             val intent=Intent(app,MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val click=android.app.PendingIntent.getActivity(app,notificationId,intent,
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
             manager.notify(notificationId,NotificationCompat.Builder(app,channel).setSmallIcon(R.drawable.ic_baseline_vpn_key_24)
-                .setContentTitle(app.getString(R.string.app_name)).setContentText("Откройте приложение для подтверждения подключения")
+                .setContentTitle(title ?: app.getString(R.string.app_name))
+                .setContentText(text ?: "Откройте приложение для подтверждения подключения")
                 .setContentIntent(click).setAutoCancel(true).build())
         }
         return true
