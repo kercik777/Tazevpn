@@ -308,6 +308,19 @@
       "difficulty": "low",
       "status": "migrated",
       "note": "Причина: правка EnableImmediateSelection пришла в vendored selector.go вместе с U003, и git apply считал её повторной (patch does not apply, строка 48). Шаг сделан идемпотентным: применяет патч, если тот ещё ложится; принимает «уже применено» через --reverse --check; падает только при настоящем конфликте. Добавлены три проверки: вызов EnableImmediateSelection в selector.go, объявление метода и Android system TUN после оверлея. Патч оставлен как запасной для ядра, которое старше этой правки. Проверено локально: три сценария (уже применено / применяется / конфликт), оверлей прогнан на копии дерева."
+    },
+    "U023": {
+      "title": "VMess поверх XHTTP не импортируется (2 ноды в подписке владельца)",
+      "repo": "своя доработка",
+      "area": "app",
+      "files": [
+        "outbound/types/Vmess.kt",
+        "outbound/import/CoreSupport.kt"
+      ],
+      "verdict": "not needed",
+      "difficulty": "medium",
+      "status": "rejected",
+      "note": "sing-box не реализует xhttp (это транспорт Xray), поэтому импорт честно отклоняет vmess+xhttp с понятным сообщением. Апстрим ведёт себя точно так же: CoreSupport.kt у нас идентичен, Xray-профиль есть только для vless (XrayVless.kt). Решение владельца 2026-12-05: не делать. При необходимости обход — Custom Xray outbound (protocol vmess + network xhttp) или vless-вариант тех же нод у провайдера. Отдельный тип «VMess (Xray)» не создаём."
     }
   },
   "parity_sweep": {
