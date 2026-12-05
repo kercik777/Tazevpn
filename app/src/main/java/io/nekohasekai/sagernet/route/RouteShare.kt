@@ -84,7 +84,7 @@ object RouteShare {
         val doc = parseDocument(input)
             ?: parseDocument(String(Base64Strict.decodeLenient(input, urlSafe = true), Charsets.UTF_8))
             ?: parseDocument(String(Base64Strict.decodeLenient(input, urlSafe = false), Charsets.UTF_8))
-            ?: return failure("Input is not valid JSON, base64, or a Rawline route link")
+            ?: return failure("Input is not valid JSON, base64, or a Vitamin route link")
         val warnings = ArrayList<String>()
         return when (doc) {
             is JsonObject -> fromObject(doc, warnings, profileIdByName, env)

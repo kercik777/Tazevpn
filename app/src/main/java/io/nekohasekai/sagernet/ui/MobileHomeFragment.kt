@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import tkm.vitamin.vpn.ktx.snackbar
 import kotlinx.coroutines.withContext
+import tkm.vitamin.vpn.group.SubscriptionLinks
 
 /** Marks the state cell standing in a removed mode switch's place. */
 private const val SWITCH_CELL = "switchCell"
@@ -509,7 +510,7 @@ class MobileHomeFragment : ToolbarFragment() {
             val swipe=MobileSwipeTile(requireContext(),row,null,
                 iconAction(R.drawable.ic_mobile_copy_outline,getString(R.string.action_copy),Color.rgb(60,132,190)) { opened?.let { shareGroup(group,it) } },
                 iconAction(R.drawable.ic_mobile_delete,getString(R.string.qmobile_delete),Color.rgb(220,66,61)) {
-                    if(AppConfig.isBuiltInSubscription(group.url)) { Toast.makeText(requireContext(),R.string.subscription_locked,Toast.LENGTH_LONG).show();return@iconAction }
+                    if(SubscriptionLinks.isBuiltIn(group.url)) { Toast.makeText(requireContext(),R.string.subscription_locked,Toast.LENGTH_LONG).show();return@iconAction }
                     val tile=opened
                     viewLifecycleOwner.lifecycleScope.launch {
                         val deleted=withContext(Dispatchers.IO) { GroupRepo.delete(group.id,groupAfterRemoval(renderedGroupOrder,group.id)) }
@@ -1356,7 +1357,8 @@ class MobileHomeFragment : ToolbarFragment() {
                     if (quota.valid && quota.hasQuota) {
                         val traffic=LinearLayout(requireContext()).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(12),0,dp(12),dp(8)) }
                         traffic.addView(iconAction(R.drawable.ic_mobile_info,getString(R.string.qmobile_subscription_info)) {
-                            val url = quota.webUrl.ifBlank { group.url }
+                            // The app's own subscription keeps its address to itself: only the provider's page opens.
+                            val url = quota.webUrl.ifBlank { if (SubscriptionLinks.isBuiltIn(group.url)) "" else group.url }
                             val uri = android.net.Uri.parse(url)
                             if (uri.scheme == "https" || uri.scheme == "http") runCatching {
                                 startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -1764,7 +1766,8 @@ class MobileHomeFragment : ToolbarFragment() {
             }
         }
         val choices=mutableListOf<View>()
-        if(group.isSubscription && group.url.isNotBlank()) {
+        // One subscription: the links it is made of are the app's own, so they are not passed on.
+        if(group.isSubscription && group.url.isNotBlank() && !SubscriptionLinks.isBuiltIn(group.url)) {
             choices+=shareChoice(swipe,"URL",R.drawable.ic_mobile_link) { copy(group.url) }
             choices+=shareChoice(swipe,getString(R.string.qmobile_qr),R.drawable.ic_mobile_qr) { tkm.vitamin.vpn.widget.QRCodeDialog(group.url,group.displayName()).show(parentFragmentManager,"group-qr") }
         }
@@ -1835,7 +1838,7 @@ class MobileHomeFragment : ToolbarFragment() {
         val pinned=group.id in pinnedGroups()
         entry(getString(if(pinned) R.string.qmobile_unpin else R.string.qmobile_pin),R.drawable.ic_mobile_pin) { val ids=pinnedGroups().toMutableSet();if(pinned) ids.remove(group.id) else ids.add(group.id);DataStore.mobilePinnedGroups=ids.joinToString(",");refresh() }
         entry(getString(R.string.qmobile_delete),R.drawable.ic_mobile_delete) {
-            if(AppConfig.isBuiltInSubscription(group.url)) { Toast.makeText(requireContext(),R.string.subscription_locked,Toast.LENGTH_LONG).show();return@entry }
+            if(SubscriptionLinks.isBuiltIn(group.url)) { Toast.makeText(requireContext(),R.string.subscription_locked,Toast.LENGTH_LONG).show();return@entry }
             viewLifecycleOwner.lifecycleScope.launch {
                 val previous=groupAfterRemoval(renderedGroupOrder,group.id)
                 val deleted=withContext(Dispatchers.IO) { GroupRepo.delete(group.id,previous) }

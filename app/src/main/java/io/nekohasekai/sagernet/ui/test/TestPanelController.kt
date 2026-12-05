@@ -42,7 +42,6 @@ import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.bg.test.TestSpec
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupSort
-import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.GroupSortAction
 import tkm.vitamin.vpn.database.GroupSortMethod
 import tkm.vitamin.vpn.database.ProfileManager
@@ -55,8 +54,6 @@ import tkm.vitamin.vpn.ktx.runOnDefaultDispatcher
 import tkm.vitamin.vpn.ktx.snackbar
 import tkm.vitamin.vpn.widget.bars
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -516,22 +513,7 @@ class TestPanelController(
             context.getString(R.string.test_panel_progress_description, s.done, s.total, s.ok, s.failed)
     }
 
-    private var sortGroupId = 0L
-    private var sortGroupIsSubscription = true
-
     private fun renderActions(s: TestUiState) {
-        if (s.groupId != sortGroupId) {
-            sortGroupId = s.groupId
-            sortGroupIsSubscription = true
-            val queriedId = s.groupId
-            if (queriedId > 0) owner.lifecycleScope.launch {
-                val subscription = withContext(Dispatchers.IO) { GroupRepo.get(queriedId)?.isSubscription != false }
-                if (sortGroupId == queriedId) {
-                    sortGroupIsSubscription = subscription
-                    renderActions(TestSessionClient.state.value)
-                }
-            }
-        }
         val canAct = s.finished && !s.testCurrent
         val best = s.ranking.firstOrNull()
         connectAction.isVisible = canAct && best != null && best.profileId != selectedId
@@ -545,8 +527,9 @@ class TestPanelController(
         }
         val bySpeed = s.kind == TestSpec.KIND_SPEED && !s.countryMode
         val sortable = s.kind == TestSpec.KIND_URL || s.kind == TestSpec.KIND_SPEED
-        sortAction.isVisible = canAct && s.groupId > 0 && s.ok > 0 && sortable &&
-            (bySpeed || !sortGroupIsSubscription)
+        // A subscription is sorted by tests of its own while the rule says so, but the button is its user's to press:
+        // a list that is not sorted - "no sorting" - is waiting for it.
+        sortAction.isVisible = canAct && s.groupId > 0 && s.ok > 0 && sortable
         if (sortAction.isVisible) {
             sortAction.setTextIfChanged(
                 context.getString(
@@ -875,7 +858,7 @@ class TestPanelController(
         val upload = s.speedMode == TestUiState.SPEED_MODE_UPLOAD
         val fastest = s.ranking.firstOrNull()?.profileId
         runOnDefaultDispatcher {
-            if (!bySpeed && GroupRepo.get(groupId)?.isSubscription == true) return@runOnDefaultDispatcher
+            // A subscription sorts like any group: its auto selector is pinned and stays first (GroupSort).
             val sorted = if (bySpeed) {
                 // Kept like the latency sort, so the next stored result re-sorts instead of undoing the order.
                 GroupFields.update(groupId) { it.testSortBy = (if (upload) TestBy.UL_SPEED else TestBy.DL_SPEED).value }

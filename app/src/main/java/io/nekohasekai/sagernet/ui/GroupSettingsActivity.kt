@@ -24,7 +24,6 @@ import androidx.preference.PreferenceFragmentCompat
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.R
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
@@ -48,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
+import tkm.vitamin.vpn.group.SubscriptionLinks
 
 /**
  * Subscription identity/options editor and a separate settings screen share the same cached document.
@@ -215,7 +215,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
                 finish()
                 return@launch
             }
-            builtIn = AppConfig.isBuiltInSubscription(found.url)
+            builtIn = SubscriptionLinks.isBuiltIn(found.url)
             loaded = true
             if (settingsMode) supportActionBar?.subtitle = found.displayName()
             invalidateOptionsMenu()
@@ -424,7 +424,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             removeInvalid = flag(KEY_REMOVE_INVALID),
             urlTest = flag(KEY_URL_TEST),
             removeUnavailable = flag(KEY_REMOVE_UNAVAILABLE),
-            serverSortRule = ServerSortRule.of(text(KEY_SORT_RULE).toIntOrNull() ?: 0),
+            serverSortRule = ServerSortRule.of(text(KEY_SORT_RULE).toIntOrNull() ?: ServerSortRule.PING.value),
             requestTimeoutSeconds = text(KEY_TIMEOUT).toIntOrNull()?.takeIf { it in 5..300 } ?: 0,
             autoUpdateMinutes = text(KEY_AUTO_UPDATE_MINUTES).toIntOrNull()?.takeIf { it >= SubscriptionScheduler.MIN_INTERVAL_MINUTES } ?: 0,
             sendHwidInCookie = flag(KEY_HWID_COOKIE),
@@ -479,8 +479,8 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             val url = DataStore.subscriptionLink.trim()
             if (DataStore.groupType==TYPE_SUBSCRIPTION && url.isEmpty()) return@withContext SaveResult.URL_REQUIRED
             // The built-in subscription keeps its URL and stays a subscription; nothing else may become one.
-            if (DataStore.groupType == TYPE_SUBSCRIPTION && !AppConfig.isBuiltInSubscription(url)) return@withContext SaveResult.URL_LOCKED
-            if (AppConfig.isBuiltInSubscription(group.url) && DataStore.groupType != TYPE_SUBSCRIPTION) return@withContext SaveResult.URL_LOCKED
+            if (DataStore.groupType == TYPE_SUBSCRIPTION && !SubscriptionLinks.isBuiltIn(url)) return@withContext SaveResult.URL_LOCKED
+            if (SubscriptionLinks.isBuiltIn(group.url) && DataStore.groupType != TYPE_SUBSCRIPTION) return@withContext SaveResult.URL_LOCKED
             val store = DataStore.profileCacheStore
             group.name = DataStore.groupName.trim()
             group.autoClearUnavailable = store.getBoolean(KEY_AUTO_CLEAR, false)
@@ -712,7 +712,12 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             findPreference<PreferenceCategory>("groupEditOptions")?.isVisible = subscription && editing
             findPreference<PreferenceCategory>("groupCommon")?.apply {
                 isVisible = editing
-                setTitle(if(subscription) R.string.group_title_url else R.string.grp_common)
+                // The link itself is not shown for the app's subscription, so its section is named after it.
+                setTitle(when {
+                    subscription && host.builtIn -> R.string.group_title_subscription
+                    subscription -> R.string.group_title_url
+                    else -> R.string.grp_common
+                })
             }
             // The sort rule is part of the editor, next to the name and link.
             findPreference<Preference>(KEY_SORT_RULE)?.isVisible = editing

@@ -12,7 +12,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.FragmentActivity
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.R
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.databinding.LayoutRouteRemotePromptBinding
 import tkm.vitamin.vpn.databinding.LayoutSubscribeChoiceBinding
@@ -34,6 +33,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.util.zip.ZipInputStream
 import com.king.zxing.util.CodeUtils
+import tkm.vitamin.vpn.group.SubscriptionLinks
 
 /**
  * The desktop's import entry points (mainwindow_deeplink.cpp): pasted, scanned or shared text
@@ -161,7 +161,7 @@ object SubscribeFlows {
 
     /** Adds the built-in subscription; any other link (rawline://addsub, clash://install-config, a pasted URL) is refused. */
     fun addSubscription(activity: FragmentActivity, url: String, name: String) {
-        if (!AppConfig.isBuiltInSubscription(url)) {
+        if (!SubscriptionLinks.isBuiltIn(url)) {
             notify(activity, activity.getString(R.string.subscription_locked))
             return
         }

@@ -101,7 +101,7 @@ object RwlBackup {
      */
     fun read(input: InputStream, database: File?): Contents {
         val r = Reader(if (input is BufferedInputStream) input else BufferedInputStream(input, 64 * 1024))
-        if (!hasMagic(r.input)) throw FormatException(Kind.NOT_BACKUP, "Not a valid Rawline backup file.")
+        if (!hasMagic(r.input)) throw FormatException(Kind.NOT_BACKUP, "Not a valid Vitamin backup file.")
         val version = r.u32()
         if (version < 1 || version > FORMAT_VERSION) {
             throw FormatException(Kind.UNSUPPORTED_VERSION, "Unsupported backup format version: $version", version)

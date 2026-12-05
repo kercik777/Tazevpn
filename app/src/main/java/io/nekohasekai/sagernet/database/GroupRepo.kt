@@ -1,10 +1,10 @@
 package tkm.vitamin.vpn.database
 
 import tkm.vitamin.vpn.SagerNet
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.ktx.Logs
 import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
+import tkm.vitamin.vpn.group.SubscriptionLinks
 
 internal fun groupAfterRemoval(ids: List<Long>, removed: Long): Long {
     val index = ids.indexOf(removed)
@@ -147,7 +147,7 @@ object GroupRepo {
         val (remaining, replacement) = SagerDatabase.instance.runInTransaction(Callable {
             val ids = dao.allIds()
             if (id !in ids) return@Callable null
-            if (AppConfig.isBuiltInSubscription(dao.getById(id)?.url)) {
+            if (SubscriptionLinks.isBuiltIn(dao.getById(id)?.url)) {
                 Logs.w("The built-in subscription cannot be deleted")
                 return@Callable null
             }

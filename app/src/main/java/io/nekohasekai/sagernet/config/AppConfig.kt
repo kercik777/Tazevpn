@@ -10,8 +10,18 @@ package tkm.vitamin.vpn.config
 object AppConfig {
 
     /**
-     * The links the app's subscription is made of, all from the same provider. One search of the whole panel is one
+     * The online list of the links the app's subscription is made of: a version and the links themselves, all from
+     * the same provider, each with an `enabled` flag and a `priority`. One search of the whole panel is one
      * subscription: its servers are the servers of all these links, so its settings hold for every one of them.
+     *
+     * The list replaces [SUBSCRIPTION_URLS] once it is fetched, so a link added, removed or reordered there reaches
+     * the app without a new build. A version the app already has is used as it is.
+     */
+    const val SUBSCRIPTION_LINKS_URL = "https://config-6nr.pages.dev/config.json"
+
+    /**
+     * The links the build carries, used until [SUBSCRIPTION_LINKS_URL] answers and whenever it cannot be reached. The
+     * order is the order of the list: the first link is the one the subscription is known by.
      */
     val SUBSCRIPTION_URLS = listOf(
         "https://pozor.bond/sub/ry2627uz9cp7",
@@ -22,24 +32,6 @@ object AppConfig {
         "https://pozor.bond/sub/6i9dnv37cudz",
         "https://pozor.bond/sub/vzal49dpeu1f",
     )
-
-    /** The link the app's single subscription is known by; the rest of [SUBSCRIPTION_URLS] are its other links. */
-    val SUBSCRIPTION_URL get() = SUBSCRIPTION_URLS.first()
-
-    /** Whether [url] is one of the links the app's subscription is made of. */
-    fun isAppSubscriptionUrl(url: String?): Boolean {
-        val trimmed = url?.trim().orEmpty()
-        return trimmed.isNotEmpty() && SUBSCRIPTION_URLS.any { it == trimmed }
-    }
-
-    /**
-     * The subscription the app creates: every other subscription URL is refused, wherever it comes from. The rest of
-     * the links are only fetched into it, so the app always shows one subscription.
-     */
-    fun isBuiltInSubscription(url: String?): Boolean {
-        val trimmed = url?.trim().orEmpty()
-        return trimmed.isNotEmpty() && trimmed == SUBSCRIPTION_URL.trim()
-    }
 
     /**
      * Where "Обновления" looks for a newer version: the latest release of the public repository, as GitHub's API

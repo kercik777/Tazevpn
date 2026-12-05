@@ -5,7 +5,6 @@ import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.bg.BaseService
 import tkm.vitamin.vpn.bg.XrayGeoAssets
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.ServerSortRule
 import tkm.vitamin.vpn.ktx.readableMessage
@@ -89,7 +88,7 @@ internal object SubscriptionRefresh {
         val (info, result, routing, commands, apps) = fetchAndParse(group, url, surface, notifyErrors) ?: return
         // One subscription, many links: the servers of the app's other links join the list of the one it is known by,
         // and a server the same in two of them enters once.
-        val parsed = if (AppConfig.isBuiltInSubscription(url)) mergedServers(group, url, result.outbounds) else result.outbounds
+        val parsed = if (SubscriptionLinks.isBuiltIn(url)) mergedServers(group, url, result.outbounds) else result.outbounds
         // Android-only (#53): filtered servers never enter the sink, so the diff deletes the ones already stored.
         val servers = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
         if (servers.isEmpty()) {
@@ -281,7 +280,7 @@ internal object SubscriptionRefresh {
         own: String,
         ownServers: List<Outbound>,
     ): List<Outbound> {
-        val links = AppConfig.SUBSCRIPTION_URLS.map { it.trim() }
+        val links = SubscriptionLinks.current()
             .filter { it.isNotEmpty() && it != own }
         if (links.isEmpty()) return ownServers
         val seen = HashSet<String>(ownServers.size * 2)

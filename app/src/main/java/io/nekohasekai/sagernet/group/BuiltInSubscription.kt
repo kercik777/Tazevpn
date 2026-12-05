@@ -3,7 +3,6 @@ package tkm.vitamin.vpn.group
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.aidl.ISubscriptionCallback
 import tkm.vitamin.vpn.bg.CoreServiceClient
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
@@ -21,9 +20,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The subscription that ships with the app. It is one subscription, created on the first start after activation, and
- * it carries the servers of every link in [AppConfig.SUBSCRIPTION_URLS]: the screen and the settings show one
- * subscription, while its list is the list of them all. It is updated when the app's own settings say so (the common
- * period, or the one its server asks for), not on every start.
+ * it carries the servers of every link the provider publishes ([SubscriptionLinks]): the screen and the settings show
+ * one subscription, while its list is the list of them all. It is updated when the app's own settings say so (the
+ * common period, or the one its server asks for), not on every start.
  */
 object BuiltInSubscription {
 
@@ -33,21 +32,38 @@ object BuiltInSubscription {
     /** The links the last update merged; a link added since is merged at the next start rather than at the next period. */
     private const val KEY_LINKS = "builtinSubscriptionLinks"
 
-    private fun linksSignature(): String = AppConfig.SUBSCRIPTION_URLS.joinToString("\n") { it.trim() }
+    private fun linksSignature(): String = SubscriptionLinks.current().joinToString("\n")
 
-    /** The group of the app's subscription, created on first use; 0 when there is none. */
+    /**
+     * The group of the app's subscription, created on first use; 0 when there is none. The group is known by the first
+     * link of the list, so a list that puts another link first moves it there instead of starting again: the settings
+     * it holds are the user's.
+     */
     suspend fun ensure(): Long = withContext(Dispatchers.IO) {
-        val url = AppConfig.SUBSCRIPTION_URLS.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        val links = SubscriptionLinks.current()
+        val url = links.firstOrNull().orEmpty()
         if (url.isEmpty()) return@withContext 0L
-        // One subscription only: it is made of every link the app brings, so a second subscription - one from a
-        // restored backup, an older database or an earlier build that made one per link - goes with its servers.
-        for (group in GroupRepo.all()) {
-            if (group.isSubscription && group.url.trim() != url) {
-                Logs.i("[Subscription] removed a subscription that is not the app's own: ${group.displayName()}")
-                GroupRepo.delete(group.id)
-            }
+        // One subscription only: it is made of every link of the list, so a second subscription - one from a restored
+        // backup, an older database or an earlier build that made one per link - goes with its servers.
+        val subscriptions = GroupRepo.all().filter { it.isSubscription }
+        val own = subscriptions.firstOrNull { it.url.trim() == url }
+            ?: subscriptions.firstOrNull { it.url.trim() in links }
+            // A group left by a link the list no longer has is still the app's own subscription: the app takes no
+            // other subscriptions, so the one it finds is the one it made.
+            ?: subscriptions.singleOrNull()
+        for (group in subscriptions) {
+            if (group === own) continue
+            Logs.i("[Subscription] removed a subscription that is not the app's own: ${group.displayName()}")
+            GroupRepo.delete(group.id)
         }
-        GroupRepo.all().firstOrNull { it.url.trim() == url }?.let { return@withContext it.id }
+        if (own != null) {
+            if (own.url.trim() != url) {
+                Logs.i("[Subscription] the list starts with another link, the subscription follows it")
+                own.url = url
+                GroupRepo.save(own)
+            }
+            return@withContext own.id
+        }
         val id = SubscriptionClient.subscribeUrl(url, app.getString(R.string.builtin_subscription_name), true)
         if (id > 0) GroupRepo.setCurrent(id)
         id
@@ -58,6 +74,11 @@ object BuiltInSubscription {
      * update is due, and its auto selector is put in place. "Update on open" is [tkm.vitamin.vpn.ui.SubscriptionStartup]'s.
      */
     suspend fun start() {
+        // The group as the last known list makes it, so that the screen has its subscription at once...
+        ensure()
+        // ...and then the list itself: it decides which links the subscription is made of, and a group that is known
+        // by another link now follows it.
+        SubscriptionLinks.refresh()
         val id = ensure()
         if (id <= 0) return
         val group = withContext(Dispatchers.IO) { GroupRepo.get(id) } ?: return

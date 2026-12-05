@@ -72,7 +72,7 @@ class BackupFragment : Fragment(R.layout.layout_backup) {
             if (restore != null) arguments = bundleOf(ARG_RESTORE to restore.toString())
         }
 
-        fun fileName(): String = "Rawline-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.rwlbackup"
+        fun fileName(): String = "Vitamin-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.rwlbackup"
     }
 
     private var binding: LayoutBackupBinding? = null

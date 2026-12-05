@@ -6,7 +6,7 @@ internal object TunApplicationPolicy {
     fun resolve(app: String, included: List<String>, excluded: List<String>): Packages {
         if(included.isEmpty()) return Packages(emptyList(), (excluded+app).distinct())
         val effective=included.filter { it!=app }.distinct()
-        require(effective.isNotEmpty()) { "Select at least one application other than Rawline" }
+        require(effective.isNotEmpty()) { "Select at least one application other than Vitamin" }
         return Packages(effective,emptyList())
     }
 }

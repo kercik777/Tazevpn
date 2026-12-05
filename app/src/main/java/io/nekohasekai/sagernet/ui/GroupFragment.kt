@@ -22,7 +22,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.room.InvalidationTracker
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
@@ -51,6 +50,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tkm.vitamin.vpn.group.SubscriptionLinks
 
 /**
  * The groups screen (the desktop's Manage Groups dialog and GroupItem rows) in tab order: drag to reorder, update,
@@ -194,7 +194,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
 
     /** GroupItem::on_remove_clicked: never the last group; a running profile of the group is stopped first. */
     private fun confirmRemove(group: ProxyGroup) {
-        if (AppConfig.isBuiltInSubscription(group.url)) {
+        if (SubscriptionLinks.isBuiltIn(group.url)) {
             snackbar(R.string.subscription_locked).show()
             return
         }
@@ -337,8 +337,10 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
             val group = row.group
             binding.groupName.text = group.displayName()
             binding.groupType.text = typeText(group)
-            binding.groupUrl.isVisible = group.isSubscription && !compactCards
-            binding.groupUrl.text = group.url
+            // One subscription: its links are the app's own business, so the card names it without them.
+            val showUrl = group.isSubscription && !compactCards && !SubscriptionLinks.isBuiltIn(group.url)
+            binding.groupUrl.isVisible = showUrl
+            if (showUrl) binding.groupUrl.text = group.url
             val info = if (group.isSubscription && !compactCards) infoText(group) else ""
             binding.groupInfo.isVisible = info.isNotEmpty()
             binding.groupInfo.text = info
@@ -360,7 +362,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
                 popup.menu.add(getString(R.string.settings)).setOnMenuItemClickListener { edit(group);true }
                 val menu = popup.menu
                 val index = groupAdapter.rows.indexOfFirst { it.group.id == group.id }
-                menu.findItem(R.id.action_share_subscription).isVisible = group.isSubscription
+                // One subscription: its link is not shown or passed on.
+                menu.findItem(R.id.action_share_subscription).isVisible = group.isSubscription && !SubscriptionLinks.isBuiltIn(group.url)
                 val empty = row.count == 0L
                 menu.findItem(R.id.action_copy_links).isVisible = !empty
                 menu.findItem(R.id.action_copy_deep_links).isVisible = !empty

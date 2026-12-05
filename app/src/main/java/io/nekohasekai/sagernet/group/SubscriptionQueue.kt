@@ -5,7 +5,6 @@ import android.os.RemoteCallbackList
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.aidl.ISubscriptionCallback
 import tkm.vitamin.vpn.bg.test.TestEngine
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProxyGroup
@@ -181,7 +180,7 @@ object SubscriptionQueue {
      * Only the built-in subscription is created: any other URL (a deep link, a pasted link, a restored backup) is refused.
      */
     fun subscribeUrl(url: String, name: String, autoUpdate: Boolean, allowInsecureRequests: Boolean = false): Long {
-        if (!AppConfig.isBuiltInSubscription(url)) {
+        if (!SubscriptionLinks.isBuiltIn(url)) {
             Logs.w("Refused a subscription that is not the built-in one")
             return -1L
         }

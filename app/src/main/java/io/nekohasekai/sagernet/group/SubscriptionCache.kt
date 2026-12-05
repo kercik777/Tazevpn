@@ -1,6 +1,5 @@
 package tkm.vitamin.vpn.group
 
-import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
 import java.io.File
@@ -17,7 +16,7 @@ object SubscriptionCache {
         return File(app.filesDir, "subscription-cache-$key.bin")
     }
 
-    private fun isBuiltIn(url: String) = AppConfig.isAppSubscriptionUrl(url)
+    private fun isBuiltIn(url: String) = SubscriptionLinks.contains(url)
 
     fun load(url: String): String? {
         if (!isBuiltIn(url)) return null

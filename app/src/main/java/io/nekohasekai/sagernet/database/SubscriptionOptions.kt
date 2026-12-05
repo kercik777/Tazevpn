@@ -117,7 +117,11 @@ data class SubscriptionOptions(
     var removeUnavailable: Boolean = false,
     var sortByLatency: Boolean = false,
     var autoSortByPing: Boolean = false,
-    var serverSortRule: ServerSortRule = ServerSortRule.NONE,
+    /**
+     * The rule an update of the list follows; ping by default, so the fastest servers come first once they are tested.
+     * A group that never chose anything has no key in the JSON and is read as [ServerSortRule.PING].
+     */
+    var serverSortRule: ServerSortRule = ServerSortRule.PING,
     /** Zero inherits the global HTTP request timeout. */
     var requestTimeoutSeconds: Int = 0,
     /** Android-only: this subscription's own update period in minutes (30+); zero follows the global setting. */
@@ -166,7 +170,8 @@ data class SubscriptionOptions(
         if (removeUnavailable) json["remove_unavailable"] = true
         if (sortByLatency) json["sort_by_latency"] = true
         if (autoSortByPing) json["auto_sort_by_ping"] = true
-        if (serverSortRule != ServerSortRule.NONE) json["server_sort_rule"] = serverSortRule.value
+        // Ping is the default and so is left out; any other rule is written, "no sorting" included.
+        if (serverSortRule != ServerSortRule.PING) json["server_sort_rule"] = serverSortRule.value
         if (requestTimeoutSeconds in 5..300) json["request_timeout_seconds"] = requestTimeoutSeconds
         if (autoUpdateMinutes >= 30) json["auto_update_minutes"] = autoUpdateMinutes
         if (sendHwidInCookie) json["send_hwid_in_cookie"] = true
@@ -217,7 +222,8 @@ data class SubscriptionOptions(
                 removeUnavailable = json.bool("remove_unavailable"),
                 sortByLatency = json.bool("sort_by_latency"),
                 autoSortByPing = json.bool("auto_sort_by_ping"),
-                serverSortRule = ServerSortRule.of(json.int("server_sort_rule")),
+                serverSortRule = if (json.contains("server_sort_rule")) ServerSortRule.of(json.int("server_sort_rule"))
+                else ServerSortRule.PING,
                 requestTimeoutSeconds = json.int("request_timeout_seconds").takeIf { it in 5..300 } ?: 0,
                 autoUpdateMinutes = json.int("auto_update_minutes").takeIf { it >= 30 } ?: 0,
                 sendHwidInCookie = json.bool("send_hwid_in_cookie"),
