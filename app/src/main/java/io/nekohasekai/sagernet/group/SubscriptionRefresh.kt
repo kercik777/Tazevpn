@@ -5,6 +5,7 @@ import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.bg.BaseService
 import tkm.vitamin.vpn.bg.XrayGeoAssets
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.ServerSortRule
 import tkm.vitamin.vpn.ktx.readableMessage
@@ -86,7 +87,9 @@ internal object SubscriptionRefresh {
         val url = group.url.trim()
 
         val (info, result, routing, commands, apps) = fetchAndParse(group, url, surface, notifyErrors) ?: return
-        val parsed = result.outbounds
+        // One subscription, many links: the servers of the app's other links join the list of the one it is known by,
+        // and a server the same in two of them enters once.
+        val parsed = if (AppConfig.isBuiltInSubscription(url)) mergedServers(group, url, result.outbounds) else result.outbounds
         // Android-only (#53): filtered servers never enter the sink, so the diff deletes the ones already stored.
         val servers = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
         if (servers.isEmpty()) {
@@ -266,6 +269,44 @@ internal object SubscriptionRefresh {
             SubscriptionNotifications.updated(group)
         }
         if (options.urlTest) SubscriptionQueue.requestUrlTest(gid, ProfileManager.memberIds(gid).filter { it !in stickyIds })
+    }
+
+    /**
+     * The servers of the links the app's subscription is made of, with [own] (the link the group is known by) leading
+     * and every server the same in two links taken once. A link that cannot be reached logs why and adds nothing: the
+     * ones that answered are what the screen shows until the next update.
+     */
+    private suspend fun mergedServers(
+        group: ProxyGroup,
+        own: String,
+        ownServers: List<Outbound>,
+    ): List<Outbound> {
+        val links = AppConfig.SUBSCRIPTION_URLS.map { it.trim() }
+            .filter { it.isNotEmpty() && it != own }
+        if (links.isEmpty()) return ownServers
+        val seen = HashSet<String>(ownServers.size * 2)
+        val merged = ArrayList<Outbound>(ownServers.size * 2)
+        fun take(outbound: Outbound) {
+            val key = runCatching { outbound.exportToJson().toCompact() }.getOrNull()
+                ?: outbound.displayTypeAndName()
+            if (seen.add(key)) merged.add(outbound)
+        }
+        ownServers.forEach(::take)
+        for (link in links) {
+            runCatching {
+                val fetched = SubscriptionFetch.fetch(link, group.name, RequestIdentity.resolve(group))
+                if (fetched.error != null) {
+                    Logs.w("${group.name}: " + str(R.string.subs_request_error, group.name, fetched.error))
+                    return@runCatching
+                }
+                val payload = ProviderRouting.subscription(
+                    fetched.body, fetched.routing,
+                    group.subOptions.routingProvider.ifBlank { "Happ" }, group.subOptions.providerIgnoreImport,
+                )
+                parse(payload.body).outbounds.forEach(::take)
+            }.onFailure { Logs.w("${group.name}: a link of the subscription could not be read", it) }
+        }
+        return merged
     }
 
     /**

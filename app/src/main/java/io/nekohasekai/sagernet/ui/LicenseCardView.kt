@@ -5,7 +5,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.vpn.R
@@ -17,12 +17,14 @@ import tkm.vitamin.vpn.databinding.LayoutLicenseBarBinding
  * The time left of the key: its words, the day it ends on, the bar and the way to a new key. The card around it is
  * the home screen's, the one that holds the connect button, so it is drawn on that card rather than in its own.
  */
-class LicenseCardView(context: Context) : FrameLayout(context) {
+class LicenseCardView(context: Context) : LinearLayout(context) {
 
     private val ui = LayoutLicenseBarBinding.inflate(LayoutInflater.from(context), this)
     private var checkedAt = 0L
 
     init {
+        // The words, the warning and the bar stand one under another; a frame would stack them on top of each other.
+        orientation = LinearLayout.VERTICAL
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         ui.licenseTitle.setTextColor(MobilePalette.text)

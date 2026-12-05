@@ -17,7 +17,7 @@ object SubscriptionCache {
         return File(app.filesDir, "subscription-cache-$key.bin")
     }
 
-    private fun isBuiltIn(url: String) = AppConfig.isBuiltInSubscription(url)
+    private fun isBuiltIn(url: String) = AppConfig.isAppSubscriptionUrl(url)
 
     fun load(url: String): String? {
         if (!isBuiltIn(url)) return null

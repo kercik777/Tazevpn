@@ -10,8 +10,8 @@ package tkm.vitamin.vpn.config
 object AppConfig {
 
     /**
-     * The subscriptions that ship with the app, all from the same provider. They are created on the first start after
-     * activation and downloaded at start and on "Обновить"; the first is the one the app starts with.
+     * The links the app's subscription is made of, all from the same provider. One search of the whole panel is one
+     * subscription: its servers are the servers of all these links, so its settings hold for every one of them.
      */
     val SUBSCRIPTION_URLS = listOf(
         "https://pozor.bond/sub/ry2627uz9cp7",
@@ -23,13 +23,22 @@ object AppConfig {
         "https://pozor.bond/sub/vzal49dpeu1f",
     )
 
-    /** The built-in subscription the app uses when none of them is in use. */
+    /** The link the app's single subscription is known by; the rest of [SUBSCRIPTION_URLS] are its other links. */
     val SUBSCRIPTION_URL get() = SUBSCRIPTION_URLS.first()
 
-    /** The only subscriptions the app accepts: every other subscription URL is refused, wherever it comes from. */
-    fun isBuiltInSubscription(url: String?): Boolean {
+    /** Whether [url] is one of the links the app's subscription is made of. */
+    fun isAppSubscriptionUrl(url: String?): Boolean {
         val trimmed = url?.trim().orEmpty()
         return trimmed.isNotEmpty() && SUBSCRIPTION_URLS.any { it == trimmed }
+    }
+
+    /**
+     * The subscription the app creates: every other subscription URL is refused, wherever it comes from. The rest of
+     * the links are only fetched into it, so the app always shows one subscription.
+     */
+    fun isBuiltInSubscription(url: String?): Boolean {
+        val trimmed = url?.trim().orEmpty()
+        return trimmed.isNotEmpty() && trimmed == SUBSCRIPTION_URL.trim()
     }
 
     /**

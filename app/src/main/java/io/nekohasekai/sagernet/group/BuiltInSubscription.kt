@@ -20,46 +20,37 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The subscriptions that ship with the app, from [AppConfig.SUBSCRIPTION_URLS]. They are created on the first start
- * after activation and then behave like any other subscription: they are updated when the app's own settings say so
- * (the common period, or the one their server asks for), not on every start. The one in use is the only one updated
- * with the app.
+ * The subscription that ships with the app. It is one subscription, created on the first start after activation, and
+ * it carries the servers of every link in [AppConfig.SUBSCRIPTION_URLS]: the screen and the settings show one
+ * subscription, while its list is the list of them all. It is updated when the app's own settings say so (the common
+ * period, or the one its server asks for), not on every start.
  */
 object BuiltInSubscription {
 
     private val running = AtomicBoolean(false)
     private val selectorLock = Mutex()
 
-    /** The groups of the app's own subscriptions, created on first use; empty when there are none. */
-    suspend fun ensure(): List<Long> = withContext(Dispatchers.IO) {
-        val urls = AppConfig.SUBSCRIPTION_URLS.map { it.trim() }.filter { it.isNotEmpty() }
-        if (urls.isEmpty()) return@withContext emptyList()
-        // The app brings its own subscriptions: one that came with a restored backup or an older database goes with
-        // its servers.
+    /** The links the last update merged; a link added since is merged at the next start rather than at the next period. */
+    private const val KEY_LINKS = "builtinSubscriptionLinks"
+
+    private fun linksSignature(): String = AppConfig.SUBSCRIPTION_URLS.joinToString("\n") { it.trim() }
+
+    /** The group of the app's subscription, created on first use; 0 when there is none. */
+    suspend fun ensure(): Long = withContext(Dispatchers.IO) {
+        val url = AppConfig.SUBSCRIPTION_URLS.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        if (url.isEmpty()) return@withContext 0L
+        // One subscription only: it is made of every link the app brings, so a second subscription - one from a
+        // restored backup, an older database or an earlier build that made one per link - goes with its servers.
         for (group in GroupRepo.all()) {
-            if (group.isSubscription && group.url.trim() !in urls) {
-                Logs.i("[Subscription] removed a subscription that is not one of the built-in ones: ${group.displayName()}")
+            if (group.isSubscription && group.url.trim() != url) {
+                Logs.i("[Subscription] removed a subscription that is not the app's own: ${group.displayName()}")
                 GroupRepo.delete(group.id)
             }
         }
-        val known = GroupRepo.all()
-        val ids = urls.mapIndexedNotNull { index, url ->
-            known.firstOrNull { it.url.trim() == url }?.id
-                ?: SubscriptionClient.subscribeUrl(url, builtInName(index), true).takeIf { it > 0 }
-        }
-        if (ids.isEmpty()) return@withContext emptyList()
-        if (GroupRepo.currentId() !in ids) GroupRepo.setCurrent(ids.first())
-        ids
-    }
-
-    /** "Подписка" for the first of them and "Подписка 2"... for the rest: they all come from the same provider. */
-    private fun builtInName(index: Int): String =
-        app.getString(R.string.builtin_subscription_name) + if (index == 0) "" else " ${index + 1}"
-
-    /** The group in use among [ids], or the first of them. */
-    private suspend fun currentOf(ids: List<Long>): Long = withContext(Dispatchers.IO) {
-        val current = GroupRepo.currentId()
-        ids.firstOrNull { it == current } ?: ids.first()
+        GroupRepo.all().firstOrNull { it.url.trim() == url }?.let { return@withContext it.id }
+        val id = SubscriptionClient.subscribeUrl(url, app.getString(R.string.builtin_subscription_name), true)
+        if (id > 0) GroupRepo.setCurrent(id)
+        id
     }
 
     /**
@@ -67,11 +58,12 @@ object BuiltInSubscription {
      * update is due, and its auto selector is put in place. "Update on open" is [tkm.vitamin.vpn.ui.SubscriptionStartup]'s.
      */
     suspend fun start() {
-        val ids = ensure()
-        if (ids.isEmpty()) return
-        val id = currentOf(ids)
+        val id = ensure()
+        if (id <= 0) return
         val group = withContext(Dispatchers.IO) { GroupRepo.get(id) } ?: return
-        if (!hasServers(id) || (!DataStore.subUpdateOnOpen && SubscriptionScheduler.isDue(group))) {
+        // A link the app brings that the list has not seen yet is fetched and merged at once.
+        val linksChanged = DataStore.profileCacheStore.getString(KEY_LINKS) != linksSignature()
+        if (!hasServers(id) || linksChanged || (!DataStore.subUpdateOnOpen && SubscriptionScheduler.isDue(group))) {
             refresh()
         } else {
             selectFirstProfile(id, ensureAutoSelector(id))
@@ -84,10 +76,11 @@ object BuiltInSubscription {
     suspend fun refresh(): Boolean {
         if (!running.compareAndSet(false, true)) return false
         try {
-            val ids = ensure()
-            if (ids.isEmpty()) return false
-            val id = currentOf(ids)
+            val id = ensure()
+            if (id <= 0) return false
             val updated = refreshAndWait(id)
+            // The links of the list are all in it now.
+            if (updated) DataStore.profileCacheStore.putString(KEY_LINKS, linksSignature())
             // After the import, never before it: the import must not meet a selector it did not load.
             selectFirstProfile(id, ensureAutoSelector(id))
             return updated
