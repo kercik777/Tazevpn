@@ -371,7 +371,7 @@ class MobileHomeFragment : ToolbarFragment() {
         gravity = Gravity.CENTER
         setPadding(dp(16),dp(18),dp(16),dp(14))
         if (tkm.vitamin.vpn.group.BuiltInSubscription.failed.value) {
-            addView(text(getString(R.string.qmobile_subscription_failed),14f,muted).apply { gravity=Gravity.CENTER })
+            addView(text(getString(R.string.qmobile_subscription_unavailable),14f,muted).apply { gravity=Gravity.CENTER })
             addView(action(getString(R.string.qmobile_retry)) { retrySubscription() },LinearLayout.LayoutParams(-2,-2))
         } else {
             addView(android.widget.ProgressBar(requireContext()).apply {

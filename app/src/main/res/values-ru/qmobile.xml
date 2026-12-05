@@ -5,7 +5,7 @@
 <string name="qmobile_qr">QR-код</string>
 <string name="qmobile_profiles">Профили и тесты</string>
 <string name="qmobile_subscription_waiting">Обновляем подписку…</string>
-<string name="qmobile_subscription_failed">Не удалось обновить подписку. Проверьте подключение и попробуйте снова.</string>
+<string name="qmobile_subscription_unavailable">Не удалось обновить подписку. Проверьте подключение и попробуйте снова.</string>
 <string name="qmobile_retry">Повторить</string>
 <string name="qmobile_settings">Настройки</string>
 <string name="qmobile_add">Добавить профиль или подписку</string>
