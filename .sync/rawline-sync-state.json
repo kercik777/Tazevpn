@@ -283,5 +283,24 @@
       "difficulty": "high",
       "status": "pending"
     }
+  },
+  "parity_sweep": {
+    "at": "2026-12-05",
+    "rule": "полный паритет с RawlineMobile 1.1.9, кроме VK/MAX, MRTT, FreeTurn, qWDTT, WDTT Plus, CSQTT и всего, что с ними связано",
+    "result": "все не-VK изменения 1.1.9 перенесены (10 пунктов). Остаток: центр обновлений (update/) — требует собственного канала релизов, так как upstream ставит APK app.rawline.mobile.",
+    "left_out_by_rule": [
+      "bg/carrier/{AccountLab,MaxAccount,TurnAccountHelper,VkRelay*,VkTokenRequest,HeadlessCaptcha,CarrierHashCheck,HashCheckProtocol,NativeHashPolicy,CsqttEpoch,QwdttPing,WdttPlus*}.kt",
+      "outbound/types/{Csqtt,Mrtt,Freeturn,Qwdtt,WdttPlus,VkCallHash}.kt",
+      "deploy/*",
+      "ui/{AccountLabFragment,Deploy*,Panel*,Server,Vk*,WdttPlus*,Qwdtt*,MaxLogin,Freeturn*,MrttDeployJobs,HashTextPreference,CaptchaAutoScripts,VkTurn*}.kt",
+      "outbound/config/TransportIpPolicy.kt",
+      "outbound/link/CsqttLinks.kt",
+      "bg/carrier/NativeProbeStartupGate.kt",
+      "core/internal/relay/*"
+    ],
+    "left_out_pending": [
+      "update/ (центр обновлений) — ждёт решения по каналу релизов",
+      "MasterDnsVPN 7198b45b — ждёт пересборки архива транспортов"
+    ]
   }
 }
