@@ -6,11 +6,23 @@
 
 | Файл | Что подписывает | Alias | SHA-256 сертификата |
 |------|-----------------|-------|---------------------|
-| `vitamin-vpn.p12` | приложение `tkm.vitamin.vpn` | `vitamin` | `76:A3:64:28:99:6A:14:9C:52:24:54:03:46:08:F2:39:78:62:F1:41:8B:CD:C6:1A:4B:DA:71:E4:DE:89:AE:18` |
-| `vitamin-keygen.p12` | KeyGen `tkm.vitamin.keygen` | `keygen` | `94:EC:4B:E5:FE:84:3A:D8:DB:CA:C5:70:A0:8A:75:7E:F1:80:89:F8:64:FB:5F:16:7F:E9:F9:49:33:1B:B3:24` |
+| `vitamin-vpn.p12` | приложение `tkm.vitamin.vpn` | `vitamin` | `83:E9:A8:D5:62:91:4D:6D:A4:9C:B7:0F:91:B1:FC:30:25:31:DB:6E:95:97:11:A6:66:1A:D0:95:F2:91:57:4E` |
+| `vitamin-keygen.p12` | KeyGen `tkm.vitamin.keygen` | `keygen` | `CB:9F:9D:BA:66:6C:3A:62:AC:DE:97:9E:34:43:83:33:28:8E:C6:3D:4F:01:B8:20:29:E3:7C:93:08:72:06:8F` |
 
-Пароли — в `signing.properties` рядом (в PKCS12 пароль ключа совпадает с паролем хранилища).
-Параметры ключей: RSA 4096, SHA-256, срок 10000 дней (до 2054 года), формат PKCS12.
+Пароль обоих ключей — `Bayram1247.`, он же в `signing.properties` (в PKCS12 пароль ключа совпадает с
+паролем хранилища). Параметры ключей: RSA 4096, SHA-256, срок 10000 дней (до 2054 года), формат PKCS12.
+
+Схемы подписи включены все: **v1** (JAR, для Android 6 и старше), **v2** (подпись всего файла), **v3**
+(ротация ключа и подтверждение подписанта), **v4** (файл `.idsig` рядом с APK, нужен только для
+`adb install --incremental`). Проверить, что все на месте:
+
+```bash
+apksigner verify --print-certs -v vitamin-oss-release.apk
+# в выводе: Verified using v1 scheme (JAR signing): true
+#           Verified using v2 scheme (APK Signature Scheme v2): true
+#           Verified using v3 scheme (APK Signature Scheme v3): true
+#           Verified using v4 scheme (APK Signature Scheme v4): true
+```
 
 ## Как это использует сборка
 

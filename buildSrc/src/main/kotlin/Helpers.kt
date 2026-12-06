@@ -136,6 +136,15 @@ private fun Project.applyReleaseSigning(keystore: File, storePass: String, alias
             storePassword = storePass
             keyAlias = alias
             keyPassword = keyPass
+            // Every scheme the APK format has, each covering what the older one cannot:
+            // v1 - the JAR signature, the only one Android 6 and older read;
+            // v2 - the whole-file signature, verified before the app runs;
+            // v3 - the same with the key-rotation data and a per-signer proof;
+            // v4 - the .idsig next to the APK, which only adb's incremental install uses.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = true
         }
         buildTypes.getByName("release").signingConfig = release
     }
