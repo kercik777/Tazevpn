@@ -1431,11 +1431,14 @@ class MobileHomeFragment : ToolbarFragment() {
                             val uri = android.net.Uri.parse(quota.supportUrl)
                             if (uri.scheme == "https" || uri.scheme == "http") runCatching { startActivity(Intent(Intent.ACTION_VIEW,uri)) }
                         },LinearLayout.LayoutParams(dp(32),dp(32)))
+                        // The provider's own figures are hidden: they describe a foreign subscription, not ours.
+                        traffic.visibility = android.view.View.GONE
                         head.addView(traffic)
                     }
-                    if (quota.expire > 0) head.addView(text(getString(R.string.qmobile_expiry,java.text.DateFormat.getDateInstance().format(java.util.Date(quota.expire*1000))),11f,muted).apply { setPadding(dp(14),0,dp(14),dp(8)) })
+                    if (quota.expire > 0) head.addView(text(getString(R.string.qmobile_expiry,java.text.DateFormat.getDateInstance().format(java.util.Date(quota.expire*1000))),11f,muted).apply { setPadding(dp(14),0,dp(14),dp(8)); visibility = android.view.View.GONE })
                     if (quota.announce.isNotBlank()) head.addView(text(quota.announce,12f,muted).apply {
                         setPadding(dp(14),0,dp(14),dp(10))
+                        visibility = android.view.View.GONE
                         ellipsize=android.text.TextUtils.TruncateAt.END
                         maxLines=if(group.id in openNotes) Int.MAX_VALUE else 2
                         setOnClickListener {

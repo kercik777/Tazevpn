@@ -2965,7 +2965,7 @@
     <string name="license_card_label">Подписка</string>
     <string name="license_last_day">Последний день</string>
     <string name="license_no_key">Ключ не активирован</string>
-    <string name="license_until">Действует до %1$s</string>
+    <string name="license_until">До %1$s</string>
     <string name="license_activate_key">Активировать ключ</string>
     <string name="license_warning">Срок действия подписки скоро закончится</string>
     <string name="license_warning_today">Подписка заканчивается сегодня</string>

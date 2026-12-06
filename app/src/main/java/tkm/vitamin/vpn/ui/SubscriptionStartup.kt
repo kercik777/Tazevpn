@@ -18,6 +18,7 @@ import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.database.ProxyGroup
 import tkm.vitamin.vpn.database.ServerSortRule
 import tkm.vitamin.vpn.group.SubscriptionQueue
+import tkm.vitamin.vpn.group.SubscriptionScheduler
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ui.test.TestSessionClient
 import kotlinx.coroutines.CancellationException
@@ -76,7 +77,15 @@ class SubscriptionStartupViewModel : ViewModel() {
                         while (DataStore.serviceState == tkm.vitamin.vpn.bg.BaseService.State.Connecting) delay(250)
                         true
                     } ?: false
-                    if (ready) refreshAndWait(groups.filterNot { it.skipAutoUpdate })
+                    if (ready) {
+                        // "Update on open" wakes the check, it does not override the period: a subscription that was
+                        // refreshed a minute ago is not fetched again. With automatic updates off the switch still
+                        // stands on its own, so the check refreshes anyway.
+                        val due = groups.filterNot { it.skipAutoUpdate }.filter { group ->
+                            SubscriptionScheduler.interval(group) <= 0L || SubscriptionScheduler.isDue(group)
+                        }
+                        refreshAndWait(due)
+                    }
                 }
                 if (DataStore.subPingOnOpen && !TestSessionClient.state.value.running) {
                     val ids = withContext(Dispatchers.IO) { groups.flatMap { ProfileManager.memberIds(it.id) } }

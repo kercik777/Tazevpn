@@ -14,6 +14,7 @@
 
     <SwitchPreference
         app:icon="@drawable/ic_baseline_layers_24"
+        app:isPreferenceVisible="false"
         app:key="autoselStaged"
         app:summary="@string/autosel_staged_tip"
         app:title="@string/autosel_staged" />

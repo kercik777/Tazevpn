@@ -20,7 +20,7 @@ Android-клиент VPN на ядрах sing-box и Xray. Производна�
 
 ## Настройка перед сборкой
 
-Всё в одном файле: `app/src/main/java/io/nekohasekai/sagernet/config/AppConfig.kt`.
+Всё в одном файле: `app/src/main/java/tkm/vitamin/vpn/config/AppConfig.kt`.
 
 | Поле | Что это |
 |---|---|

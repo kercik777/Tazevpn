@@ -32,8 +32,8 @@
       "repo": "both",
       "area": "core+app",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/profile/ProfileSettingsRouter.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/profile/ProfileSettingsRouter.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt",
         "core-patches/obfs/ipsec.go"
       ],
       "verdict": "useful",
@@ -61,7 +61,7 @@
       "area": "core+app",
       "files": [
         "rawline-core/core/internal/karing/selector.go",
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
+        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt"
       ],
       "verdict": "study",
       "difficulty": "medium",
@@ -73,8 +73,8 @@
       "repo": "both",
       "area": "app+core",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/bg/test/UrlTestRunner.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/bg/test/TestProbe.kt"
+        "app/src/main/java/tkm/vitamin/vpn/bg/test/UrlTestRunner.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/test/TestProbe.kt"
       ],
       "verdict": "useful",
       "difficulty": "low",
@@ -86,10 +86,10 @@
       "repo": "RawlineMobile",
       "area": "app",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/NativeConnectionStatus.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/bg/proto/BoxInstance.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/NativeTransportHealth.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt"
+        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/NativeConnectionStatus.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/proto/BoxInstance.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/NativeTransportHealth.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt"
       ],
       "verdict": "study",
       "difficulty": "medium",
@@ -101,7 +101,7 @@
       "repo": "RawlineMobile",
       "area": "app-ui",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/CurrentConnectionsFragment.kt"
+        "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt"
       ],
       "verdict": "useful",
       "difficulty": "medium",
@@ -113,9 +113,9 @@
       "repo": "RawlineMobile",
       "area": "app-ui",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/CurrentConnectionsFragment.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
         "app/src/main/res/menu/chain_settings_menu.xml",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/profile/NativeTransportSettingsActivity.kt"
+        "app/src/main/java/tkm/vitamin/vpn/ui/profile/NativeTransportSettingsActivity.kt"
       ],
       "verdict": "useful",
       "difficulty": "low",
@@ -127,7 +127,7 @@
       "repo": "RawlineMobile",
       "area": "app-ui",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/GroupSettingsActivity.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/GroupSettingsActivity.kt",
         "app/src/main/res/xml/group_preferences.xml"
       ],
       "verdict": "not_needed",
@@ -178,7 +178,7 @@
       "repo": "both",
       "area": "app+core",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/AccountLab.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/AccountLab.kt",
         "rawline-core/core/internal/relay/accounts.go"
       ],
       "verdict": "not_needed",
@@ -190,7 +190,7 @@
       "repo": "both",
       "area": "app+core",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/types/Mrtt.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Mrtt.kt",
         "rawline-core/core/internal/relay/deploy_mrtt.go"
       ],
       "verdict": "not_needed",
@@ -202,7 +202,7 @@
       "repo": "both",
       "area": "app+core",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/types/Freeturn.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Freeturn.kt",
         "rawline-core/core/internal/relay/deploy_freeturn.go"
       ],
       "verdict": "not_needed",
@@ -214,8 +214,8 @@
       "repo": "RawlineMobile",
       "area": "app",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/CarrierHashCheck.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/VkHashesActivity.kt"
+        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/CarrierHashCheck.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/VkHashesActivity.kt"
       ],
       "verdict": "not_needed",
       "difficulty": "medium",
@@ -226,9 +226,9 @@
       "repo": "RawlineMobile",
       "area": "app",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/bg/carrier/VkRelayOAuth.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileCaptchaController.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/CaptchaAddressPolicy.kt"
+        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/VkRelayOAuth.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/MobileCaptchaController.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/CaptchaAddressPolicy.kt"
       ],
       "verdict": "study",
       "difficulty": "medium",
@@ -240,7 +240,7 @@
       "repo": "both",
       "area": "app+core",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/deploy/",
+        "app/src/main/java/tkm/vitamin/vpn/deploy/",
         "rawline-core/core/internal/relay/panel.go"
       ],
       "verdict": "not_needed",
@@ -252,8 +252,8 @@
       "repo": "RawlineMobile",
       "area": "app",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/types/Csqtt.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/link/CsqttLinks.kt"
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Csqtt.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/link/CsqttLinks.kt"
       ],
       "verdict": "not_needed",
       "difficulty": "medium",
@@ -288,7 +288,7 @@
       "repo": "RawlineMobile",
       "area": "app",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/update/",
+        "app/src/main/java/tkm/vitamin/vpn/update/",
         "app/src/main/res/xml/settings_updates.xml"
       ],
       "verdict": "rejected",

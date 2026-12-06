@@ -32,7 +32,13 @@ import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.outbound.json.JsonObject
 import tkm.vitamin.vpn.validation.vplural
 import tkm.vitamin.vpn.validation.vtr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** GroupUpdater::refresh, importDocuments and afterUrlTest (GroupUpdater.cpp:465-683) over the Room data layer. */
 internal object SubscriptionRefresh {
@@ -41,6 +47,9 @@ internal object SubscriptionRefresh {
 
     /** kInsertChunk (GroupUpdater.cpp:23). */
     private const val INSERT_CHUNK = 500
+
+    /** Links of the app's list fetched side by side; the merge below still follows the list order. */
+    private const val LINK_FETCH_CONCURRENCY = 4
 
     /** How long a replaced running profile waits for the service to finish stopping. */
     private const val RECONNECT_WAIT_MS = 15_000L
@@ -296,20 +305,30 @@ internal object SubscriptionRefresh {
             if (seen.add(key)) merged.add(outbound)
         }
         ownServers.forEach(::take)
-        for (link in links) {
-            runCatching {
-                val fetched = SubscriptionFetch.fetch(link, group.name, RequestIdentity.resolve(group))
-                if (fetched.error != null) {
-                    Logs.w("${group.name}: " + str(R.string.subs_request_error, group.name, fetched.error))
-                    return@runCatching
+        // The links are fetched side by side: with a long list the round trips alone made the update look frozen.
+        // The merge runs in the list's order afterwards, so the numbering does not depend on which answer came first.
+        val gate = Semaphore(LINK_FETCH_CONCURRENCY)
+        val answered = coroutineScope {
+            links.map { link ->
+                async(Dispatchers.IO) {
+                    gate.withPermit {
+                        link to runCatching {
+                            val fetched = SubscriptionFetch.fetch(link, group.name, RequestIdentity.resolve(group))
+                            if (fetched.error != null) {
+                                Logs.w("${group.name}: " + str(R.string.subs_request_error, group.name, fetched.error))
+                                return@runCatching emptyList()
+                            }
+                            val payload = ProviderRouting.subscription(
+                                fetched.body, fetched.routing,
+                                group.subOptions.routingProvider.ifBlank { "Happ" }, group.subOptions.providerIgnoreImport,
+                            )
+                            parse(payload.body).outbounds
+                        }.onFailure { Logs.w("${group.name}: a link of the subscription could not be read", it) }
+                    }
                 }
-                val payload = ProviderRouting.subscription(
-                    fetched.body, fetched.routing,
-                    group.subOptions.routingProvider.ifBlank { "Happ" }, group.subOptions.providerIgnoreImport,
-                )
-                parse(payload.body).outbounds.forEach(::take)
-            }.onFailure { Logs.w("${group.name}: a link of the subscription could not be read", it) }
+            }.awaitAll()
         }
+        for ((_, outbounds) in answered) outbounds.getOrNull()?.forEach(::take)
         return merged
     }
 
