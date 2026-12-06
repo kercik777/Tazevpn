@@ -7,6 +7,7 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.kotlin.dsl.getByName
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmOptions
+import java.io.File
 import java.util.Base64
 import java.util.Properties
 
@@ -102,15 +103,19 @@ fun Project.setupCommon() {
 }
 
 /**
- * Release signing from the environment (CI secrets): SIGNING_KEYSTORE_B64 (base64 keystore), SIGNING_STORE_PASSWORD,
- * SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD (defaults to the store password). Without them release builds stay unsigned;
- * debug builds always use the SDK debug key.
+ * Release signing: the environment (CI secrets) first - SIGNING_KEYSTORE_B64 (base64 keystore),
+ * SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD (defaults to the store password) - and otherwise
+ * the keys kept in signing/ ([applyRepositorySigning]). So a build from a downloaded copy of this repository is
+ * signed exactly like the released APKs and installs over them. Debug builds always use the SDK debug key.
  */
 fun Project.setupAppCommon() {
     setupCommon()
 
     val keystoreB64 = System.getenv("SIGNING_KEYSTORE_B64")?.trim()
-    if (keystoreB64.isNullOrEmpty()) return
+    if (keystoreB64.isNullOrEmpty()) {
+        applyRepositorySigning()
+        return
+    }
     fun requireEnv(name: String) = System.getenv(name)?.takeIf { it.isNotEmpty() }
         ?: throw GradleException("SIGNING_KEYSTORE_B64 is set but $name is missing")
     val storePass = requireEnv("SIGNING_STORE_PASSWORD")
@@ -119,7 +124,11 @@ fun Project.setupAppCommon() {
     val keystore = layout.buildDirectory.file("signing/release.keystore").get().asFile
     keystore.parentFile.mkdirs()
     keystore.writeBytes(Base64.getMimeDecoder().decode(keystoreB64))
+    applyReleaseSigning(keystore, storePass, alias, keyPass)
+}
 
+/** Signs the release build with [keystore]; the one place the signing config is made. */
+private fun Project.applyReleaseSigning(keystore: File, storePass: String, alias: String, keyPass: String) {
     android.apply {
         val release = signingConfigs.create("release").apply {
             storeFile = keystore
@@ -130,6 +139,25 @@ fun Project.setupAppCommon() {
         }
         buildTypes.getByName("release").signingConfig = release
     }
+}
+
+/**
+ * The app's own key from signing/ (signing.properties): the app and the keygen each have one, chosen by the module
+ * name. Nothing happens when the directory is missing, so a stripped copy still builds (unsigned).
+ */
+private fun Project.applyRepositorySigning() {
+    val propertiesFile = rootProject.file("signing/signing.properties")
+    if (!propertiesFile.isFile) return
+    val properties = Properties()
+    propertiesFile.inputStream().use { properties.load(it) }
+    val prefix = if (name == "keygen") "keygen" else "vitamin"
+    fun value(key: String) = properties.getProperty("$prefix.$key")?.trim()?.takeIf { it.isNotEmpty() }
+    val keystore = rootProject.file("signing/" + (value("storeFile") ?: return))
+    if (!keystore.isFile) return
+    val storePass = value("storePassword") ?: return
+    val alias = value("keyAlias") ?: return
+    val keyPass = value("keyPassword") ?: storePass
+    applyReleaseSigning(keystore, storePass, alias, keyPass)
 }
 
 fun Project.setupApp() {

@@ -15,6 +15,11 @@ if [ "${ENABLED:-false}" != "true" ]; then
   exit 0
 fi
 
+if [ -z "${SECRET_KEYSTORE:-}" ] && [ -f signing/signing.properties ]; then
+  echo "Signing with the keys kept in signing/ of the repository."
+  exit 0
+fi
+
 if [ -n "${SECRET_KEYSTORE:-}" ]; then
   test -n "${SECRET_STORE_PASSWORD:-}" || { echo "::error::SIGNING_KEYSTORE_B64 is set but SIGNING_STORE_PASSWORD is missing"; exit 1; }
   test -n "${SECRET_KEY_ALIAS:-}" || { echo "::error::SIGNING_KEYSTORE_B64 is set but SIGNING_KEY_ALIAS is missing"; exit 1; }
