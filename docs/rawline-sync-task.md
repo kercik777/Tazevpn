@@ -40,7 +40,19 @@ VK/MAX-аккаунты и привязка VK, MRTT, FreeTurn, qWDTT, WDTT Plus
 
 **Отдельно:** центр обновлений приложения (`update/`) — **отложен**. Апстрим ставит APK `app.rawline.mobile`, нам это не подходит. Когда владелец сделает свой JSON-фид на GitHub, функцию реализуем против него.
 
-**Не меняем способ сборки ядра:** у нас `rawline-core/` вендорится локально и патчится `scripts/patch_mobile_*.py` + `rawline-core/script/reality_overlay.py`. Не переходить на `github.com/throneproj/*`-модули в `go.mod`, не переносить их скрипты сборки как есть.
+**Не меняем способ получения кода ядра.** В `core/go.mod` пять форков заменены на локальные копии:
+`github.com/xtls/xray-core`, `github.com/sagernet/sing-box`, `github.com/sagernet/wireguard-go`, `github.com/sagernet/sing`,
+`github.com/metacubex/utls` → `./third_party/*`. В апстриме те же пять строк указывают на `github.com/throneproj/*@pseudo-version`;
+код там тот же самый — это доказывают checksum-проверки в `scripts/patch_mobile_*.py` (dirhash против `SUM` опубликованного модуля).
+Разница только в источнике, и её надо сохранять:
+- не переписывать `replace` на `throneproj/*`: `scripts/patch_mobile_{socks,xray_socks,trusttunnel,obfs,warp}.py` и
+  `rawline-core/script/reality_overlay.py` читают `third_party/*`, копируют оттуда приватную копию и патчат её; с модулями
+  нечего копировать (код окажется в read-only кэше `$GOPATH/pkg/mod`), а проверка «наше дерево = опубликованный модуль» станет
+  бессмысленной;
+- их `script/build_android.sh` отличается от нашего одной строкой (`-javapkg=`), брать из него правки можно, но `javapkg`,
+  `libname` и вызов оверлея остаются нашими;
+- при обновлении форков: скопировать новые деревья в `third_party/`, обновить `VERSION`/`SUM`/`MOD_SUM` в соответствующих
+  `scripts/patch_mobile_*.py` и записи в `core-dependencies.json`.
 
 ## МЕТОДИКА (Фаза A)
 
