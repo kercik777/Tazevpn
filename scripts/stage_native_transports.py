@@ -1,25 +1,13 @@
-"""Install the pinned native binaries; Actions retention does not affect builds.
-
-The archives carry every ABI; CARRIER_ABI limits the installation to one of them, so an APK that ships a
-single ABI does not pull the other hundred megabytes.
-"""
+"""Install the pinned native binaries; Actions retention does not affect builds."""
 import hashlib
 import io
 import json
-import os
 import tarfile
 import urllib.request
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 lock = json.loads((root / 'native-transports.lock.json').read_text())
-
-# Only one ABI is packaged at a time; every archive still pins and verifies all of them.
-ONLY_ABI = os.environ.get('CARRIER_ABI', '').strip()
-
-
-def selected(item):
-    return not ONLY_ABI or item['abi'] == ONLY_ABI
 
 # Clients removed from the app are still inside the pinned archive; they are neither installed nor listed.
 REMOVED = {'libqwdtt.so', 'libcsqtt_transport.so', 'libwdttplus.so', 'qWDTT-LICENSE', 'WDTT-Plus-LICENSE', 'CSQTT-LICENSE'}
@@ -29,8 +17,6 @@ for name, expected in lock['inputs'].items():
     assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected, 'Rebuild transports after changing ' + name
 # OpenFlux comes from the engines archive. olcRTC is built separately in the Android build action.
 for item in lock['archives']:
-    if not selected(item):
-        continue
     with urllib.request.urlopen(item['url'], timeout=60) as response:
         archive = response.read()
     assert hashlib.sha256(archive).hexdigest() == item['sha256'], 'Native archive checksum mismatch'
@@ -72,8 +58,6 @@ for name, expected in sstp['inputs'].items():
     assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected, 'Rebuild SSTP after changing ' + name
 assert {item['abi'] for item in sstp['archives']} == {item['abi'] for item in lock['archives']}
 for item in sstp['archives']:
-    if not selected(item):
-        continue
     with urllib.request.urlopen(item['url'], timeout=60) as response:
         archive = response.read()
     assert hashlib.sha256(archive).hexdigest() == item['sha256'], 'SSTP archive checksum mismatch'
@@ -107,8 +91,6 @@ if True:
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected, 'Rebuild AIVPN after changing ' + name
     assert {item['abi'] for item in aivpn['archives']} == {item['abi'] for item in lock['archives']}
     for item in aivpn['archives']:
-        if not selected(item):
-            continue
         with urllib.request.urlopen(item['url'], timeout=60) as response:
             archive = response.read()
         assert hashlib.sha256(archive).hexdigest() == item['sha256'], 'AIVPN archive checksum mismatch'
@@ -144,8 +126,6 @@ for name, expected in dns['inputs'].items():
     assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected, 'Rebuild the DNS engines after changing ' + name
 assert {item['abi'] for item in dns['archives']} == {item['abi'] for item in lock['archives']}
 for item in dns['archives']:
-    if not selected(item):
-        continue
     with urllib.request.urlopen(item['url'], timeout=60) as response:
         archive = response.read()
     assert hashlib.sha256(archive).hexdigest() == item['sha256'], 'DNS engine archive checksum mismatch'
@@ -170,10 +150,3 @@ for item in dns['archives']:
         (license_dir / name).write_bytes(files[name])
     (license_dir / 'DNS-SOURCES.txt').write_bytes(files['SOURCES.txt'])
     print('Verified DNS engines:', item['abi'])
-
-# A typo in CARRIER_ABI must not produce an APK with no transports at all.
-if ONLY_ABI:
-    stage = root / 'deployment/carriers' / ONLY_ABI
-    staged = sorted(p.name for p in stage.glob('*.so')) if stage.is_dir() else []
-    assert staged, f'no transport binary was installed for CARRIER_ABI={ONLY_ABI}'
-    print(f'Installed {len(staged)} transport clients for {ONLY_ABI}:', ', '.join(staged))
