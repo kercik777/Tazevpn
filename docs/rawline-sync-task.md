@@ -53,6 +53,9 @@ VK/MAX-аккаунты и привязка VK, MRTT, FreeTurn, qWDTT, WDTT Plus
   `libname` и вызов оверлея остаются нашими;
 - при обновлении форков: скопировать новые деревья в `third_party/`, обновить `VERSION`/`SUM`/`MOD_SUM` в соответствующих
   `scripts/patch_mobile_*.py` и записи в `core-dependencies.json`.
+- нативные ассеты (архивы транспортов, dns, aivpn, sstp и бандлы olcRTC/OpenFlux/MasterDnsVPN) лежат в нашем релизе
+  `assets-v1` — побайтовые копии, `sha256` берутся из lock-файлов. Не возвращать `url` на `ttrroyy/*`: иначе сборка снова
+  начнёт зависеть от апстрима. При обновлении транспортов — прогнать `mirror-assets.yml` и обновить `sha256`.
 
 ## МЕТОДИКА (Фаза A)
 
