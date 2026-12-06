@@ -40,6 +40,9 @@ object BuiltInSubscription {
     /** The links the last update merged; a link added since is merged at the next start rather than at the next period. */
     private const val KEY_LINKS = "builtinSubscriptionLinks"
 
+    /** When the built-in subscription last came in, in epoch seconds. */
+    private const val KEY_LAST_REFRESH = "builtin_last_refresh"
+
     private fun linksSignature(): String = SubscriptionLinks.current().joinToString("\n")
 
     /**
@@ -99,9 +102,16 @@ object BuiltInSubscription {
             failedState.value = true
             return
         }
-        // A link the list has not been merged for yet is fetched and merged at once.
-        val linksChanged = DataStore.profileCacheStore.getString(KEY_LINKS) != linksSignature()
-        if (!hasServers(id) || linksChanged || (!DataStore.subUpdateOnOpen && SubscriptionScheduler.isDue(group))) {
+        // The period from the settings is the only reason to fetch again: opening the app does not override it, and
+        // neither does a link list that merely looks different - the merge waits for the period like everything else.
+        // A subscription without servers is fetched at once, and with no period at all the "update on open" switch
+        // is the gate.
+        val interval = SubscriptionScheduler.interval(group)
+        // The row's own stamp, plus a second one in the cache in case the row was rewritten by an older build.
+        val last = maxOf(group.subLastUpdate, DataStore.profileCacheStore.getLong(KEY_LAST_REFRESH, 0L))
+        val due = if (interval > 0L) last <= 0L || System.currentTimeMillis() / 1000 - last >= interval
+        else DataStore.subUpdateOnOpen
+        if (!hasServers(id) || due) {
             refresh()
         } else {
             selectFirstProfile(id, ensureAutoSelector(id))
@@ -122,8 +132,11 @@ object BuiltInSubscription {
                 return false
             }
             val updated = refreshAndWait(id)
-            // The links of the list are all in it now.
-            if (updated) DataStore.profileCacheStore.putString(KEY_LINKS, linksSignature())
+            if (updated) {
+                // The links of the list are all in it now, and the period counts from this fetch.
+                DataStore.profileCacheStore.putString(KEY_LINKS, linksSignature())
+                DataStore.profileCacheStore.putLong(KEY_LAST_REFRESH, System.currentTimeMillis() / 1000)
+            }
             // After the import, never before it: the import must not meet a selector it did not load.
             selectFirstProfile(id, ensureAutoSelector(id))
             failedState.value = !hasServers(id)

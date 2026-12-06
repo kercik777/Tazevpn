@@ -62,7 +62,7 @@ class AutoSelector : Outbound("autoselector") {
     @JvmField var dialRetries: Int = 2
     @JvmField var interruptOnSwitch: Boolean = false
 
-    @JvmField var balance: Boolean = false
+    @JvmField var balance: Boolean = true
 
     /** "rotate" or "connection". */
     @JvmField var balanceMode: String = "rotate"
@@ -162,7 +162,7 @@ class AutoSelector : Outbound("autoselector") {
         if (obj.contains("expected")) expected = intOr(obj["expected"], 3)
         if (obj.contains("dial_retries")) dialRetries = intOr(obj["dial_retries"], 2)
         if (obj.contains("interrupt_on_switch")) interruptOnSwitch = boolOr(obj["interrupt_on_switch"], true)
-        if (obj.contains("balance")) balance = boolOr(obj["balance"], false)
+        if (obj.contains("balance")) balance = boolOr(obj["balance"], true)
         if (obj.contains("balance_mode")) balanceMode = obj["balance_mode"] as? String ?: "rotate"
         if (obj.contains("balance_interval_sec")) balanceIntervalSec = intOr(obj["balance_interval_sec"], 30)
         if (obj.contains("strategy")) strategy = obj["strategy"] as? String ?: "latency"

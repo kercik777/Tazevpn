@@ -86,10 +86,8 @@ object SubscriptionScheduler {
     fun intervalOf(group: tkm.vitamin.vpn.database.ProxyGroup): Int? {
         if (group.url.isEmpty() || group.archive || group.skipAutoUpdate) return null
         group.subOptions.autoUpdateMinutes.takeIf { it >= MIN_INTERVAL_MINUTES }?.let { return it }
-        val common = DataStore.subAutoUpdate.takeIf { it >= MIN_INTERVAL_MINUTES } ?: return null
-        val serverHours = if (DataStore.subServerInterval) group.subInfo.serverInterval else 0
-        if (serverHours > 0) return (serverHours * 60).coerceIn(MIN_INTERVAL_MINUTES, MAX_SERVER_INTERVAL_MINUTES)
-        return common
+        // The period a subscription asks for is not used: the app follows the interval set here.
+        return DataStore.subAutoUpdate.takeIf { it >= MIN_INTERVAL_MINUTES }
     }
 
     private const val MAX_SERVER_INTERVAL_MINUTES = 7 * 24 * 60
@@ -109,19 +107,19 @@ object SubscriptionScheduler {
     fun interval(
         group: ProxyGroup,
         global: Int = DataStore.subAutoUpdate,
-        respectServer: Boolean = DataStore.subRespectServerInterval,
+        @Suppress("UNUSED_PARAMETER") respectServer: Boolean = DataStore.subRespectServerInterval,
     ): Long {
         if (global < MIN_INTERVAL_MINUTES || group.url.isEmpty() || group.archive || group.skipAutoUpdate) return 0L
         val options = group.subOptions
-        val serverHours = group.subInfo.serverInterval
-        if ((options.respectServerInterval ?: respectServer) && serverHours > 0) return serverHours * 3600L
+        // profile-update-interval from the provider is deliberately ignored: the period set in the app wins, so a
+        // subscription cannot make itself refresh every hour behind the user's back.
         if (options.updateInterval > 0) return maxOf(options.updateInterval, MIN_INTERVAL_MINUTES) * 60L
         return global * 60L
     }
 
-    /** Whether [group]'s automatic update follows the server's interval when it sends one. */
-    fun followsServerInterval(group: ProxyGroup): Boolean =
-        group.subOptions.respectServerInterval ?: DataStore.subRespectServerInterval
+    /** The provider's profile-update-interval is never followed; the switch is hidden from the settings. */
+    @Suppress("UNUSED_PARAMETER")
+    fun followsServerInterval(group: ProxyGroup): Boolean = false
 
     /**
      * Whether [group]'s automatic update is due now: the app was opened after its period passed, so the poll that

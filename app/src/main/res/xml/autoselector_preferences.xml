@@ -32,6 +32,7 @@
         app:title="@string/autosel_name_exclude" />
 
     <SwitchPreference
+        app:defaultValue="true"
         app:icon="@drawable/ic_baseline_shuffle_24"
         app:key="balance"
         app:summary="@string/autosel_balance_tip"

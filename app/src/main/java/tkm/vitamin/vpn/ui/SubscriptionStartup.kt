@@ -6,8 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.repeatOnLifecycle
-import tkm.vitamin.vpn.aidl.ISubscriptionCallback
-import tkm.vitamin.vpn.bg.CoreServiceClient
 import tkm.vitamin.vpn.bg.test.TestSpec
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
@@ -17,21 +15,15 @@ import tkm.vitamin.vpn.database.GroupSortMethod
 import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.database.ProxyGroup
 import tkm.vitamin.vpn.database.ServerSortRule
-import tkm.vitamin.vpn.group.SubscriptionQueue
-import tkm.vitamin.vpn.group.SubscriptionScheduler
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ui.test.TestSessionClient
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Retain in-flight startup actions across rotation; connect through the currently resumed activity. */
 internal object SubscriptionStartup {
@@ -71,22 +63,9 @@ class SubscriptionStartupViewModel : ViewModel() {
                     val current = GroupRepo.currentId()
                     GroupRepo.all().filter { it.isSubscription && !it.archive && it.id == current }
                 }
-                if (DataStore.subUpdateOnOpen) {
-                    delay(5_000)
-                    val ready = withTimeoutOrNull(60_000) {
-                        while (DataStore.serviceState == tkm.vitamin.vpn.bg.BaseService.State.Connecting) delay(250)
-                        true
-                    } ?: false
-                    if (ready) {
-                        // "Update on open" wakes the check, it does not override the period: a subscription that was
-                        // refreshed a minute ago is not fetched again. With automatic updates off the switch still
-                        // stands on its own, so the check refreshes anyway.
-                        val due = groups.filterNot { it.skipAutoUpdate }.filter { group ->
-                            SubscriptionScheduler.interval(group) <= 0L || SubscriptionScheduler.isDue(group)
-                        }
-                        refreshAndWait(due)
-                    }
-                }
+                // The subscription itself is not refreshed here: BuiltInSubscription.start() decides that from the
+                // period in the settings, so opening the app never overrides it. Only the ping and the connection
+                // below act on the "on open" switches.
                 if (DataStore.subPingOnOpen && !TestSessionClient.state.value.running) {
                     val ids = withContext(Dispatchers.IO) { groups.flatMap { ProfileManager.memberIds(it.id) } }
                     if (ids.isNotEmpty() && TestSessionClient.start(TestSpec(TestSpec.KIND_URL, ids.toLongArray()))) {
@@ -112,42 +91,6 @@ class SubscriptionStartupViewModel : ViewModel() {
                 throw e
             } catch (e: Exception) {
                 Logs.w("Subscription startup failed", e)
-            }
-        }
-    }
-
-    /** Keep the binder alive until all requested groups finish, including groups already being refreshed. */
-    private suspend fun refreshAndWait(groups: List<ProxyGroup>) = withContext(Dispatchers.IO) {
-        if (groups.isEmpty()) return@withContext
-        val remaining = groups.mapTo(mutableSetOf()) { it.id }
-        val done = CompletableDeferred<Unit>()
-        val lock = Any()
-        var requestsSent = false
-        val callback = object : ISubscriptionCallback.Stub() {
-            override fun onState(gid: Long, state: Int) = synchronized(lock) {
-                if (groups.none { it.id == gid }) return@synchronized
-                if (state == SubscriptionQueue.STATE_IDLE) remaining.remove(gid) else remaining.add(gid)
-                if (requestsSent && remaining.isEmpty()) done.complete(Unit)
-                Unit
-            }
-            override fun onReport(gid: Long, title: String?, text: String?, popup: Boolean) = Unit
-            override fun onError(gid: Long, message: String?) = Unit
-            override fun onReloadNeeded(gid: Long) = Unit
-        }
-        val timeout = groups.size.toLong() * (DataStore.subRequestTimeoutSeconds * 2L + 120L) * 1000L
-        withTimeout(timeout) {
-            CoreServiceClient.call { service ->
-                service.registerSubscriptionCallback(callback)
-                try {
-                    for (group in groups) service.refreshGroup(group.id, false)
-                    synchronized(lock) {
-                        requestsSent = true
-                        if (remaining.isEmpty()) done.complete(Unit)
-                    }
-                    done.await()
-                } finally {
-                    runCatching { service.unregisterSubscriptionCallback(callback) }
-                }
             }
         }
     }

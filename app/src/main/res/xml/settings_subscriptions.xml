@@ -32,6 +32,7 @@
         <EditTextPreference app:icon="@drawable/ic_baseline_http_24"
             app:key="user_agent2" app:title="@string/grp_settings_user_agent" />
         <SwitchPreference
+            app:isPreferenceVisible="false"
             app:key="sub_respect_server_interval"
             app:summary="@string/sub_respect_server_interval_tip"
             app:title="@string/sub_respect_server_interval_title" />

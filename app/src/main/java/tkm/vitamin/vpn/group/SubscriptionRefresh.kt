@@ -266,13 +266,11 @@ internal object SubscriptionRefresh {
         SagerDatabase.proxyDao.clearGroupTestResults(group.id)
         Logs.i("<<<<<<<< " + str(R.string.subs_change_of_log, group.name) + "\n" + changeText)
         if (report.hasProblems()) logImportReport(report)
+        // Import problems stay in the log (logImportReport above): they describe servers of a provider, and a
+        // dialog about them is not the user's business. Only the change summary is ever shown.
         val diffPopup = surface == Surface.Diff && DataStore.subShowChangePopup
-        var diffBody = changeText.trim().ifEmpty { str(R.string.subs_nothing) }
-        if (diffPopup && report.hasProblems()) diffBody += "\n\n" + vtr(R.string.validation_import_problems) + "\n" + report.text()
+        val diffBody = changeText.trim().ifEmpty { str(R.string.subs_nothing) }
         SubscriptionQueue.report(gid, str(R.string.subs_change_of, group.name), diffBody, diffPopup)
-        if (!diffPopup && surface != Surface.Log && report.hasProblems()) {
-            SubscriptionQueue.report(gid, reportTitle(surface, group.name), report.text(), true)
-        }
         stoppedRunning?.let { reconnectSuccessor(gid, it) }
         SubscriptionQueue.groupChanged(gid, disturbed)
         // GroupUpdater.cpp:996: only after an update that went through.
