@@ -102,7 +102,8 @@ internal object SubscriptionRefresh {
         val (info, result, routing, commands, apps) = fetchAndParse(group, url, surface, notifyErrors) ?: return
         // One subscription, many links: the servers of the app's other links join the list of the one it is known by,
         // and a server the same in two of them enters once.
-        val parsed = if (SubscriptionLinks.isBuiltIn(url)) mergedServers(group, url, result.outbounds) else result.outbounds
+        val merged = if (SubscriptionLinks.isBuiltIn(url)) mergedServers(group, url, result.outbounds) else null
+        val parsed = merged?.servers ?: result.outbounds
         // Android-only (#53): filtered servers never enter the sink, so the diff deletes the ones already stored.
         val servers = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
         if (servers.isEmpty()) {
@@ -269,7 +270,10 @@ internal object SubscriptionRefresh {
         // Import problems stay in the log (logImportReport above): they describe servers of a provider, and a
         // dialog about them is not the user's business. Only the change summary is ever shown.
         val diffPopup = surface == Surface.Diff && DataStore.subShowChangePopup
-        val diffBody = changeText.trim().ifEmpty { str(R.string.subs_nothing) }
+        // Which of the links answered rides under the change summary: the screen says the same as the log, so a
+        // silent source is seen at once instead of being guessed from the server count.
+        val sources = merged?.summary.orEmpty()
+        val diffBody = changeText.trim().ifEmpty { str(R.string.subs_nothing) } + if (sources.isEmpty()) "" else "\n\n" + sources
         SubscriptionQueue.report(gid, str(R.string.subs_change_of, group.name), diffBody, diffPopup)
         stoppedRunning?.let { reconnectSuccessor(gid, it) }
         SubscriptionQueue.groupChanged(gid, disturbed)
@@ -287,20 +291,40 @@ internal object SubscriptionRefresh {
      * and every server the same in two links taken once. A link that cannot be reached logs why and adds nothing: the
      * ones that answered are what the screen shows until the next update.
      */
+    /** Servers of a built-in subscription's links and one line about them: who answered, and how many came in twice. */
+    private class MergedSources(
+        @JvmField val servers: List<Outbound>,
+        /** Empty when the subscription is a single link. */
+        @JvmField val summary: String,
+    )
+
+    /** What one link of the subscription answered; [servers] is null and [error] tells why when it did not. */
+    private class LinkAnswer(
+        @JvmField val host: String,
+        @JvmField val servers: List<Outbound>?,
+        @JvmField val error: String?,
+    )
+
+    /** The host of a subscription link, the only part of it that is safe to put in a log or on the screen. */
+    private fun linkHost(link: String): String =
+        runCatching { java.net.URI(link.trim()).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "\u2026"
+
     private suspend fun mergedServers(
         group: ProxyGroup,
         own: String,
         ownServers: List<Outbound>,
-    ): List<Outbound> {
+    ): MergedSources {
         val links = SubscriptionLinks.current()
             .filter { it.isNotEmpty() && it != own }
-        if (links.isEmpty()) return ownServers
+        if (links.isEmpty()) return MergedSources(ownServers, "")
         val seen = HashSet<String>(ownServers.size * 2)
         val merged = ArrayList<Outbound>(ownServers.size * 2)
-        fun take(outbound: Outbound) {
+        fun take(outbound: Outbound): Boolean {
             val key = runCatching { outbound.exportToJson().toCompact() }.getOrNull()
                 ?: outbound.displayTypeAndName()
-            if (seen.add(key)) merged.add(outbound)
+            if (!seen.add(key)) return false
+            merged.add(outbound)
+            return true
         }
         ownServers.forEach(::take)
         // The links are fetched side by side: with a long list the round trips alone made the update look frozen.
@@ -310,24 +334,49 @@ internal object SubscriptionRefresh {
             links.map { link ->
                 async(Dispatchers.IO) {
                     gate.withPermit {
-                        link to runCatching {
-                            val fetched = SubscriptionFetch.fetch(link, group.name, RequestIdentity.resolve(group))
-                            if (fetched.error != null) {
-                                Logs.w("${group.name}: " + str(R.string.subs_request_error, group.name, fetched.error))
-                                return@runCatching emptyList()
-                            }
+                        // The link is named after its host: four requests of one subscription are told apart in the
+                        // log, and the user can see which of his sources answered.
+                        val name = "${group.name} (${linkHost(link)})"
+                        val fetched = runCatching {
+                            SubscriptionFetch.fetch(link, name, RequestIdentity.resolve(group))
+                        }.getOrElse { return@withPermit LinkAnswer(linkHost(link), null, it.readableMessage) }
+                        if (fetched.error != null) {
+                            Logs.w("${group.name}: " + str(R.string.subs_request_error, name, fetched.error))
+                            return@withPermit LinkAnswer(linkHost(link), null, fetched.error)
+                        }
+                        val servers = runCatching {
                             val payload = ProviderRouting.subscription(
                                 fetched.body, fetched.routing,
                                 group.subOptions.routingProvider.ifBlank { "Happ" }, group.subOptions.providerIgnoreImport,
                             )
                             parse(payload.body).outbounds
-                        }.onFailure { Logs.w("${group.name}: a link of the subscription could not be read", it) }
+                        }.getOrElse {
+                            Logs.w("${group.name}: a link of the subscription could not be read", it)
+                            return@withPermit LinkAnswer(linkHost(link), null, it.readableMessage)
+                        }
+                        LinkAnswer(linkHost(link), servers, null)
                     }
                 }
             }.awaitAll()
         }
-        for ((_, outbounds) in answered) outbounds.getOrNull()?.forEach(::take)
-        return merged
+        var repeats = 0
+        for (answer in answered) {
+            for (outbound in answer.servers.orEmpty()) if (!take(outbound)) repeats++
+        }
+        val total = links.size + 1
+        val failures = answered.filter { it.servers == null }
+        val text = StringBuilder()
+        text.append(str(R.string.subs_sources_summary, total, total - failures.size, merged.size, repeats))
+        for (answer in answered) {
+            val line = if (answer.servers != null) {
+                str(R.string.subs_source_answered, answer.host, answer.servers.size)
+            } else {
+                str(R.string.subs_source_failed, answer.host, answer.error.orEmpty())
+            }
+            Logs.i("${group.name}: $line")
+            text.append('\n').append(line)
+        }
+        return MergedSources(merged, text.toString())
     }
 
     /**

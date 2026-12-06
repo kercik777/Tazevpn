@@ -1075,6 +1075,9 @@
     <string name="subs_working_kept">Working, so kept instead of deleted:\n%1$s</string>
     <string name="subs_nothing">Nothing</string>
     <string name="subs_change_of_log">Change of %1$s:</string>
+    <string name="subs_sources_summary">Subscriptions: %1$d, answered: %2$d, servers: %3$d, repeats removed: %4$d</string>
+    <string name="subs_source_answered">%1$s: %2$d servers</string>
+    <string name="subs_source_failed">%1$s — no answer: %2$s</string>
     <string name="subs_change_of">Change of %1$s</string>
     <string name="subs_removed_duplicates">Removed %1$d duplicate profiles:</string>
     <string name="subs_removed_insecure">Removed %1$d insecure profiles:</string>

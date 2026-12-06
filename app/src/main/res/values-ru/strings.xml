@@ -1210,6 +1210,9 @@
     <string name="subs_batch_running">Предыдущее обновление подписки ещё не завершилось.</string>
     <string name="subs_change_of">Изменения: %1$s</string>
     <string name="subs_change_of_log">Изменения %1$s:</string>
+    <string name="subs_sources_summary">Подписки: %1$d, ответили: %2$d, серверов: %3$d, повторов убрано: %4$d</string>
+    <string name="subs_source_answered">%1$s: серверов %2$d</string>
+    <string name="subs_source_failed">%1$s — не ответил: %2$s</string>
     <string name="subs_change_summary">Добавлено профилей: %1$d\n%2$s\nОбновлено профилей: %3$d\n%4$s\nУдалено профилей: %5$d\n%6$s</string>
     <string name="subs_clearing">Очистка серверов…</string>
     <string name="subs_db_error_corrupted">Ошибка базы данных при удалении профилей. Данные могут быть повреждены.</string>
