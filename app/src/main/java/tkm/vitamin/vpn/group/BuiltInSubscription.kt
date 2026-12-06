@@ -3,6 +3,7 @@ package tkm.vitamin.vpn.group
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.aidl.ISubscriptionCallback
 import tkm.vitamin.vpn.bg.CoreServiceClient
+import tkm.vitamin.vpn.bg.autoselector.AutoSelectorProfiles
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
@@ -42,6 +43,8 @@ object BuiltInSubscription {
 
     /** When the built-in subscription last came in, in epoch seconds. */
     private const val KEY_LAST_REFRESH = "builtin_last_refresh"
+    /** Set once the shipped selector defaults were applied to a selector made by an earlier version. */
+    private const val KEY_SELECTOR_DEFAULTS = "builtin_selector_defaults_v2"
 
     private fun linksSignature(): String = SubscriptionLinks.current().joinToString("\n")
 
@@ -114,7 +117,9 @@ object BuiltInSubscription {
         if (!hasServers(id) || due) {
             refresh()
         } else {
-            selectFirstProfile(id, ensureAutoSelector(id))
+            val selectorId = ensureAutoSelector(id)
+            applySelectorDefaults(selectorId)
+            selectFirstProfile(id, selectorId)
         }
         // Vitamin 1, 2, 3...: a list stored before the renaming, or one an interrupted update left behind, is named here.
         SubscriptionRenamer.rename(id)
@@ -138,7 +143,9 @@ object BuiltInSubscription {
                 DataStore.profileCacheStore.putLong(KEY_LAST_REFRESH, System.currentTimeMillis() / 1000)
             }
             // After the import, never before it: the import must not meet a selector it did not load.
-            selectFirstProfile(id, ensureAutoSelector(id))
+            val selectorId = ensureAutoSelector(id)
+            applySelectorDefaults(selectorId)
+            selectFirstProfile(id, selectorId)
             failedState.value = !hasServers(id)
             return updated
         } finally {
@@ -219,6 +226,24 @@ object BuiltInSubscription {
             }
             id
         }
+    }
+
+    /**
+     * A selector an earlier version made still carries that version's numbers: three ready profiles, watched every
+     * 15 s. The app ships six and 5 s now, and a stored value never picks a new default up by itself, so the old
+     * pair is replaced once. Anything the user tuned to another value is left alone.
+     */
+    private suspend fun applySelectorDefaults(selectorId: Long) = withContext(Dispatchers.IO) {
+        val store = DataStore.profileCacheStore
+        if (store.getBoolean(KEY_SELECTOR_DEFAULTS, false)) return@withContext
+        val selector = AutoSelectorProfiles.load(selectorId)
+        if (selector != null) {
+            var changed = false
+            if (selector.expected == 3) { selector.expected = 6; changed = true }
+            if (selector.watchIntervalSec == 15) { selector.watchIntervalSec = 5; changed = true }
+            if (changed) AutoSelectorProfiles.save(selectorId, selector)
+        }
+        store.putBoolean(KEY_SELECTOR_DEFAULTS, true)
     }
 
     /** Once the subscription has servers, the auto selector is the one to connect with unless another is selected. */
