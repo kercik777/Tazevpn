@@ -1331,7 +1331,7 @@
     <string name="autosel_name_filter_tip">Optional regular expression, matched anywhere in the profile name and ignoring case. Only profiles whose name matches are used.\nPick several: germany|nl\nLeave some out: ^(?!.*(germany|🇩🇪)).*$ uses every name that contains neither.</string>
     <string name="autosel_name_filter_empty">Every profile in the group</string>
     <string name="autosel_balance">Share traffic between the best profiles</string>
-    <string name="autosel_balance_tip">Off by default: one profile carries everything and the rest stand by. Turn on to spread traffic over the profiles that are confirmed working.</string>
+    <string name="autosel_balance_tip">On by default: traffic is spread over the profiles that are confirmed working, rotating between them, and the rest stand by as a reserve. Turn it off to let one profile carry everything.</string>
     <string name="autosel_staged">Group by group, in order</string>
     <string name="autosel_staged_tip">Use the first group while any of its profiles works; move to the next group only when all of them fail, and come back once the earlier group recovers.</string>
     <string name="autosel_pinned">Preferred profile</string>

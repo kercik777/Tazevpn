@@ -48,7 +48,7 @@ class AutoSelector : Outbound("autoselector") {
     @JvmField var connectivityURL: String = ""
     @JvmField var intervalSec: Int = 300
     @JvmField var benchIntervalSec: Int = 600
-    @JvmField var watchIntervalSec: Int = 15
+    @JvmField var watchIntervalSec: Int = 5
     @JvmField var activeSize: Int = 8
     @JvmField var sampling: Int = 10
     // sing-box's own default: a wider margin kept a slow server while a much faster one was available.
@@ -58,7 +58,7 @@ class AutoSelector : Outbound("autoselector") {
     @JvmField var maxRTTms: Int = 0
 
     /** Members kept confirmed working (the failover pool). */
-    @JvmField var expected: Int = 3
+    @JvmField var expected: Int = 6
     @JvmField var dialRetries: Int = 2
     @JvmField var interruptOnSwitch: Boolean = false
 
@@ -152,14 +152,14 @@ class AutoSelector : Outbound("autoselector") {
         if (obj.contains("connectivity_url")) connectivityURL = obj.string("connectivity_url")
         if (obj.contains("interval_sec")) intervalSec = intOr(obj["interval_sec"], 300)
         if (obj.contains("bench_interval_sec")) benchIntervalSec = intOr(obj["bench_interval_sec"], 600)
-        if (obj.contains("watch_interval_sec")) watchIntervalSec = intOr(obj["watch_interval_sec"], 15)
+        if (obj.contains("watch_interval_sec")) watchIntervalSec = intOr(obj["watch_interval_sec"], 5)
         if (obj.contains("active_size")) activeSize = intOr(obj["active_size"], 8)
         if (obj.contains("sampling")) sampling = intOr(obj["sampling"], 10)
         if (obj.contains("tolerance_ms")) toleranceMs = intOr(obj["tolerance_ms"], 50)
         // 300 was the old default, stored with every selector: it meant "default", not a choice.
         if (toleranceMs == 300) toleranceMs = 50
         if (obj.contains("max_rtt_ms")) maxRTTms = intOr(obj["max_rtt_ms"], 0)
-        if (obj.contains("expected")) expected = intOr(obj["expected"], 3)
+        if (obj.contains("expected")) expected = intOr(obj["expected"], 6)
         if (obj.contains("dial_retries")) dialRetries = intOr(obj["dial_retries"], 2)
         if (obj.contains("interrupt_on_switch")) interruptOnSwitch = boolOr(obj["interrupt_on_switch"], true)
         if (obj.contains("balance")) balance = boolOr(obj["balance"], true)

@@ -356,6 +356,9 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
             }
             binding.groupUpdate.setOnClickListener(update)
             binding.groupRefresh.setOnClickListener(update)
+            // The overflow menu of a subscription is not for the user: one subscription, nothing to copy, export or
+            // clear by hand. The code stays for the developer builds.
+            binding.options.visibility = View.GONE
             binding.options.setOnClickListener { anchor ->
                 val popup = PopupMenu(requireContext(), anchor)
                 popup.menuInflater.inflate(R.menu.group_action_menu, popup.menu)
@@ -466,7 +469,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group), Toolbar.OnMenuItem
             if (group.subLastUpdate != 0L) {
                 lines.add(getString(R.string.grp_last_update, SubscriptionInfoCard.displayTime(group.subLastUpdate)))
             }
-            SubscriptionInfoCard.summary(requireContext(), group.subInfo).takeIf { it.isNotEmpty() }?.let(lines::add)
+            // The quota and the time left repeat the provider's figures nowhere the user needs them here: the
+            // entry keeps the last update only.
             return lines.joinToString("\n")
         }
     }

@@ -10,7 +10,7 @@
 <string name="qmobile_server_list">Server list</string>
 <string-array name="mobile_theme_names"><item>Red</item><item>Pink SSR</item><item>Pink</item><item>Purple</item><item>Deep purple</item><item>Indigo</item><item>Blue</item><item>Light blue</item><item>Cyan</item><item>Teal</item><item>Green</item><item>Light green</item><item>Lime</item><item>Yellow</item><item>Amber</item><item>Orange</item><item>Deep orange</item><item>Brown</item><item>Grey</item><item>Blue grey</item><item>Black</item><item>Mint</item><item>White</item></string-array>
 <string name="provider_profile_source">Source: %1$s</string>
-<string name="qmobile_route_label_provider">Provider routing: %s</string>
+<string name="qmobile_route_label_provider">Provider routing</string>
 <string name="qmobile_route_label_provider_xray">Routing of the Xray config from the provider</string>
 <string name="qmobile_route_label_xray_rest">, the rest by the Xray config</string>
 <string name="qmobile_route_label_provider_off">Provider turned routing off: all through the server</string>

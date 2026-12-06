@@ -69,7 +69,11 @@ class ServiceNotification(
         }
 
         fun genTitle(ent: ProxyEntity): String {
-            val group = if (DataStore.showGroupInNotification) SagerDatabase.groupDao.getById(ent.groupId)?.displayName() else null
+            // The auto selector is the app's own pick rather than a server of a subscription: "[subscription]
+            // Auto-Select" only adds a word that says nothing about the connection.
+            val group = if (DataStore.showGroupInNotification && ent.type != "autoselector") {
+                SagerDatabase.groupDao.getById(ent.groupId)?.displayName()
+            } else null
             return if (group.isNullOrBlank()) ent.displayName() else "[$group] ${ent.displayName()}"
         }
     }

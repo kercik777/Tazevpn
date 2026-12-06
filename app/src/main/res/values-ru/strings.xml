@@ -368,7 +368,7 @@
     <string name="autosel_balance_interval">Ротация каждые</string>
     <string name="autosel_balance_interval_tip">Как долго селектор остаётся на одном профиле перед переходом к следующему готовому.</string>
     <string name="autosel_balance_mode">Режим</string>
-    <string name="autosel_balance_tip">По умолчанию выкл.: один профиль несёт всё, остальные в резерве. Включите, чтобы распределять трафик между подтверждённо рабочими профилями.</string>
+    <string name="autosel_balance_tip">По умолчанию вкл.: трафик распределяется между подтверждённо рабочими профилями с ротацией между ними, остальные стоят в резерве. Выключите, чтобы всё нёс один профиль.</string>
     <string name="autosel_staged">Поэтапно по группам</string>
     <string name="autosel_staged_tip">Сначала профили первой группы, пока хоть один из них работает; к следующей группе — только когда отказали все, с возвратом, когда прежняя восстановится.</string>
     <string name="autosel_bench_interval">Полный проход каждые</string>

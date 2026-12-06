@@ -1495,7 +1495,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     // The selector's panel has a button of its own.
                     if(profile.type=="autoselector") row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_baseline_show_chart_24); imageTintList=android.content.res.ColorStateList.valueOf(muted); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.autosel_stats_title); setOnClickListener { startActivity(AutoSelectorStatusActivity.intent(requireContext(),profile.id)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
                     // Only the auto selector has settings of its own; an ordinary server is not to be edited.
-                    if(profile.type=="autoselector") row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_mobile_chevron); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.qmobile_edit); setOnClickListener { startActivity(profile.profileSettingsIntent(requireContext(),group.isSubscription)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
+                    if(profile.type=="autoselector") row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_mobile_settings); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.qmobile_edit); setOnClickListener { startActivity(profile.profileSettingsIntent(requireContext(),group.isSubscription)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
                     if(profile.type=="autoselector") {
                         // Nothing to swipe to on the auto selector: its row is plain.
                         rows.addView(row, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
@@ -1897,8 +1897,7 @@ class MobileHomeFragment : ToolbarFragment() {
         entry(getString(R.string.route_profile_quick_switch),R.drawable.ic_mobile_route) { anchor.post { routingMenu(anchor) } }
         entry(getString(R.string.qmobile_groups_menu),R.drawable.ic_mobile_subscriptions) { host().displayFragmentWithId(R.id.nav_group) }
         entry(getString(R.string.qmobile_updates),R.drawable.ic_mobile_update) { updatesSheet() }
-        val pinned=group.id in pinnedGroups()
-        entry(getString(if(pinned) R.string.qmobile_unpin else R.string.qmobile_pin),R.drawable.ic_mobile_pin) { val ids=pinnedGroups().toMutableSet();if(pinned) ids.remove(group.id) else ids.add(group.id);DataStore.mobilePinnedGroups=ids.joinToString(",");refresh() }
+        // No "pin" here either: one subscription, nothing to keep on top of the list.
         // No "delete" here: the app brings one subscription and the user is not meant to remove it. The swipe
         // action in the group list still deletes the groups it is meant for.
         dialog.setContentView(androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply {

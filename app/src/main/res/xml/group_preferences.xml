@@ -7,7 +7,7 @@
         <moe.matsuri.nb4a.ui.SimpleMenuPreference app:icon="@drawable/baseline_wrap_text_24" app:key="groupServerSortRule" app:title="@string/sub_settings_sort_rule" app:entries="@array/sub_settings_sort_rules" app:entryValues="@array/int_array_3" app:defaultValue="1" app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
     <PreferenceCategory app:key="groupEditOptions" app:title="@string/group_edit_options">
-        <SwitchPreference app:icon="@drawable/ic_baseline_visibility_off_24" app:key="groupSubHideServerSettings" app:title="@string/sub_settings_hide_servers" app:summary="@string/sub_settings_hide_servers_summary" />
+        <SwitchPreference app:isPreferenceVisible="false" app:icon="@drawable/ic_baseline_visibility_off_24" app:key="groupSubHideServerSettings" app:title="@string/sub_settings_hide_servers" app:summary="@string/sub_settings_hide_servers_summary" />
         <SwitchPreference app:icon="@drawable/ic_notification_enhanced_encryption" app:key="groupEncryptedSubscription" app:title="@string/provider_crypto_subscription" app:summary="@string/provider_crypto_summary" app:persistent="false" app:enabled="false" />
         <SwitchPreference app:icon="@drawable/ic_action_lock_open" app:key="groupSubInsecureRequests" app:title="@string/sub_settings_insecure_requests" app:summary="@string/sub_settings_insecure_requests_summary" />
         <SwitchPreference app:icon="@drawable/ic_baseline_fingerprint_24" app:key="groupSubHwidCookie" app:title="@string/sub_settings_hwid_cookie" app:summary="@string/sub_settings_hwid_cookie_summary" />
@@ -19,8 +19,8 @@
         <Preference app:icon="@drawable/baseline_public_24" app:key="groupLandingProxyId" app:persistent="false" app:title="@string/grp_landing_proxy" />
         <SwitchPreference app:icon="@drawable/ic_baseline_update_24" app:key="groupSkipAutoUpdate" app:title="@string/grp_skip_auto_update" />
         <EditTextPreference app:icon="@drawable/ic_baseline_timelapse_24" app:key="groupSubAutoUpdateMinutes" app:title="@string/grp_auto_update_interval" />
-        <SwitchPreference app:defaultValue="true" app:icon="@drawable/ic_device_data_usage" app:key="groupSubShowInfoCard" app:summary="@string/grp_show_info_card_tip" app:title="@string/grp_show_info_card" />
-        <SwitchPreference app:icon="@drawable/ic_baseline_refresh_24" app:key="groupSubKeepWorking" app:summary="@string/grp_keep_working_tip" app:title="@string/grp_keep_working" />
+        <SwitchPreference app:isPreferenceVisible="false" app:defaultValue="false" app:icon="@drawable/ic_device_data_usage" app:key="groupSubShowInfoCard" app:summary="@string/grp_show_info_card_tip" app:title="@string/grp_show_info_card" />
+        <SwitchPreference app:defaultValue="true" app:icon="@drawable/ic_baseline_refresh_24" app:key="groupSubKeepWorking" app:summary="@string/grp_keep_working_tip" app:title="@string/grp_keep_working" />
         <SwitchPreference app:icon="@drawable/ic_baseline_layers_24" app:key="groupSubRemoveDuplicates" app:title="@string/grp_remove_duplicates" />
         <SwitchPreference app:icon="@drawable/ic_baseline_warning_24" app:key="groupSubRemoveInvalid" app:summary="@string/grp_remove_invalid_tip" app:title="@string/grp_remove_invalid" />
         <SwitchPreference app:icon="@drawable/ic_action_lock_open" app:key="groupSubRemoveInsecure" app:title="@string/grp_remove_insecure" />

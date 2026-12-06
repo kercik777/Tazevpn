@@ -418,7 +418,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             hwidOs = text(KEY_HWID_OS),
             hwidOsVersion = text(KEY_HWID_OS_VERSION),
             hwidModel = text(KEY_HWID_MODEL),
-            keepWorking = flag(KEY_KEEP_WORKING),
+            keepWorking = store.getBoolean(KEY_KEEP_WORKING, true),
             removeDuplicates = flag(KEY_REMOVE_DUPLICATES),
             removeInsecure = flag(KEY_REMOVE_INSECURE),
             removeInvalid = flag(KEY_REMOVE_INVALID),
@@ -433,7 +433,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             allowCollapse = store.getBoolean(KEY_ALLOW_COLLAPSE, true),
             nameInclude = text(KEY_NAME_INCLUDE),
             nameExclude = text(KEY_NAME_EXCLUDE),
-            showInfoCard = store.getBoolean(KEY_SHOW_INFO_CARD, true),
+            showInfoCard = store.getBoolean(KEY_SHOW_INFO_CARD, false),
         )
     }
 
