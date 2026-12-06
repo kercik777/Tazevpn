@@ -278,6 +278,15 @@ jobs:
           set -euo pipefail
           bash scripts/ci_signing_key.sh
 
+      # The APK ships arm64-v8a only, so the carriers are installed for that ABI: the archives come from our own
+      # release (byte-identical copies of the upstream assets, sha256-checked against the lock file) and are unpacked
+      # into jniLibs, where CarrierPool runs them from nativeLibraryDir.
+      - name: Install native transports
+        shell: bash
+        env:
+          CARRIER_ABI: arm64-v8a
+        run: python3 scripts/stage_native_transports.py
+
       - name: Gradle build
         shell: bash
         run: |

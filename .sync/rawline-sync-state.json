@@ -336,6 +336,19 @@
       "difficulty": "low",
       "status": "migrated",
       "note": "Транспортные архивы (transports/dns/aivpn/sstp по трём ABI) и бандлы olcRTC/OpenFlux/MasterDnsVPN качались из релизов ttrroyy/RawlineMobile и ttrroyy/qThrone. Теперь они скопированы побайтово в наш релиз `assets-v1` (15 файлов, 342 МБ), sha256 в lock-файлах не менялись, поэтому проверки остались прежними. Прогон mirror-assets.yml: скачал, сверил, залил, скачал обратно из нашего релиза и сверил повторно — success. Сборка больше не зависит от апстрима; при обновлении транспортов повторить мирроринг и обновить sha256."
+    },
+    "U025": {
+      "title": "APK собирался без нативных транспортов: никто не распаковывал .so в jniLibs",
+      "repo": "своя доработка",
+      "area": "ci",
+      "files": [
+        "scripts/stage_native_transports.py",
+        ".github/workflows/build.yml"
+      ],
+      "verdict": "fixed",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "CarrierPool запускает клиентов из applicationInfo.nativeLibraryDir, а ни один шаг сборки не устанавливал libolcrtc/libopenflux/libmasterdns/libsstp/libaivpn/libdnstun/libsoar/libs3bypass/libslipstream в deployment/carriers. Теперь в джобе apk перед Gradle build есть шаг «Install native transports» с CARRIER_ABI=arm64-v8a: скачивает только arm64-архивы из нашего релиза assets-v1, сверяет sha256 и распаковывает в jniLibs. В stage_native_transports.py добавлен фильтр CARRIER_ABI и защита от опечатки (пустая папка = ошибка сборки). Приложение и так собиралось под один arm64-v8a (-PrawlineAbis)."
     }
   },
   "parity_sweep": {
