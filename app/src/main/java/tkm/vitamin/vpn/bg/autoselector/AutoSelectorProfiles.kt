@@ -1,13 +1,18 @@
 package tkm.vitamin.vpn.bg.autoselector
 
 import tkm.vitamin.vpn.bg.test.TestEngine
+import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.GroupSort
+import tkm.vitamin.vpn.database.GroupSortAction
+import tkm.vitamin.vpn.database.GroupSortMethod
 import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.database.ProxyEntity
 import tkm.vitamin.vpn.database.SagerDatabase
+import tkm.vitamin.vpn.database.ServerSortRule
 import tkm.vitamin.vpn.database.SettingsMapper
 import tkm.vitamin.vpn.database.SortInput
 import tkm.vitamin.vpn.ktx.Logs
+import tkm.vitamin.vpn.ktx.runOnIoDispatcher
 import tkm.vitamin.vpn.outbound.config.AutoSelectorPlanner
 import tkm.vitamin.vpn.outbound.config.SelectorMember
 import tkm.vitamin.vpn.outbound.types.AutoSelector
@@ -72,6 +77,26 @@ object AutoSelectorProfiles {
             }
         }
         GroupSort.repositionLater(dirty, SortInput.TEST_RESULT)
+        followPingOrder(dirty)
+    }
+
+    /**
+     * The list follows the measurements: a subscription whose rule is a ping order goes into a kept latency sort the
+     * first time the selector measures its members, so the rows move as the results come in instead of waiting for
+     * the next manual sort. A group the user sorts by something else is left alone.
+     */
+    private fun followPingOrder(profileIds: Collection<Long>) {
+        if (profileIds.isEmpty()) return
+        runOnIoDispatcher {
+            val groups = ProfileManager.getProfiles(profileIds.distinct()).map { it.groupId }.distinct()
+            for (groupId in groups) {
+                val group = GroupRepo.get(groupId) ?: continue
+                if (group.subOptions.effectiveSortRule != ServerSortRule.PING) continue
+                val method = group.sort.method
+                if (method == GroupSortMethod.BY_LATENCY || method == GroupSortMethod.BY_TEST_RESULT) continue
+                GroupSort.sortProfiles(groupId, GroupSortAction(GroupSortMethod.BY_LATENCY))
+            }
+        }
     }
 
     /** profile_start (mainwindow_profile_lifecycle.cpp:206-221): the plan succeeds and wants measurements first. */

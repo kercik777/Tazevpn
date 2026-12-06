@@ -315,7 +315,12 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var netUseProxy by SettingsRegistry.NET_USE_PROXY
     var netInsecure by SettingsRegistry.NET_INSECURE
     var subAutoUpdate by SettingsRegistry.SUB_AUTO_UPDATE
-    var subServerInterval by SettingsRegistry.SUB_SERVER_INTERVAL
+    /** Same: a subscription's own profile-update-interval plays no part in the schedule. */
+    var subServerInterval: Boolean
+        get() = false
+        set(value) {
+            // Never stored: the setting is hidden and plays no part.
+        }
     var subAutoUpdateLast by SettingsRegistry.SUB_AUTO_UPDATE_LAST
     var subClear by SettingsRegistry.SUB_CLEAR
     var subShowChangePopup by SettingsRegistry.SUB_SHOW_CHANGE_POPUP
@@ -330,7 +335,12 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var allowStoppingActiveProfile by SettingsRegistry.ALLOW_STOPPING_ACTIVE_PROFILE
     var subTlsVersion by SettingsRegistry.SUB_TLS_VERSION
     var subHttpVersion by SettingsRegistry.SUB_HTTP_VERSION
-    var subRespectServerInterval by SettingsRegistry.SUB_RESPECT_SERVER_INTERVAL
+    /** The provider's interval is never followed: the switch is hidden, so this reads off whatever is stored. */
+    var subRespectServerInterval: Boolean
+        get() = false
+        set(value) {
+            // Never stored: the setting is hidden and plays no part.
+        }
 
     // warp
     var enableWarp by SettingsRegistry.ENABLE_WARP

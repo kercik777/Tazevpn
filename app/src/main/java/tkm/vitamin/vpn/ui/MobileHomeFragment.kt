@@ -1899,14 +1899,8 @@ class MobileHomeFragment : ToolbarFragment() {
         entry(getString(R.string.qmobile_updates),R.drawable.ic_mobile_update) { updatesSheet() }
         val pinned=group.id in pinnedGroups()
         entry(getString(if(pinned) R.string.qmobile_unpin else R.string.qmobile_pin),R.drawable.ic_mobile_pin) { val ids=pinnedGroups().toMutableSet();if(pinned) ids.remove(group.id) else ids.add(group.id);DataStore.mobilePinnedGroups=ids.joinToString(",");refresh() }
-        entry(getString(R.string.qmobile_delete),R.drawable.ic_mobile_delete) {
-            if(SubscriptionLinks.isBuiltIn(group.url)) { Toast.makeText(requireContext(),R.string.subscription_locked,Toast.LENGTH_LONG).show();return@entry }
-            viewLifecycleOwner.lifecycleScope.launch {
-                val previous=groupAfterRemoval(renderedGroupOrder,group.id)
-                val deleted=withContext(Dispatchers.IO) { GroupRepo.delete(group.id,previous) }
-                if(!deleted) Toast.makeText(requireContext(),R.string.qmobile_delete_failed,Toast.LENGTH_LONG).show()
-            }
-        }
+        // No "delete" here: the app brings one subscription and the user is not meant to remove it. The swipe
+        // action in the group list still deletes the groups it is meant for.
         dialog.setContentView(androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply {
             isHorizontalScrollBarEnabled=false
             clipToPadding=false

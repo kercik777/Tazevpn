@@ -48,9 +48,11 @@ class HistoryActivity : KeygenActivity() {
     }
 
     private fun delete(item: KeyState.Issued) {
-        KeyState.history.remove(item)
-        KeyState.saveHistory()
-        render()
+        confirm(getString(R.string.confirm_delete_key_title), getString(R.string.confirm_delete_key)) {
+            KeyState.history.remove(item)
+            KeyState.saveHistory()
+            render()
+        }
     }
 
     private fun detailRow(title: String, value: String) = LinearLayout(this).apply {

@@ -31,6 +31,8 @@
     <string name="confirm_delete">Удалить ключи? Без них нельзя выпускать новые ключи. История выданных ключей останется.</string>
     <string name="confirm_import">Заменить текущие ключи ключами из файла? История из файла добавится к текущей.</string>
     <string name="confirm_clear_history">Очистить всю историю выданных ключей?</string>
+    <string name="confirm_delete_key_title">Удалить ключ из истории?</string>
+    <string name="confirm_delete_key">Запись исчезнет из списка. Сам ключ продолжит действовать у того, кому он выдан.</string>
     <string name="yes">Да</string>
 
     <string name="issue_title">Выпуск ключа</string>
