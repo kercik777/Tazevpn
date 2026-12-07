@@ -11,16 +11,20 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.DatePicker
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.TimePicker
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import tkm.vitamin.license.LicenseDates
 import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.license.LicensePayload
 import tkm.vitamin.license.VerifyResult
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -53,6 +57,11 @@ class MainActivity : KeygenActivity() {
     private lateinit var noteInput: EditText
     private lateinit var daysInput: EditText
     private lateinit var untilView: TextView
+    private lateinit var preciseCard: LinearLayout
+    private lateinit var preciseValue: TextView
+
+    /** The moment picked in the calendar, epoch ms; 0 when a preset or the days field decides the term. */
+    private var preciseUntil = 0L
     private lateinit var resultCard: LinearLayout
     private lateinit var resultView: TextView
     private lateinit var issueButton: TextView
@@ -108,7 +117,22 @@ class MainActivity : KeygenActivity() {
         val now = System.currentTimeMillis()
         val today = LicenseDates.today()
         val chosen = preset
-        val payload = when (chosen) {
+        val precise = preciseUntil
+        val payload: LicensePayload = if (precise > 0L) {
+            if (precise <= now + 30_000L || precise - now > 3650L * 86_400_000L) {
+                showMessage(statusView, getString(R.string.bad_until), error = true)
+                return
+            }
+            // A moment picked in the calendar ends the key there, to the minute, like an hour preset does.
+            LicensePayload(
+                id = LicenseKeys.newKeyId(),
+                androidId = device,
+                expires = LicenseDates.dateOf(precise),
+                expiresAt = precise / 1000,
+                created = today,
+                createdAt = now / 1000,
+            )
+        } else when (chosen) {
             null -> {
                 val days = daysInput.text?.toString()?.trim()?.toIntOrNull()
                 if (days == null || days !in 1..3650) {
@@ -165,21 +189,32 @@ class MainActivity : KeygenActivity() {
         val now = System.currentTimeMillis()
         val today = LicenseDates.today()
         val chosen = preset
-        val known = when (chosen) {
-            null -> {
+        val known: String? = when {
+            preciseUntil > 0L -> LicenseDates.displayDateTime(preciseUntil)
+            chosen == null -> {
                 val days = daysInput.text?.toString()?.trim()?.toIntOrNull()
                 if (days == null || days !in 1..3650) null else LicenseDates.display(LicenseDates.plusDays(today, days))
             }
-            else -> if (chosen.hours > 0) LicenseDates.displayDateTime(LicenseDates.hoursFromNow(chosen.hours, now))
-            else LicenseDates.display(LicenseDates.plusMonths(today, chosen.months))
+            chosen.hours > 0 -> LicenseDates.displayDateTime(LicenseDates.hoursFromNow(chosen.hours, now))
+            else -> LicenseDates.display(LicenseDates.plusMonths(today, chosen.months))
         }
         untilView.text = known ?: getString(R.string.until_unknown)
         untilView.setTextColor(if (known == null) mutedColor else textColor)
+        refreshPreciseRow()
     }
 
     private fun selectPreset(chosen: Preset?) {
         preset = chosen
-        if (chosen != null && !daysInput.text.isNullOrEmpty()) daysInput.setText("")
+        if (chosen != null) {
+            preciseUntil = 0L
+            if (!daysInput.text.isNullOrEmpty()) daysInput.setText("")
+        }
+        stylePresets(chosen)
+        updateUntil()
+    }
+
+    /** The look of every chip: the chosen one carries the accent and a white outline, the rest a quiet well. */
+    private fun stylePresets(chosen: Preset?) {
         for ((item, chip) in presetButtons) {
             chip.setTextColor(if (item == chosen) android.graphics.Color.WHITE else textColor)
             chip.background = if (item == chosen) {
@@ -198,7 +233,6 @@ class MainActivity : KeygenActivity() {
                 )
             }
         }
-        updateUntil()
     }
 
     private fun presetChip(item: Preset) = TextView(this).apply {
@@ -211,6 +245,170 @@ class MainActivity : KeygenActivity() {
         setOnClickListener { selectPreset(item) }
         // Registered here: without it selectPreset had nothing to go through, so no chip ever showed as chosen.
         presetButtons[item] = this
+    }
+
+    /** Takes the moment picked in the calendar as the term; false when it is not a usable deadline. */
+    private fun applyPrecise(millis: Long): Boolean {
+        val now = System.currentTimeMillis()
+        if (millis <= now + 30_000L || millis - now > 3650L * 86_400_000L) return false
+        preciseUntil = millis
+        if (!daysInput.text.isNullOrEmpty()) daysInput.setText("")
+        preset = null
+        stylePresets(null)
+        updateUntil()
+        return true
+    }
+
+    /** The row under the days field: the picked moment and how long that is, or the hint to pick one. */
+    private fun refreshPreciseRow() {
+        if (!::preciseValue.isInitialized) return
+        val picked = preciseUntil > 0L
+        preciseValue.text = if (picked) {
+            LicenseDates.displayDateTime(preciseUntil) + "  ·  " + LicenseDates.durationText(preciseUntil - System.currentTimeMillis())
+        } else {
+            getString(R.string.until_exact_hint)
+        }
+        preciseValue.setTextColor(if (picked) textColor else mutedColor)
+        preciseCard.background = if (picked) {
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(ColorUtils.setAlphaComponent(accentStart, 26))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(2), accentStart)
+            }
+        } else {
+            shape(wellColor, 16)
+        }
+    }
+
+    /** A small chip of the calendar dialog: "завтра", "через неделю". */
+    private fun quickChip(text: String, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(textColor)
+        gravity = Gravity.CENTER
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        isClickable = true
+        isFocusable = true
+        background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(ColorUtils.setAlphaComponent(textColor, 30)),
+            shape(wellColor, 16),
+            null,
+        )
+        setOnClickListener { onClick() }
+    }
+
+    /**
+     * The calendar: a day of the month on the system calendar, the time beside it in 24 hours, four chips that jump
+     * to the usual terms and a live line that says what the key would be good for. The chosen moment ends the key
+     * exactly, like the hour presets do.
+     */
+    private fun pickPreciseUntil() {
+        val now = System.currentTimeMillis()
+        val seed = Calendar.getInstance().apply {
+            timeInMillis = if (preciseUntil > 0L) preciseUntil else LicenseDates.hoursFromNow(24 * 30, now)
+        }
+
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(16))
+        }
+        body.addView(label(getString(R.string.until_pick_title), 19f, textColor, bold = true))
+        body.addView(label(getString(R.string.until_pick_subtitle), 13f, mutedColor).apply { setPadding(0, dp(4), 0, dp(12)) })
+
+        val datePicker = DatePicker(this)
+        val timePicker = TimePicker(this).apply { setIs24HourView(true) }
+        val preview = label("", 17f, textColor, bold = true)
+        val duration = label("", 12f, mutedColor).apply { setPadding(0, dp(2), 0, 0) }
+
+        fun chosenMillis(): Long = Calendar.getInstance().apply {
+            set(Calendar.YEAR, datePicker.year)
+            set(Calendar.MONTH, datePicker.month)
+            set(Calendar.DAY_OF_MONTH, datePicker.dayOfMonth)
+            set(Calendar.HOUR_OF_DAY, timePicker.hour)
+            set(Calendar.MINUTE, timePicker.minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        fun refresh() {
+            val millis = chosenMillis()
+            preview.text = LicenseDates.displayDateTime(millis)
+            duration.text = getString(R.string.until_pick_duration, LicenseDates.durationText(millis - System.currentTimeMillis()))
+        }
+
+        fun moveTo(millis: Long) {
+            val target = Calendar.getInstance().apply { timeInMillis = millis }
+            datePicker.updateDate(
+                target.get(Calendar.YEAR),
+                target.get(Calendar.MONTH),
+                target.get(Calendar.DAY_OF_MONTH),
+            )
+            timePicker.hour = target.get(Calendar.HOUR_OF_DAY)
+            timePicker.minute = target.get(Calendar.MINUTE)
+            refresh()
+        }
+
+        datePicker.init(seed.get(Calendar.YEAR), seed.get(Calendar.MONTH), seed.get(Calendar.DAY_OF_MONTH)) { _, _, _, _ ->
+            refresh()
+        }
+        timePicker.hour = seed.get(Calendar.HOUR_OF_DAY)
+        timePicker.minute = seed.get(Calendar.MINUTE)
+        timePicker.setOnTimeChangedListener { _, _, _ -> refresh() }
+
+        val chips = chipRow(
+            listOf(
+                quickChip(getString(R.string.quick_hour)) { moveTo(now + 3_600_000L) },
+                quickChip(getString(R.string.quick_tomorrow)) { moveTo(LicenseDates.hoursFromNow(24, now)) },
+                quickChip(getString(R.string.quick_week)) { moveTo(LicenseDates.hoursFromNow(24 * 7, now)) },
+                quickChip(getString(R.string.quick_month)) { moveTo(LicenseDates.hoursFromNow(24 * 30, now)) },
+            )
+        )
+
+        val columnOfPickers = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(chips, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(datePicker, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+            addView(timePicker, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+            addView(
+                LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = shape(wellColor, 16)
+                    setPadding(dp(14), dp(10), dp(14), dp(12))
+                    addView(preview)
+                    addView(duration)
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) },
+            )
+        }
+        // The pickers are tall on a small phone: the dialog scrolls instead of pushing its buttons off the screen.
+        val scroller = android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(columnOfPickers, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+        val height = minOf(dp(430), (resources.displayMetrics.heightPixels * 0.62).toInt())
+        body.addView(scroller, LinearLayout.LayoutParams(MATCH_PARENT, height))
+
+        val dialog = AlertDialog.Builder(this).setView(body).create()
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(
+            button(getString(R.string.cancel), ButtonStyle.SECONDARY) { dialog.dismiss() },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) },
+        )
+        buttons.addView(
+            button(getString(R.string.until_pick_ok), ButtonStyle.PRIMARY) {
+                val millis = chosenMillis()
+                dialog.dismiss()
+                if (!applyPrecise(millis)) showMessage(statusView, getString(R.string.bad_until), error = true)
+            },
+            LinearLayout.LayoutParams(0, dp(48), 1f),
+        )
+        body.addView(buttons, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)).apply { topMargin = dp(14) })
+
+        refresh()
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(shape(cardColor, 28))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), WRAP_CONTENT)
     }
 
     // ------------------------------------------------------------------------------------------------ view
@@ -306,6 +504,27 @@ class MainActivity : KeygenActivity() {
         daysInput = field(getString(R.string.days_hint), numeric = true)
         issue.addView(daysInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
+        // The same term picked to the minute: the icon opens the calendar, the row says what was picked.
+        preciseCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            background = shape(wellColor, 16)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setOnClickListener { pickPreciseUntil() }
+        }
+        preciseCard.addView(CalendarBadge(this@MainActivity, accentStart, accentEnd), LinearLayout.LayoutParams(dp(38), dp(38)))
+        val preciseText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        preciseText.addView(
+            label(getString(R.string.until_exact_label), 14f, textColor, bold = true).apply { setPadding(dp(12), 0, 0, 0) }
+        )
+        preciseValue = label("", 12f, mutedColor).apply { setPadding(dp(12), dp(2), 0, 0) }
+        preciseText.addView(preciseValue)
+        preciseCard.addView(preciseText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        preciseCard.addView(label("›", 20f, mutedColor))
+        issue.addView(preciseCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+
         val untilCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = shape(wellColor, 16)
@@ -334,7 +553,10 @@ class MainActivity : KeygenActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                if (!s.isNullOrBlank() && preset != null) selectPreset(null) else updateUntil()
+                if (!s.isNullOrBlank()) {
+                    if (preciseUntil != 0L) preciseUntil = 0L
+                    if (preset != null) selectPreset(null) else updateUntil()
+                } else updateUntil()
             }
         })
         return screenView(column)

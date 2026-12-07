@@ -46,6 +46,17 @@
     <string name="days_hint">От 1 до 3650</string>
     <string name="until_label">Ключ будет действовать до</string>
     <string name="until_unknown">Укажите срок</string>
+    <string name="until_exact_label">Точная дата и время</string>
+    <string name="until_exact_hint">Нажмите, чтобы выбрать день и время</string>
+    <string name="until_pick_title">Срок действия</string>
+    <string name="until_pick_subtitle">День и время, когда ключ перестанет работать</string>
+    <string name="until_pick_ok">Выбрать</string>
+    <string name="until_pick_duration">Действие: %1$s</string>
+    <string name="bad_until">Выберите время в будущем, не дальше 3650 дней</string>
+    <string name="quick_hour">+1 час</string>
+    <string name="quick_tomorrow">+1 день</string>
+    <string name="quick_week">+7 дней</string>
+    <string name="quick_month">+30 дней</string>
     <string name="preset_1h">1 час</string>
     <string name="preset_3h">3 часа</string>
     <string name="preset_6h">6 часов</string>
@@ -65,6 +76,9 @@
     <string name="bad_days">Срок действия: от 1 до 3650 дней</string>
 
     <string name="history_title">История выданных ключей (%1$d)</string>
+    <string name="history_found">Найдено %1$d из %2$d</string>
+    <string name="history_no_matches">Ничего не найдено</string>
+    <string name="search_hint">Поиск: ключ, заметка, устройство, дата</string>
     <string name="history_empty">Пока нет выданных ключей</string>
     <string name="history_no_note">Без заметки</string>
     <string name="history_device_label">Устройство</string>

@@ -2,15 +2,19 @@ package tkm.vitamin.keygen
 
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout.HORIZONTAL
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import tkm.vitamin.license.LicenseDates
+import java.util.Locale
 
 /** Every key issued here, newest first, with the way to copy one again or delete it from the list. */
 class HistoryActivity : KeygenActivity() {
@@ -19,6 +23,10 @@ class HistoryActivity : KeygenActivity() {
     private lateinit var emptyView: TextView
     private lateinit var clearButton: TextView
     private lateinit var list: LinearLayout
+    private lateinit var searchInput: EditText
+
+    /** What the search field holds: the key, the note, the device, an id or a date. */
+    private var query = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,14 +37,40 @@ class HistoryActivity : KeygenActivity() {
     }
 
     private fun render() {
+        val all = KeyState.history
+        val needle = query.trim()
+        val shown = if (needle.isEmpty()) all.toList() else all.filter { matches(it, needle) }
         list.removeAllViews()
-        header.text = getString(R.string.history_title, KeyState.history.size)
-        emptyView.visibility = if (KeyState.history.isEmpty()) View.VISIBLE else View.GONE
-        clearButton.visibility = if (KeyState.history.isEmpty()) View.GONE else View.VISIBLE
-        for (item in KeyState.history) {
+        header.text = if (needle.isEmpty()) getString(R.string.history_title, all.size)
+        else getString(R.string.history_found, shown.size, all.size)
+        if (::searchInput.isInitialized) searchInput.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        emptyView.text = getString(if (all.isEmpty()) R.string.history_empty else R.string.history_no_matches)
+        emptyView.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        clearButton.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        for (item in shown) {
             list.addView(itemCard(item), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         }
     }
+
+    /**
+     * Whether [item] matches what was typed: the key itself, the note, the device code, the id, or a piece of a date
+     * (issued, expires). A word like "истёк" finds the keys whose term is over, "актив" the ones still working.
+     */
+    private fun matches(item: KeyState.Issued, needle: String): Boolean {
+        val text = needle.lowercase(Locale.ROOT)
+        val fields = arrayOf(
+            item.id, item.note, item.device, item.key, item.expires,
+            LicenseDates.displayDateTime(item.issuedAt), item.untilText(), LicenseDates.display(item.expires),
+        )
+        if (fields.any { it.lowercase(Locale.ROOT).contains(text) }) return true
+        val left = deadlineOf(item) - System.currentTimeMillis()
+        return if (left <= 0L) matchesWord(text, "истёк", "истек", "просроч", "expired")
+        else matchesWord(text, "актив", "active", "действ")
+    }
+
+    /** A word of the state, matched from its beginning: "ист" finds «истёк», "act" finds «active». */
+    private fun matchesWord(typed: String, vararg words: String): Boolean =
+        typed.length >= 2 && typed.length < 10 && words.any { it.contains(typed) }
 
     private fun requestClear() {
         if (KeyState.history.isEmpty()) return
@@ -179,6 +213,22 @@ class HistoryActivity : KeygenActivity() {
         clearButton = button(getString(R.string.clear_history), ButtonStyle.SMALL) { requestClear() }
         titleRow.addView(clearButton)
         column.addView(titleRow)
+
+        searchInput = field(getString(R.string.search_hint), numeric = false).apply {
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    query = s?.toString().orEmpty()
+                    render()
+                }
+            })
+        }
+        column.addView(searchInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            topMargin = dp(6)
+            bottomMargin = dp(2)
+        })
 
         emptyView = label(getString(R.string.history_empty), 13f, mutedColor).apply {
             gravity = Gravity.CENTER_HORIZONTAL
