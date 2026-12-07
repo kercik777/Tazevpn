@@ -18,7 +18,7 @@ data class RouteDns(
     val dnsFinalOut: String = "remote",
     val enableDnsRouting: Boolean = true,
     val fakeDns: Boolean = false,
-    val fakeIpDisableIpv6: Boolean = false,
+    val fakeIpDisableIpv6: Boolean = true,
 ) {
     /** RouteDns::ToJson (RouteProfile.cpp). */
     fun toJson(): JsonObject = jsonObjectOf(

@@ -217,8 +217,8 @@ object SettingsRegistry {
     @JvmField val DNS_FINAL_OUT = oneOf("dns_final_out", "remote", DNS_FINAL_OUTS)
     @JvmField val ENABLE_DNS_ROUTING = bool("enable_dns_routing", true)
     /** Decision D4. */
-    @JvmField val FAKEDNS = bool("fakedns", false)
-    @JvmField val FAKEIP_DISABLE_IPV6 = bool("fakeip_disable_ipv6", false)
+    @JvmField val FAKEDNS = bool("fakedns", true)
+    @JvmField val FAKEIP_DISABLE_IPV6 = bool("fakeip_disable_ipv6", true)
     @JvmField val DNS_USE_HOSTS = bool("dns_use_hosts", false)
     @JvmField val DNS_PREDEFINED_ENABLE = bool("dns_predefined_enable", true)
     @JvmField val DNS_PREDEFINED_RULES = stringList("dns_predefined_rules", listOf("127.0.0.1 localhost")) {

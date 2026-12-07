@@ -400,7 +400,9 @@ internal object SubscriptionRefresh {
         notifyErrors: Boolean,
     ): Fetched? {
         val gid = group.id
-        val fetched = SubscriptionFetch.fetch(url, group.name, RequestIdentity.resolve(group))
+        // The own link is the first of the list, and it is logged with its id like the others: "Подписка (sub-1)".
+        val ownName = if (SubscriptionLinks.isBuiltIn(url)) "${group.name} (${SubscriptionLinks.labelOf(url)})" else group.name
+        val fetched = SubscriptionFetch.fetch(url, ownName, RequestIdentity.resolve(group))
         if (fetched.error != null) {
             if (surface == Surface.Report) {
                 // The group is stored before the download: a failed one is fixed through its own TLS, HTTP and User Agent settings.

@@ -33,17 +33,20 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * The automatic subscription update (GroupUpdater::CheckAutoUpdate on PeriodicRunner, mainwindow_setup.cpp): each
- * group follows its own [interval] and is due that long after its last successful update or automatic attempt.
- * WorkManager polls at the common period of those intervals and the worker queues the due groups in :bg. Anything
- * [interval] reads changing calls [schedule]; a poll that finds the plan changed reschedules itself.
+ * group follows its own [interval] and is due exactly that long after its last successful update or automatic
+ * attempt - never earlier. The worker looks at the due times every [POLL_MINUTES] and queues the groups whose period
+ * is over, so a group starts within a quarter of an hour of its time, not before it.
  *
- * WorkManager honours the initial delay only on the first enqueue, so the polls keep their own grid while manual
- * refreshes move the due times off it: a poll takes every group due before the middle of the next period, which never
- * skips a cycle and starts a group at most half a period early.
+ * The previous build polled once per period and took every group due before the middle of the next period, which
+ * started a subscription up to half its period early: an hour-long subscription could refresh after thirty minutes.
  */
 object SubscriptionScheduler {
 
     const val MIN_INTERVAL_MINUTES = 30
+
+    /** How often the poll looks at the due times: the WorkManager minimum, so an update is late, never early. */
+    private const val POLL_MINUTES = 15
+    private const val POLL_SECONDS = POLL_MINUTES * 60L
 
     private const val WORK_NAME = "RawlineSubscriptionScheduler"
     private const val OLD_WORK_NAME = "SubscriptionScheduler"
@@ -78,16 +81,10 @@ object SubscriptionScheduler {
         }
     }
 
-    /**
-     * A subscription's own period, else (with sub_server_interval on) the period its server asks for, else
-     * sub_auto_update; null when it is not updated automatically. The server period only replaces the common one, so
-     * it never turns automatic updates on by itself, and it is kept within [MIN_INTERVAL_MINUTES] and a week.
-     */
+    /** The group's own period, else sub_auto_update, in minutes; null when it is not updated automatically. */
     fun intervalOf(group: tkm.vitamin.vpn.database.ProxyGroup): Int? {
-        if (group.url.isEmpty() || group.archive || group.skipAutoUpdate) return null
-        group.subOptions.autoUpdateMinutes.takeIf { it >= MIN_INTERVAL_MINUTES }?.let { return it }
-        // The period a subscription asks for is not used: the app follows the interval set here.
-        return DataStore.subAutoUpdate.takeIf { it >= MIN_INTERVAL_MINUTES }
+        val seconds = interval(group)
+        return if (seconds <= 0L) null else (seconds / 60L).toInt()
     }
 
     private const val MAX_SERVER_INTERVAL_MINUTES = 7 * 24 * 60
@@ -95,14 +92,14 @@ object SubscriptionScheduler {
     /** The worker wakes at the shortest period in use; each run refreshes only the subscriptions that are due. */
     private fun shortestInterval(): Int = GroupRepo.all().mapNotNull(::intervalOf).minOrNull() ?: 0
 
-    /** A run a little early (WorkManager timing) still counts, so a period is never skipped whole. */
+    /** The period has passed: the update starts when it is over and not a second earlier. */
     private fun due(group: tkm.vitamin.vpn.database.ProxyGroup, interval: Int, now: Long) =
-        now - group.subLastUpdate >= interval * 60L * 9 / 10
+        now - group.subLastUpdate >= interval * 60L
 
     /**
-     * ResolveAutoUpdate (GroupUpdater.cpp:429-440) in seconds, 0 = not updated automatically: the server's
-     * profile-update-interval when followed and sent, else the group's interval, else sub_auto_update. Nothing is
-     * automatic while sub_auto_update is off.
+     * ResolveAutoUpdate (GroupUpdater.cpp:429-440) in seconds, 0 = not updated automatically: the group's own period,
+     * else sub_auto_update. The provider's profile-update-interval is never followed, and nothing is automatic while
+     * sub_auto_update is off.
      */
     fun interval(
         group: ProxyGroup,
@@ -112,8 +109,10 @@ object SubscriptionScheduler {
         if (global < MIN_INTERVAL_MINUTES || group.url.isEmpty() || group.archive || group.skipAutoUpdate) return 0L
         val options = group.subOptions
         // profile-update-interval from the provider is deliberately ignored: the period set in the app wins, so a
-        // subscription cannot make itself refresh every hour behind the user's back.
-        if (options.updateInterval > 0) return maxOf(options.updateInterval, MIN_INTERVAL_MINUTES) * 60L
+        // subscription cannot make itself refresh every hour behind the user's back. The group's own period comes
+        // before the common one - both the background poll and the watch while connected read this single number.
+        val own = options.autoUpdateMinutes.takeIf { it >= MIN_INTERVAL_MINUTES } ?: options.updateInterval
+        if (own > 0) return maxOf(own, MIN_INTERVAL_MINUTES).toLong() * 60_L
         return global * 60L
     }
 
@@ -140,25 +139,23 @@ object SubscriptionScheduler {
 
     private class Plan(val period: Long, val initialDelay: Long)
 
-    /** The poll period is the intervals' greatest common divisor (at least [MIN_INTERVAL_MINUTES]); null = no poll. */
+    /**
+     * The poll period is fixed at [POLL_MINUTES]; the first run waits for the earliest due time, at most one period
+     * away. null = nothing is updated automatically.
+     */
     private fun plan(now: Long): Plan? {
         val global = DataStore.subAutoUpdate
         if (global < MIN_INTERVAL_MINUTES) return null
         val respectServer = DataStore.subRespectServerInterval
-        var period = 0L
         var next = Long.MAX_VALUE
         for (group in GroupRepo.all()) {
             val interval = interval(group, global, respectServer)
             if (interval <= 0) continue
-            period = gcd(period, interval)
             next = minOf(next, due(group, interval))
         }
-        if (period <= 0) return null
-        period = period.coerceAtLeast(MIN_INTERVAL_MINUTES * 60L)
-        return Plan(period, (next - now).coerceIn(0L, period))
+        if (next == Long.MAX_VALUE) return null
+        return Plan(POLL_SECONDS, (next - now).coerceIn(0L, POLL_SECONDS))
     }
-
-    private tailrec fun gcd(a: Long, b: Long): Long = if (b == 0L) a else gcd(b, a % b)
 
     private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
 
@@ -197,18 +194,17 @@ object SubscriptionScheduler {
     }
 
     /**
-     * CheckAutoUpdate (GroupUpdater.cpp:525-535) for a poll every [period] seconds: queues every group due before the
-     * middle of the next period in tab order; returns how many.
+     * CheckAutoUpdate (GroupUpdater.cpp:525-535): queues every group whose period is over, in tab order; returns how
+     * many queued. A group that is not due yet is left for a later poll, however close its time is.
      */
-    private fun checkAutoUpdate(period: Long): Int {
+    private fun checkAutoUpdate(): Int {
         val now = nowSeconds()
-        val horizon = now + period / 2
         val global = DataStore.subAutoUpdate
         val respectServer = DataStore.subRespectServerInterval
         var queued = 0
         for (group in GroupRepo.all()) {
             val interval = interval(group, global, respectServer)
-            if (interval <= 0 || due(group, interval) > horizon) continue
+            if (interval <= 0 || due(group, interval) > now) continue
             attempts[group.id] = now
             Logs.i(app.getString(R.string.subs_auto_update_running, group.displayName()))
             // Failures go to the log only (notifyErrors is off for a background refresh).
@@ -231,7 +227,7 @@ object SubscriptionScheduler {
     class UpdateTask(appContext: Context, params: WorkerParameters) : RemoteCoroutineWorker(appContext, params) {
         override suspend fun doRemoteWork(): Result {
             val period = inputData.getLong(KEY_PERIOD, 0L)
-            if (checkAutoUpdate(period.takeIf { it > 0 } ?: (MIN_INTERVAL_MINUTES * 60L)) > 0) SubscriptionQueue.awaitIdle()
+            if (checkAutoUpdate() > 0) SubscriptionQueue.awaitIdle()
             // The plan moved without a reschedule (a restored backup, a server interval, a removed group): follow it.
             if (plan(nowSeconds())?.period != period) schedule()
             return Result.success()
