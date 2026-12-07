@@ -10,9 +10,9 @@ on:
         options: [all, apk, keygen]
         default: all
       build_type:
-        description: "Тип сборки"
+        description: "Тип сборки: release — обычная, release-r8 — та же release через R8, debug — отладочная"
         type: choice
-        options: [release, debug]
+        options: [release, debug, release-r8]
         default: release
       sign:
         description: "Подписать release APK"
@@ -269,7 +269,7 @@ jobs:
       - name: Signing key
         shell: bash
         env:
-          ENABLED: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+          ENABLED: ${{ (env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'release-r8') && env.SIGN }}
           SECRET_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
           SECRET_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SECRET_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
@@ -283,10 +283,16 @@ jobs:
         run: |
           set -euo pipefail
           FLAVOR="$FLAVOR"
-          TYPE="$BUILD_TYPE"
+          # release-r8 is the same release variant, only handed to R8: the task name stays assembleOssRelease and
+          # the switch is the -Pminify Gradle property, so nothing about the variant itself changes.
+          MINIFY=""
+          case "$BUILD_TYPE" in
+            release-r8) TYPE="release"; MINIFY="-Pminify=true" ;;
+            *)          TYPE="$BUILD_TYPE" ;;
+          esac
           TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}$(tr '[:lower:]' '[:upper:]' <<< "${TYPE:0:1}")${TYPE:1}"
           # The app ships arm64-v8a only: one APK, no universal one.
-          ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a
+          ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a $MINIFY
 
       - name: Upload APKs
         uses: actions/upload-artifact@v7
@@ -317,7 +323,7 @@ jobs:
       - name: Signing key
         shell: bash
         env:
-          ENABLED: ${{ env.BUILD_TYPE == 'release' && env.SIGN }}
+          ENABLED: ${{ (env.BUILD_TYPE == 'release' || env.BUILD_TYPE == 'release-r8') && env.SIGN }}
           SECRET_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_B64 }}
           SECRET_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SECRET_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
@@ -330,11 +336,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$BUILD_TYPE" = "release" ]; then
-            ./gradlew --stacktrace :keygen:assembleRelease
-          else
-            ./gradlew --stacktrace :keygen:assembleDebug
-          fi
+          # KeyGen is never built through R8: release-r8 means an ordinary release here.
+          case "$BUILD_TYPE" in
+            release|release-r8) ./gradlew --stacktrace :keygen:assembleRelease ;;
+            *)                  ./gradlew --stacktrace :keygen:assembleDebug ;;
+          esac
 
       - name: Upload APKs
         uses: actions/upload-artifact@v7

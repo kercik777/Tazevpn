@@ -188,11 +188,17 @@ fun Project.setupApp() {
     }
     setupAppCommon()
 
+    // -Pminify=true runs the release build through R8; that is what the "release-r8" build in CI asks for. It stays
+    // off otherwise: the passes are kept as the rules in app/proguard-rules.pro describe them, and that file carries
+    // -dontobfuscate, so R8 shrinks and optimises here - it renames nothing.
+    val minify = providers.gradleProperty("minify").orNull?.trim()?.toBoolean() ?: false
+
     android.apply {
         this as AbstractAppExtension
 
         buildTypes {
             getByName("release") {
+                isMinifyEnabled = minify
                 proguardFiles(
                     getDefaultProguardFile("proguard-android-optimize.txt"),
                     file("proguard-rules.pro")
