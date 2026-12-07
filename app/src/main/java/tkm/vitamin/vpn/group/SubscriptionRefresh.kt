@@ -298,16 +298,16 @@ internal object SubscriptionRefresh {
         @JvmField val summary: String,
     )
 
-    /** What one link of the subscription answered; [servers] is null and [error] tells why when it did not. */
+    /**
+     * What one link of the subscription answered; [servers] is null and [error] tells why when it did not. [label] is
+     * the link's own id from the provider's list ("sub-1"), never the address: the logs and the change sheet name a
+     * link the way the provider's document does.
+     */
     private class LinkAnswer(
-        @JvmField val host: String,
+        @JvmField val label: String,
         @JvmField val servers: List<Outbound>?,
         @JvmField val error: String?,
     )
-
-    /** The host of a subscription link, the only part of it that is safe to put in a log or on the screen. */
-    private fun linkHost(link: String): String =
-        runCatching { java.net.URI(link.trim()).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "\u2026"
 
     private suspend fun mergedServers(
         group: ProxyGroup,
@@ -336,13 +336,13 @@ internal object SubscriptionRefresh {
                     gate.withPermit {
                         // The link is named after its host: four requests of one subscription are told apart in the
                         // log, and the user can see which of his sources answered.
-                        val name = "${group.name} (${linkHost(link)})"
+                        val name = "${group.name} (${SubscriptionLinks.labelOf(link)})"
                         val fetched = runCatching {
                             SubscriptionFetch.fetch(link, name, RequestIdentity.resolve(group))
-                        }.getOrElse { return@withPermit LinkAnswer(linkHost(link), null, it.readableMessage) }
+                        }.getOrElse { return@withPermit LinkAnswer(SubscriptionLinks.labelOf(link), null, it.readableMessage) }
                         if (fetched.error != null) {
                             Logs.w("${group.name}: " + str(R.string.subs_request_error, name, fetched.error))
-                            return@withPermit LinkAnswer(linkHost(link), null, fetched.error)
+                            return@withPermit LinkAnswer(SubscriptionLinks.labelOf(link), null, fetched.error)
                         }
                         val servers = runCatching {
                             val payload = ProviderRouting.subscription(
@@ -352,9 +352,9 @@ internal object SubscriptionRefresh {
                             parse(payload.body).outbounds
                         }.getOrElse {
                             Logs.w("${group.name}: a link of the subscription could not be read", it)
-                            return@withPermit LinkAnswer(linkHost(link), null, it.readableMessage)
+                            return@withPermit LinkAnswer(SubscriptionLinks.labelOf(link), null, it.readableMessage)
                         }
-                        LinkAnswer(linkHost(link), servers, null)
+                        LinkAnswer(SubscriptionLinks.labelOf(link), servers, null)
                     }
                 }
             }.awaitAll()
@@ -369,9 +369,9 @@ internal object SubscriptionRefresh {
         text.append(str(R.string.subs_sources_summary, total, total - failures.size, merged.size, repeats))
         for (answer in answered) {
             val line = if (answer.servers != null) {
-                str(R.string.subs_source_answered, answer.host, answer.servers.size)
+                str(R.string.subs_source_answered, answer.label, answer.servers.size)
             } else {
-                str(R.string.subs_source_failed, answer.host, answer.error.orEmpty())
+                str(R.string.subs_source_failed, answer.label, SubscriptionLinks.redact(answer.error.orEmpty()))
             }
             Logs.i("${group.name}: $line")
             text.append('\n').append(line)

@@ -20,8 +20,31 @@ object AppConfig {
      *
      * The document lives on GitHub Pages, which the phone reaches directly and Yandex Translate can open too; the
      * Cloudflare host it was on before is closed in Russia for both of them.
+     *
+     * The address itself is kept scrambled ([LINKS_URL_HEX]) and put together at runtime, so neither a `strings` of
+     * the APK nor a search through the sources shows it. This is not secrecy from someone who reads the code - a
+     * client always carries what it needs to reach the list - only the difference between an address lying in the
+     * open and one that has to be deliberately decoded.
      */
-    const val SUBSCRIPTION_LINKS_URL = "https://bayram9797.github.io/config/config.json"
+    val SUBSCRIPTION_LINKS_URL: String by lazy(LazyThreadSafetyMode.NONE) { decodeLinksUrl() }
+
+    /** The address above, XORed with [LINKS_KEY] and written as hexadecimal. */
+    private const val LINKS_URL_HEX =
+        "3e1d00111e5341022e08171912400b070b01780e1d15051c0c03250641081c435459551935061a07040e40473f0600"
+
+    private const val LINKS_KEY = "Vitamin-Links-2026"
+
+    private fun decodeLinksUrl(): String {
+        val hex = LINKS_URL_HEX
+        val text = StringBuilder(hex.length / 2)
+        var index = 0
+        while (index + 1 < hex.length) {
+            val value = hex.substring(index, index + 2).toInt(16) xor LINKS_KEY[index / 2 % LINKS_KEY.length].code
+            text.append(value.toChar())
+            index += 2
+        }
+        return text.toString()
+    }
 
     /**
      * Where "Обновления" looks for a newer version: the latest release of the public repository, as GitHub's API

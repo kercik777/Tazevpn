@@ -183,9 +183,11 @@ class MainActivity : KeygenActivity() {
         for ((item, chip) in presetButtons) {
             chip.setTextColor(if (item == chosen) android.graphics.Color.WHITE else textColor)
             chip.background = if (item == chosen) {
+                // The chosen term has to be readable at a glance: the accent fill plus a white outline, not a tint
+                // that a dark theme swallows.
                 android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(70, 255, 255, 255)),
-                    gradient(dp(20)),
+                    gradient(dp(20)).apply { setStroke(dp(2), android.graphics.Color.WHITE) },
                     null,
                 )
             } else {
@@ -207,6 +209,8 @@ class MainActivity : KeygenActivity() {
         setPadding(dp(16), dp(9), dp(16), dp(9))
         isClickable = true
         setOnClickListener { selectPreset(item) }
+        // Registered here: without it selectPreset had nothing to go through, so no chip ever showed as chosen.
+        presetButtons[item] = this
     }
 
     // ------------------------------------------------------------------------------------------------ view

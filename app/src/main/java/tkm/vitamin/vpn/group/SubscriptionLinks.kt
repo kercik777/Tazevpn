@@ -12,6 +12,7 @@ import org.json.JSONObject
 import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.database.SagerDatabase
 import tkm.vitamin.vpn.ktx.Logs
+import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.ktx.appHttpClient
 import tkm.vitamin.vpn.ktx.serviceConnected
@@ -41,8 +42,11 @@ import java.io.File
  */
 object SubscriptionLinks {
 
-    /** One list as it was read; [version] is the number its publisher bumps when the links change. */
-    private class Snapshot(val version: Int, val links: List<String>)
+    /**
+     * One list as it was read; [version] is the number its publisher bumps when the links change, [ids] maps a link
+     * to the id its publisher gave it ("sub-1"), which is how the logs name it instead of the address.
+     */
+    private class Snapshot(val version: Int, val links: List<String>, val ids: Map<String, String> = emptyMap())
 
     private const val FILE_NAME = "subscription-links.json"
     private const val KEY_VERSION = "version"
@@ -50,10 +54,15 @@ object SubscriptionLinks {
     private const val KEY_URL = "url"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_PRIORITY = "priority"
+    private const val KEY_ID = "id"
+    private const val KEY_IDS = "ids"
     private const val KEY_LINKS = "links"
 
     /** The list is a few hundred bytes and the app is starting while it is asked for, so the request is a short one. */
     private const val TIMEOUT_SECONDS = 8L
+
+    /** What the logs and the change sheet call the online list itself, instead of writing its address. */
+    const val MAIN_LABEL = "global_link"
 
     /** The versions of the list this build reads. A newer one is left aside: the last list the app has stays. */
     private const val SUPPORTED_VERSION = 1
@@ -68,6 +77,10 @@ object SubscriptionLinks {
 
     @Volatile
     private var cached: Snapshot? = null
+
+    /** The id of every link of the list in effect, so a log line can name a link without writing it down. */
+    @Volatile
+    private var labelMap: Map<String, String> = emptyMap()
 
     /** Whether the online list was asked for in this run of the app. */
     @Volatile
@@ -86,6 +99,27 @@ object SubscriptionLinks {
      * app already has - never a link of the build's own.
      */
     fun current(): List<String> = effective()
+
+    /**
+     * The name a link is written under in the logs and the change sheet: the id its publisher gave it ("sub-1"),
+     * [MAIN_LABEL] for the online list itself, and its host for a link the list does not hold.
+     */
+    fun labelOf(url: String): String {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return MAIN_LABEL
+        if (trimmed == AppConfig.SUBSCRIPTION_LINKS_URL) return MAIN_LABEL
+        labelMap[trimmed]?.let { return it }
+        return runCatching { java.net.URI(trimmed).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "link"
+    }
+
+    /** [text] with every address the app knows replaced by its [labelOf], for the messages that quote a server. */
+    fun redact(text: String): String {
+        if (text.isEmpty()) return text
+        var out = text
+        // Longest first: one address can be the beginning of another.
+        for ((url, id) in labelMap.entries.sortedByDescending { it.key.length }) out = out.replace(url, id)
+        return out.replace(AppConfig.SUBSCRIPTION_LINKS_URL, MAIN_LABEL)
+    }
 
     /** The link the app's single subscription is known by; the other links are only fetched into it. */
     fun primary(): String = effective().firstOrNull().orEmpty()
@@ -121,7 +155,7 @@ object SubscriptionLinks {
                     throw e
                 } catch (e: Exception) {
                     // Whatever went wrong, the app keeps the list it has.
-                    Logs.w("[Subscription] the list could not be fetched", e)
+                    Logs.w("[Subscription] the list could not be fetched: " + redact(e.readableMessage))
                     null
                 }
                 if (fresh != null) store(fresh)
@@ -159,7 +193,7 @@ object SubscriptionLinks {
             }
             response.body?.string()
         }
-    }.onFailure { Logs.w("[Subscription] the provider cannot be reached", it) }.getOrNull()
+    }.onFailure { Logs.w("[Subscription] the provider cannot be reached: " + redact(it.readableMessage)) }.getOrNull()
 
     /**
      * The same address through Yandex Translate: the page comes back as text in a `<pre>` block, and the document is
@@ -254,12 +288,17 @@ object SubscriptionLinks {
     private fun store(snapshot: Snapshot) {
         val known = cached ?: readCache()
         if (known != null && known.version == snapshot.version && known.links == snapshot.links) {
-            cached = known
+            // The ids of the links come with a newer build of the app, not with a new version of the list: they are
+            // taken then as well, so a list kept before them starts naming its links instead of its hosts.
+            val kept = if (known.ids.isEmpty() && snapshot.ids.isNotEmpty()) snapshot.also { writeCache(it) } else known
+            cached = kept
+            labelMap = kept.ids
             Logs.i("[Subscription] the list is the one the app has, version ${snapshot.version}")
             return
         }
         writeCache(snapshot)
         cached = snapshot
+        labelMap = snapshot.ids
         Logs.i("[Subscription] ${snapshot.links.size} links, version ${snapshot.version}")
     }
 
@@ -271,8 +310,9 @@ object SubscriptionLinks {
         val body = text.trim()
         // A bare array of links is read too: the version is then the one the app has, so the list is kept.
         if (body.startsWith("[")) {
-            val links = linksOf(JSONArray(body))
-            return@runCatching if (links.isEmpty()) null else Snapshot(0, links)
+            val ids = HashMap<String, String>()
+            val links = linksOf(JSONArray(body), ids)
+            return@runCatching if (links.isEmpty()) null else Snapshot(0, links, ids)
         }
         val json = JSONObject(body)
         val version = json.optInt(KEY_VERSION, 0)
@@ -280,12 +320,13 @@ object SubscriptionLinks {
             Logs.w("[Subscription] the list is version $version, and this build reads up to $SUPPORTED_VERSION")
             return@runCatching null
         }
-        val links = linksOf(json.optJSONArray(KEY_SUBSCRIPTIONS) ?: JSONArray())
-        if (links.isEmpty()) null else Snapshot(version, links)
+        val ids = HashMap<String, String>()
+        val links = linksOf(json.optJSONArray(KEY_SUBSCRIPTIONS) ?: JSONArray(), ids)
+        if (links.isEmpty()) null else Snapshot(version, links, ids)
     }.getOrNull()
 
-    /** The enabled links of [array], in the order of their priority. */
-    private fun linksOf(array: JSONArray): List<String> {
+    /** The enabled links of [array], in the order of their priority; [ids] collects each link's own id. */
+    private fun linksOf(array: JSONArray, ids: MutableMap<String, String>): List<String> {
         val links = ArrayList<Pair<Int, String>>(array.length())
         for (index in 0 until array.length()) {
             val item = array.optJSONObject(index)
@@ -293,6 +334,8 @@ object SubscriptionLinks {
                 if (!item.optBoolean(KEY_ENABLED, true)) continue
                 val url = item.optString(KEY_URL).trim()
                 if (url.isEmpty()) continue
+                val id = item.optString(KEY_ID).trim()
+                if (id.isNotEmpty()) ids[url] = id
                 links.add(item.optInt(KEY_PRIORITY, Int.MAX_VALUE) to url)
             } else {
                 val url = array.optString(index).trim()
@@ -311,12 +354,18 @@ object SubscriptionLinks {
         val json = JSONObject(file.readText(Charsets.UTF_8))
         val array = json.optJSONArray(KEY_LINKS) ?: return@runCatching null
         val links = (0 until array.length()).map { array.optString(it).trim() }.filter { it.isNotEmpty() }
-        if (links.isEmpty()) null else Snapshot(json.optInt(KEY_VERSION, 0), links)
+        if (links.isEmpty()) return@runCatching null
+        val ids = HashMap<String, String>()
+        json.optJSONObject(KEY_IDS)?.let { saved ->
+            for (key in saved.keys()) ids[key] = saved.optString(key)
+        }
+        Snapshot(json.optInt(KEY_VERSION, 0), links, ids).also { labelMap = it.ids }
     }.getOrNull()
 
     private fun writeCache(snapshot: Snapshot) {
         runCatching {
             val json = JSONObject().put(KEY_VERSION, snapshot.version).put(KEY_LINKS, JSONArray(snapshot.links))
+            if (snapshot.ids.isNotEmpty()) json.put(KEY_IDS, JSONObject(snapshot.ids))
             val target = cacheFile()
             val temp = File(target.parentFile, target.name + ".tmp")
             temp.writeText(json.toString(), Charsets.UTF_8)
@@ -324,6 +373,6 @@ object SubscriptionLinks {
                 temp.copyTo(target, overwrite = true)
                 temp.delete()
             }
-        }.onFailure { Logs.w("[Subscription] the links list cannot be saved", it) }
+        }.onFailure { Logs.w("[Subscription] the links list cannot be saved: " + redact(it.readableMessage)) }
     }
 }
