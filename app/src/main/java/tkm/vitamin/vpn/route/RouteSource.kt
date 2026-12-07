@@ -25,7 +25,8 @@ object RouteSource {
             ?: RouteManager.current().let { RouteManager.header(it.id) } ?: return Info(Kind.CLIENT, "", null)
         if (group == null) return Info(Kind.CLIENT, global.name, null)
         val options = group.subOptions
-        val apps = options.takeUnless { it.providerIgnoreImport || !it.providerRoutingEnabled }?.providerApps?.let { ProviderApps.fromJson(it) }
+        val apps = options.takeUnless { it.providerIgnoreImport || !it.providerRoutingEnabled || !ProviderRouting.IMPORT_ALLOWED }
+            ?.providerApps?.let { ProviderApps.fromJson(it) }
         // A raw group profile is skipped by buildMainWith (RouteManager.routeFor), so it does not decide the routing either.
         val own = RouteManager.groupRouteId(group).takeIf { it > 0L && it != global.id }?.let { RouteManager.header(it) }?.takeUnless { it.isRaw }
         if (own != null) return Info(Kind.GROUP, own.name, apps)
@@ -33,7 +34,8 @@ object RouteSource {
     }
 
     internal fun kind(provider: String, enabled: Boolean, routing: String, globalName: String, apps: ProviderApps?): Info {
-        if (provider.isBlank() || !enabled) return Info(Kind.CLIENT, globalName, apps)
+        // Without provider routing the app's own profile is what runs, whatever the subscription once stored.
+        if (!ProviderRouting.IMPORT_ALLOWED || provider.isBlank() || !enabled) return Info(Kind.CLIENT, globalName, apps)
         if (routing == "off") return Info(Kind.PROVIDER_OFF, provider, apps)
         val name = JsonInput.parseObjectOrNull(routing)?.string("Name").orEmpty()
         return Info(Kind.PROVIDER, name.ifBlank { provider }, apps)

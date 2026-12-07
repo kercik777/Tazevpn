@@ -48,7 +48,9 @@ object CoreConfigs {
         val outbound = profile.outbound
         if (outbound !is tkm.vitamin.vpn.outbound.types.Custom || !outbound.isXrayFullConfig()) return outbound
         val options = SagerDatabase.groupDao.getById(profile.groupId)?.subOptions
-        val document = options?.takeIf { it.routingProvider.isNotBlank() }?.let {
+        val document = options?.takeIf {
+            it.routingProvider.isNotBlank() && tkm.vitamin.vpn.route.ProviderRouting.IMPORT_ALLOWED
+        }?.let {
             tkm.vitamin.vpn.route.ProviderRouteProfiles.sourceDocument(it.providerRouting, it.providerRoutingProfiles)
         }?.takeIf { it.isNotEmpty() } ?: fallback
         return tkm.vitamin.vpn.outbound.types.Custom().apply {
@@ -77,7 +79,8 @@ object CoreConfigs {
     ): GeneratedConfig {
         val group = SagerDatabase.groupDao.getById(profile.groupId)
         val options = group?.subOptions
-        if (options != null && options.routingProvider.isNotBlank() && options.providerRoutingEnabled && route.id == RouteManager.current().id) {
+        if (options != null && options.routingProvider.isNotBlank() && options.providerRoutingEnabled &&
+            tkm.vitamin.vpn.route.ProviderRouting.IMPORT_ALLOWED && route.id == RouteManager.current().id) {
             try {
                 return buildMainWith(profile, deferRuleSets, ports, route)
             } catch (e: Exception) {
@@ -108,7 +111,9 @@ object CoreConfigs {
         val options = SagerDatabase.groupDao.getById(profile.groupId)?.subOptions
         // The group's own routing profile wins over the provider's routing; the global one gives way to it.
         val chosenRoute = groupRoute.takeIf { it.id != RouteManager.current().id && !it.is_raw }
-        val bound = options?.takeIf { it.routingProvider.isNotBlank() && it.providerRoutingEnabled }
+        val bound = options?.takeIf {
+            it.routingProvider.isNotBlank() && it.providerRoutingEnabled && tkm.vitamin.vpn.route.ProviderRouting.IMPORT_ALLOWED
+        }
         val route = when {
             diagnostic -> groupRoute.copy()
             chosenRoute != null -> chosenRoute.copy()
@@ -126,7 +131,8 @@ object CoreConfigs {
             else -> settings
         }
         // The subscription's own apps (per-app-proxy) replace the user's app mode while its server runs.
-        options?.takeUnless { it.providerIgnoreImport }?.providerApps?.let { tkm.vitamin.vpn.group.ProviderApps.fromJson(it) }?.let { apps ->
+        options?.takeUnless { it.providerIgnoreImport || !tkm.vitamin.vpn.route.ProviderRouting.IMPORT_ALLOWED }
+            ?.providerApps?.let { tkm.vitamin.vpn.group.ProviderApps.fromJson(it) }?.let { apps ->
             settings = settings.copy(
                 perAppEnabled = !apps.off, perAppBypass = apps.bypass, perAppPackages = apps.packages,
                 perAppAllowedUids = if (apps.off) emptyList() else tkm.vitamin.vpn.outbound.config.VpnAppGuard.allowedUids(

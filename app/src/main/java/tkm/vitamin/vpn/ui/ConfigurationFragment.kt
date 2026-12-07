@@ -626,7 +626,7 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
                 for (i in 0 until bar.childCount) (bar.getChildAt(i) as? android.widget.TextView)?.takeIf { it.text == label && label.isNotEmpty() }?.apply {
                     // A subscription whose provider sets the routing opens that routing; otherwise the routing profiles.
                     setOnClickListener {
-                        if (group.subOptions.routingProvider.isNotBlank()) startActivity(android.content.Intent(context, ProviderRoutingActivity::class.java).putExtra("groupId", group.id))
+                        if (group.subOptions.routingProvider.isNotBlank() && tkm.vitamin.vpn.route.ProviderRouting.IMPORT_ALLOWED) startActivity(android.content.Intent(context, ProviderRoutingActivity::class.java).putExtra("groupId", group.id))
                         else (activity as? MainActivity)?.displayFragmentWithId(R.id.nav_route)
                     }
                 }

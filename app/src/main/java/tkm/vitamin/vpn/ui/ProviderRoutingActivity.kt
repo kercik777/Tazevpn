@@ -88,6 +88,10 @@ class ProviderRoutingActivity : ThemedActivity() {
             if (!details) {
             category(R.string.provider_general)
             preferenceScreen.addPreference(Preference(requireContext()).apply { layoutResource = R.layout.provider_preference; isIconSpaceReserved = false; title = getString(R.string.provider_subscription_name); summary = group!!.displayName(); isSelectable = false })
+            // Provider routing is never taken from a subscription ([ProviderRouting.IMPORT_ALLOWED]), so the switches
+            // that let it be imported are not offered at all: nobody brings the download back by accident. The user
+            // sets the routing up by hand, in the routing profiles.
+            if (tkm.vitamin.vpn.route.ProviderRouting.IMPORT_ALLOWED) {
             val enabled = SwitchPreferenceCompat(requireContext()).apply {
                 key = "providerEnabled"; isPersistent = false; isSingleLineTitle = false
                 layoutResource = R.layout.provider_preference
@@ -107,6 +111,7 @@ class ProviderRoutingActivity : ThemedActivity() {
                 isChecked = options.providerIgnoreImport
                 setOnPreferenceChangeListener { _, value -> options.providerIgnoreImport = value as Boolean; save(); true }
             })
+            }
             fun add(preference: Preference) { preference.isSingleLineTitle = false; preference.layoutResource = R.layout.provider_preference; preference.isPersistent = false; controls.add(preference); preferenceScreen.addPreference(preference) }
             val profiles = (JsonInput.parseValue(options.providerRoutingProfiles) as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
             val choices=tkm.vitamin.vpn.route.ProviderRouteProfiles.choices(profiles,document,options.routingProvider)

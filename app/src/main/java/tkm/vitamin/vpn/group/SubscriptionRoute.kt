@@ -13,6 +13,7 @@ import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.outbound.json.JsonObject
 import tkm.vitamin.vpn.outbound.link.Base64Strict
 import tkm.vitamin.vpn.route.OutboundIds
+import tkm.vitamin.vpn.route.ProviderRouting
 import tkm.vitamin.vpn.route.RouteProfile
 import tkm.vitamin.vpn.route.RouteRule
 import tkm.vitamin.vpn.route.RouteShare
@@ -61,6 +62,8 @@ internal object SubscriptionRoute {
      * when that changes the running config's routing profile.
      */
     fun importRoute(gid: Long, value: String) {
+        // The routing a subscription brings is never imported ([ProviderRouting.IMPORT_ALLOWED]).
+        if (!ProviderRouting.IMPORT_ALLOWED) return
         val parsed = parse(value)
         val fetched = parsed.profile
         if (fetched == null && parsed.error.isEmpty()) return

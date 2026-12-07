@@ -6,6 +6,16 @@ import tkm.vitamin.vpn.outbound.config.GeneratorSettings
 
 /** Happ and Incy routing documents are kept with their subscription, including unknown fields. */
 object ProviderRouting {
+    /**
+     * Whether a subscription may put its routing on the app. It may not: a `happ://routing/...` link of an answer is
+     * neither imported nor stored, and the geo files it names (geoip.dat, geosite.dat, tens of megabytes) are not
+     * downloaded while the subscription refreshes - the servers are shown as soon as the answer is in. The routing
+     * comes from the app's own profiles, which the user sets up by hand.
+     *
+     * A plain `val` and not a `const`: the checks below stay real conditions for the compiler and for lint.
+     */
+    val IMPORT_ALLOWED: Boolean = false
+
     data class Command(val provider: String, val activate: Boolean, val off: Boolean, val document: JsonObject?)
     private val link = Regex("^(happ|incy)?://routing/(add|onadd|off)(?:/([^?#]*))?(?:\\?data=([^#]*))?(?:#.*)?$", RegexOption.IGNORE_CASE)
     // Browser launcher links carry the actual routing document in their url query.

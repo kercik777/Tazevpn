@@ -121,7 +121,7 @@ internal object SubscriptionRefresh {
         val fullConfigs = servers.filterIsInstance<Custom>().filter { it.isXrayFullConfig() }.map { it.config }
         if (fullConfigs.isNotEmpty()) {
             val provider = GroupRepo.get(gid)?.subOptions
-            if (provider != null && provider.routingProvider.isNotBlank()) {
+            if (provider != null && provider.routingProvider.isNotBlank() && ProviderRouting.IMPORT_ALLOWED) {
                 val document = ProviderRouteProfiles.sourceDocument(provider.providerRouting, provider.providerRoutingProfiles)
                 runCatching { ProviderGeoAssets.prepare(gid, document) }.onFailure { SubscriptionQueue.error(gid, it.readableMessage) }
             } else {
@@ -347,7 +347,8 @@ internal object SubscriptionRefresh {
                         val servers = runCatching {
                             val payload = ProviderRouting.subscription(
                                 fetched.body, fetched.routing,
-                                group.subOptions.routingProvider.ifBlank { "Happ" }, group.subOptions.providerIgnoreImport,
+                                group.subOptions.routingProvider.ifBlank { "Happ" },
+                                group.subOptions.providerIgnoreImport || !ProviderRouting.IMPORT_ALLOWED,
                             )
                             parse(payload.body).outbounds
                         }.getOrElse {
@@ -421,7 +422,8 @@ internal object SubscriptionRefresh {
         // abort before the first write (no deletion, no update time). Parsing writes nothing, so it runs first.
         val info = fetched.subInfo
         val payload = ProviderRouting.subscription(
-            fetched.body, fetched.routing, group.subOptions.routingProvider.ifBlank { "Happ" }, group.subOptions.providerIgnoreImport,
+            fetched.body, fetched.routing, group.subOptions.routingProvider.ifBlank { "Happ" },
+            group.subOptions.providerIgnoreImport || !ProviderRouting.IMPORT_ALLOWED,
         )
         if (payload.warnings.isNotEmpty()) {
             val warning = str(R.string.provider_routing_skipped, payload.warnings.distinct().joinToString("\n"))
@@ -444,7 +446,7 @@ internal object SubscriptionRefresh {
             else if (notifyErrors) SubscriptionQueue.error(gid, message)
             return null
         }
-        val routing = if (current.importSubRoute) SubscriptionRoute.valueOf(fetched.routing, fetched.body) else ""
+        val routing = if (current.importSubRoute && ProviderRouting.IMPORT_ALLOWED) SubscriptionRoute.valueOf(fetched.routing, fetched.body) else ""
         return Fetched(info, result, routing, payload.commands, fetched.apps)
     }
 
