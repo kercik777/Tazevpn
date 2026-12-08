@@ -1394,6 +1394,8 @@
     <string name="vpn_other_ping">Пинг пойдёт через чужой VPN и покажет его задержку, а не этого сервера. Отключите его в настройках VPN или всё равно измерьте.</string>
     <string name="vpn_other_open">Открыть настройки VPN</string>
     <string name="vpn_other_continue">Всё равно измерить</string>
+    <string name="connect_no_servers_title">Серверов ещё нет</string>
+    <string name="connect_no_servers_sum">Подписка ещё загружается, подключаться пока не к чему. Список появится через несколько секунд — включите VPN, когда в нём будет сервер.</string>
     <string name="warp_generate_identity">Создать идентификатор WARP</string>
     <string name="warp_generate_identity_masque_sum">Зарегистрировать новое устройство Cloudflare WARP для MASQUE и заполните поля ключа, адреса и сервера выше</string>
     <string name="warp_generate_identity_wireguard_sum">Создать учётную запись Cloudflare WARP и заполните поля ключа, адреса и конечной точки выше</string>

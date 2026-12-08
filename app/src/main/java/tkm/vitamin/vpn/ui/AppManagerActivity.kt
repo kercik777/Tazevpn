@@ -362,7 +362,7 @@ class AppManagerActivity : ThemedActivity() {
         loadApps()
     }
 
-    private var sysApps = DataStore.configurationStore.getBoolean("apps_show_system", true)
+    private var sysApps = DataStore.configurationStore.getBoolean("apps_show_system", false)
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.per_app_proxy_menu, menu)

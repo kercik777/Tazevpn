@@ -59,7 +59,6 @@ import tkm.vitamin.vpn.ktx.runOnDefaultDispatcher
 import tkm.vitamin.vpn.ui.MessageStore
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.database.RouteManager
-import tkm.vitamin.vpn.utils.AppShortcuts
 import tkm.vitamin.vpn.utils.PlatformNotifications
 import tkm.vitamin.vpn.utils.Theme
 import tkm.vitamin.vpn.utils.WifiStateAccess
@@ -269,7 +268,6 @@ class MainActivity : ThemedActivity(),
             firstStart.start()
             if (intent?.getBooleanExtra(PlatformNotifications.EXTRA_WIFI_PERMISSION, false) == true) wifiFlow.run()
         }
-        runOnDefaultDispatcher { AppShortcuts.publish(applicationContext) }
 
         if (isPreview && DataStore.previewHintDismissedVersion != BuildConfig.VERSION_NAME) {
             MobileAlertDialogBuilder(this)
@@ -695,11 +693,33 @@ class MainActivity : ThemedActivity(),
     fun toggleService() {
         if (DataStore.serviceState == BaseService.State.Stopping || modeSwitch.pendingMode != null) return
         if (!canConnect()) return
-        if (DataStore.serviceState.canStop) SagerNet.stopService() else {
+        if (DataStore.serviceState.canStop) {
+            SagerNet.stopService()
+            return
+        }
+        lifecycleScope.launch {
+            // The first launch dials while the subscription is still being fetched: there is no server to dial yet,
+            // and a failed dial looks like a broken VPN. Say so and leave the list to fill.
+            val servers = withContext(Dispatchers.IO) { serversInCurrentGroup() }
+            if (servers == 0L) {
+                MobileAlertDialogBuilder(this@MainActivity)
+                    .setTitle(R.string.connect_no_servers_title)
+                    .setMessage(R.string.connect_no_servers_sum)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                return@launch
+            }
             tkm.vitamin.vpn.ui.test.TestSessionClient.stop()
             startFromUi()
         }
     }
+
+    /** The profiles of the group on screen; a group with none has nothing to connect to. -1 when it cannot be read. */
+    private fun serversInCurrentGroup(): Long = runCatching {
+        tkm.vitamin.vpn.database.SagerDatabase.proxyDao.countByGroup(
+            tkm.vitamin.vpn.database.GroupRepo.currentId()
+        )
+    }.getOrDefault(-1L)
 
     /** A start needs a valid key and a clock the app can trust. */
     private fun canConnect(): Boolean {

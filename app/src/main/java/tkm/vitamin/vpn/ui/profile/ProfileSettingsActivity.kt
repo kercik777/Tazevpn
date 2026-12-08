@@ -14,9 +14,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.LayoutRes
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.pm.ShortcutInfoCompat
-import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.ViewCompat
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
@@ -26,8 +23,6 @@ import tkm.vitamin.vpn.widget.AlertDialogFragment
 import tkm.vitamin.vpn.widget.Empty
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.Key
-import tkm.vitamin.vpn.utils.ShortcutAuthorization
-import tkm.vitamin.vpn.QuickToggleShortcut
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.database.DataStore
@@ -333,11 +328,6 @@ abstract class ProfileSettingsActivity<T : Outbound>(
                 && SagerDatabase.groupDao.allGroups().count { !it.isSubscription } > 1 // have other basic group
             ) isVisible = true
         }
-        menu.findItem(R.id.action_create_shortcut)?.apply {
-            if (Build.VERSION.SDK_INT >= 26 && DataStore.editingId != 0L) {
-                isVisible = true // not new profile
-            }
-        }
         menu.findItem(R.id.action_edit_raw_json)?.isVisible = supportsRawJson
         return true
     }
@@ -442,25 +432,6 @@ abstract class ProfileSettingsActivity<T : Outbound>(
             R.id.action_edit_raw_json -> {
                 activity?.openRawJsonEditor()
                 true
-            }
-
-            R.id.action_create_shortcut -> {
-                val activity = requireActivity() as ProfileSettingsActivity<*>
-                val ent = activity.proxyEntity!!
-                val shortcut = ShortcutInfoCompat.Builder(activity, "shortcut-profile-${ent.id}")
-                    .setShortLabel(ent.displayName())
-                    .setLongLabel(ent.displayName())
-                    .setIcon(
-                        IconCompat.createWithResource(
-                            activity, R.drawable.ic_qu_shadowsocks_launcher
-                        )
-                    ).setIntent(Intent(
-                        context, QuickToggleShortcut::class.java
-                    ).apply {
-                        action = Intent.ACTION_MAIN
-                        putExtra("profile", ent.id)
-                    }.let { ShortcutAuthorization.sign(activity, it) }).build()
-                ShortcutManagerCompat.requestPinShortcut(activity, shortcut, null)
             }
 
             R.id.action_move -> {

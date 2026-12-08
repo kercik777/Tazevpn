@@ -1564,6 +1564,8 @@
     <string name="vpn_other_ping">The ping would run through the other VPN and show its delay, not this server\'s. Turn it off in the VPN settings, or measure anyway.</string>
     <string name="vpn_other_open">Open VPN settings</string>
     <string name="vpn_other_continue">Measure anyway</string>
+    <string name="connect_no_servers_title">No servers yet</string>
+    <string name="connect_no_servers_sum">The subscription is still being fetched, so there is nothing to connect to yet. The list fills in a moment - connect once a server is shown.</string>
     <string name="warp_api_hosts">Registration domains</string>
     <string name="warp_api_hosts_message">One domain per line. They are tried in order and the first one that accepts the registration is used. Leave empty to use %s.</string>
     <string name="warp_api_tls_fragment_title">TLS fragmentation for WARP registration</string>

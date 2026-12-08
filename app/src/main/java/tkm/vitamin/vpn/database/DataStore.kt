@@ -101,9 +101,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var allowAppsBypassVpn by configurationStore.boolean("allowAppsBypassVpn")
     var meteredNetwork by configurationStore.boolean(Key.METERED_NETWORK)
     var allowBypass by configurationStore.boolean(Key.ALLOW_BYPASS)
-    var proxyApps by configurationStore.boolean(Key.PROXY_APPS)
+    // On by default with the app list of DefaultAppSelection: the tunnel carries everything except the apps that
+    // break through a foreign address, and "bypass" is what makes that list a list of exceptions.
+    var proxyApps by configurationStore.boolean(Key.PROXY_APPS) { true }
     var bypass by configurationStore.boolean(Key.BYPASS_MODE) { true }
-    var individual by configurationStore.string(Key.INDIVIDUAL)
+    var individual by configurationStore.string(Key.INDIVIDUAL) {
+        tkm.vitamin.vpn.defaults.DefaultAppSelection.BYPASS_APPS
+    }
     /** The VPN hands the mixed inbound to apps as the system HTTP proxy (only without inbound_auth). */
     var appendHttpProxy by configurationStore.boolean(Key.APPEND_HTTP_PROXY)
     var httpProxyBypass by configurationStore.string(Key.HTTP_PROXY_BYPASS) { "" }

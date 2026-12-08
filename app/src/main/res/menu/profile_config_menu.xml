@@ -19,10 +19,6 @@
         android:title="@string/edit_as_json"
         android:visible="false" />
     <item
-        android:id="@+id/action_create_shortcut"
-        android:title="@string/create_shortcut"
-        android:visible="false" />
-    <item
         android:id="@+id/action_move"
         android:title="@string/move"
         android:visible="false" />

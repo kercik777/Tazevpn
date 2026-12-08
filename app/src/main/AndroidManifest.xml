@@ -350,32 +350,9 @@
             android:name="tkm.vitamin.vpn.ui.route.RuleSetPickerActivity"
             android:configChanges="uiMode" />
         <activity
-            android:name=".QuickToggleShortcut"
+            android:name="tkm.vitamin.vpn.appwidget.WidgetToggleActivity"
             android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/quick_toggle"
-            android:launchMode="singleTask"
-            android:process=":bg"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.CREATE_SHORTCUT" />
-            </intent-filter>
-        </activity>
-        <activity
-            android:name="tkm.vitamin.vpn.ui.QuickEnableShortcut"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/quick_enable"
-            android:launchMode="singleTask"
-            android:process=":bg"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <activity
-            android:name="tkm.vitamin.vpn.ui.QuickDisableShortcut"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/quick_disable"
+            android:exported="false"
             android:launchMode="singleTask"
             android:process=":bg"
             android:taskAffinity=""

@@ -2,7 +2,6 @@ package tkm.vitamin.vpn.ui
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.ShortcutManager
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -41,7 +40,6 @@ class ScannerActivity : ThemedActivity(),
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (Build.VERSION.SDK_INT >= 25) getSystemService<ShortcutManager>()!!.reportShortcutUsed("scan")
         binding = LayoutScannerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.ivFlashlight.applyInsetMargin(bottom = true, horizontal = true)

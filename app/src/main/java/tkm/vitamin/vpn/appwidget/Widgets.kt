@@ -12,8 +12,6 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.preference.PreferenceDataStore
 import tkm.vitamin.vpn.Key
-import tkm.vitamin.vpn.utils.ShortcutAuthorization
-import tkm.vitamin.vpn.QuickToggleShortcut
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.bg.BaseService
 import tkm.vitamin.vpn.database.DataStore
@@ -206,10 +204,8 @@ object Widgets {
     // An activity start is allowed from a widget tap and binds, starts (asking for VPN consent) or stops.
     private fun togglePendingIntent(context: Context) = PendingIntent.getActivity(
         context, 0,
-        Intent(context, QuickToggleShortcut::class.java)
-            .setAction(Intent.ACTION_MAIN)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .let { ShortcutAuthorization.sign(context, it) },
+        Intent(context, WidgetToggleActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
