@@ -131,16 +131,42 @@ func (e *Endpoint) dialCarrier(ctx context.Context, useHTTP2 bool) (masquetransp
 		// A silently dropped UDP path would otherwise hold back the HTTP/2 fallback for the whole handshake timeout.
 		timeout = http3FallbackTimeout
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	if useHTTP2 {
 		tlsConfig, err := tls.NewClient(e.ctx, e.logger, e.serverName, tlsOptions)
 		if err != nil {
 			return nil, err
 		}
-		e.logger.Debug("dial ", carrierName(true), " at ", e.http2Addr)
-		return masquetransport.DialHTTP2(ctx, e.loopContext, e.outboundDialer, e.http2Addr, tlsConfig, e.h2Transport)
+		// The TCP service lives on its own anycast address, but an edge that serves it elsewhere is not worth
+		// giving up on: both are tried inside the one timeout, half of it each.
+		addresses := []M.Socksaddr{e.http2Addr}
+		if e.http2Addr.String() != e.serverAddr.String() {
+			addresses = append(addresses, e.serverAddr)
+		}
+		attemptTimeout := timeout
+		if len(addresses) > 1 {
+			attemptTimeout = timeout / 2
+		}
+		var lastErr error
+		for _, address := range addresses {
+			attemptCtx, cancelAttempt := context.WithTimeout(ctx, attemptTimeout)
+			e.logger.Debug("dial ", carrierName(true), " at ", address)
+			conn, err := masquetransport.DialHTTP2(attemptCtx, e.loopContext, e.outboundDialer, address, tlsConfig, e.h2Transport)
+			cancelAttempt()
+			if err == nil {
+				return conn, nil
+			}
+			lastErr = err
+			if ctx.Err() != nil {
+				break
+			}
+		}
+		if lastErr == nil {
+			lastErr = ctx.Err()
+		}
+		return nil, lastErr
 	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	tlsConfig, err := tls.NewSTDClient(e.ctx, e.logger, e.serverName, tlsOptions)
 	if err != nil {
 		return nil, err

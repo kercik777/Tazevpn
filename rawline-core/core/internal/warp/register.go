@@ -153,8 +153,22 @@ func enrollMASQUE(ctx context.Context, apiClient *client, apiHost string, regist
 	}
 	identity.PrivateKey = base64.StdEncoding.EncodeToString(privateKeyDER)
 	identity.PeerPublicKey = peerPublicKey
-	identity.Endpoint = masqueConnectEndpoint(enrolled.Config.Peers[0].Endpoint.V4, enrolled.Config.Peers[0].Endpoint.Host)
+	// The mask of a MASQUE config carries no address of its own now and then, so the device the same account was
+	// registered as before the switch to `masque` is asked as well: it is the one the API gave a WARP address to.
+	identity.Endpoint = masqueConnectEndpoint(deviceEndpoints(enrolled, registered)...)
 	return nil
+}
+
+// deviceEndpoints lists the endpoint addresses a response hands out, V4 first: the literal address the tunnel dials.
+func deviceEndpoints(devices ...*device) []string {
+	var candidates []string
+	for _, device := range devices {
+		if device == nil || len(device.Config.Peers) == 0 {
+			continue
+		}
+		candidates = append(candidates, device.Config.Peers[0].Endpoint.V4, device.Config.Peers[0].Endpoint.Host)
+	}
+	return candidates
 }
 
 // masqueConnectEndpoint is the address usque dials for MASQUE: the one the API hands out for this device, with the
