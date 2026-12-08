@@ -324,7 +324,11 @@ object SettingsRegistry {
     // ------------------------------------------------------------------------------------------------ warp
 
     @JvmField val ENABLE_WARP = bool("enable_warp", false)
-    @JvmField val WARP_MODE = oneOf("warp_mode", "wireguard", WARP_MODES)
+    /**
+     * MASQUE by default: it is the transport that needs no server of its own and survives a network that drops
+     * WireGuard's UDP port. WireGuard and AmneziaWG stay one tap away in the row's own menu.
+     */
+    @JvmField val WARP_MODE = oneOf("warp_mode", "masque", WARP_MODES)
     @JvmField val WARP_EP = string("warp_ep", "")
     @JvmField val WARP_PRIVATE_KEY = string("warp_private_key", "")
     @JvmField val WARP_PUBLIC_KEY = string("warp_public_key", "")
