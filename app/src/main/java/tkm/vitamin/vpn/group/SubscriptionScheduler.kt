@@ -87,11 +87,6 @@ object SubscriptionScheduler {
         return if (seconds <= 0L) null else (seconds / 60L).toInt()
     }
 
-    private const val MAX_SERVER_INTERVAL_MINUTES = 7 * 24 * 60
-
-    /** The worker wakes at the shortest period in use; each run refreshes only the subscriptions that are due. */
-    private fun shortestInterval(): Int = GroupRepo.all().mapNotNull(::intervalOf).minOrNull() ?: 0
-
     /** The period has passed: the update starts when it is over and not a second earlier. */
     private fun due(group: tkm.vitamin.vpn.database.ProxyGroup, interval: Int, now: Long) =
         now - group.subLastUpdate >= interval * 60L
@@ -112,7 +107,7 @@ object SubscriptionScheduler {
         // subscription cannot make itself refresh every hour behind the user's back. The group's own period comes
         // before the common one - both the background poll and the watch while connected read this single number.
         val own = options.autoUpdateMinutes.takeIf { it >= MIN_INTERVAL_MINUTES } ?: options.updateInterval
-        if (own > 0) return maxOf(own, MIN_INTERVAL_MINUTES).toLong() * 60_L
+        if (own > 0) return maxOf(own, MIN_INTERVAL_MINUTES).toLong() * 60L
         return global * 60L
     }
 
