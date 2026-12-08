@@ -265,6 +265,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          # Written here as well: on a branch other than the default one the action is read-only by default, so a
+          # run on this branch never saved its Gradle home and every build downloaded Kotlin and the plugins again.
+          cache-read-only: false
+          cache-cleanup: on-success
 
       - name: Signing key
         shell: bash
@@ -319,6 +323,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          # Written here as well: on a branch other than the default one the action is read-only by default, so a
+          # run on this branch never saved its Gradle home and every build downloaded Kotlin and the plugins again.
+          cache-read-only: false
+          cache-cleanup: on-success
 
       - name: Signing key
         shell: bash
