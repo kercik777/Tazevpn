@@ -39,6 +39,9 @@ object WarpDiagnostics {
         lines.add("addresses: ${addresses.joinToString(", ").ifEmpty { "-" }}")
         if (masque) {
             lines.add("sni: ${DataStore.warpMasqueSni}")
+            // Which half of the handshake decides the certificate: a name check, or the key the API returned.
+            val byName = "cloudflareclient.com" in DataStore.warpMasqueSni
+            lines.add("verify: ${if (byName) "system CA, by name" else "pinned key from the API"}")
             lines.add("http: ${httpMode(DataStore.warpMasqueHttpMode)}")
         } else {
             lines.add("reserved: ${DataStore.warpReserved.size} byte(s)")

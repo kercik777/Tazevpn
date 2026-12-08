@@ -50,10 +50,11 @@ object WarpHop {
             masque.server = host
             masque.serverPort = port
             masque.private_key = settings.warpMasquePrivateKey
-            // The key the API returns is the one on the MASQUE service certificate. Dialled under another name the
-            // edge presents a CDN certificate instead, so pinning there only breaks the handshake; the name's
-            // own CA chain is what verifies it then.
-            if (settings.warpMasqueSni.isNotEmpty() && "masque" in settings.warpMasqueSni) {
+            // The edge is the MASQUE service itself: dialled under any name it still presents that service's own
+            // certificate (masque.cloudflareclient.com), so a CDN name can never match by host name. What the API
+            // hands out is that certificate's key, and pinning it is how Usque verifies the same connection. Only
+            // a cloudflareclient.com name can be checked by name instead, and then the pin has to stay off.
+            if (settings.warpMasqueSni.isNotEmpty() && "cloudflareclient.com" !in settings.warpMasqueSni) {
                 masque.peer_public_key = settings.warpMasquePeerPublicKey
             }
             masque.address = settings.warpMasqueIfcAddrs.toMutableList()

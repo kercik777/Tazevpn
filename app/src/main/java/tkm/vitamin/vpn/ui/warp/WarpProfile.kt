@@ -149,8 +149,8 @@ object WarpProfile {
         masque.server = host
         masque.serverPort = port
         masque.private_key = DataStore.warpMasquePrivateKey
-        // Same rule as WarpHop: the registered key only matches the MASQUE service certificate.
-        if (DataStore.warpMasqueSni.isNotEmpty() && "masque" in DataStore.warpMasqueSni) {
+        // Same rule as WarpHop: a CDN name is verified by the key the API returned, a cloudflareclient.com one by name.
+        if (DataStore.warpMasqueSni.isNotEmpty() && "cloudflareclient.com" !in DataStore.warpMasqueSni) {
             masque.peer_public_key = DataStore.warpMasquePeerPublicKey
         }
         masque.address = DataStore.warpMasqueIfcAddrs.toMutableList()
