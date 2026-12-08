@@ -63,6 +63,8 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         showMode(mode.value)
         mode.setOnPreferenceChangeListener { _, newValue ->
             showMode(newValue as String)
+            // The row in the list is built for the active mode; with its identity at hand it switches over at once.
+            lifecycleScope.launch { WarpProfile.create(GroupRepo.currentId()) }
             reloadIfEnabled()
             true
         }
@@ -155,9 +157,9 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             setText(SettingsRegistry.WARP_EP, identity.endpoint)
             setText(SettingsRegistry.WARP_IFC_ADDRS, addresses)
             setText(SettingsRegistry.WARP_RESERVED, identity.reserved.joinToString("\n"))
-            // The WARP server in the list follows the identity the generator just wrote (WarpProfile).
-            lifecycleScope.launch { WarpProfile.create(GroupRepo.currentId()) }
         }
+        // The WARP server in the list follows the identity the generator just wrote, whichever mode it is (WarpProfile).
+        lifecycleScope.launch { WarpProfile.create(GroupRepo.currentId()) }
         reloadIfEnabled()
     }
 

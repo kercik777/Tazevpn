@@ -37,6 +37,7 @@ import tkm.vitamin.vpn.group.SubscriptionRenamer
 import tkm.vitamin.vpn.ktx.confirmAction
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
+import tkm.vitamin.vpn.ui.warp.WarpClient
 import tkm.vitamin.vpn.ui.warp.WarpProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,9 +49,6 @@ import tkm.vitamin.vpn.group.SubscriptionLinks
 
 /** Marks the state cell standing in a removed mode switch's place. */
 private const val SWITCH_CELL = "switchCell"
-
-/** Per process: the WARP server a user deleted by hand stays deleted until the next launch (WarpProfile). */
-private var deletedWarpRow = false
 
 /** Mobile dashboard backed by the existing Room repositories and subscription queue. */
 class MobileHomeFragment : ToolbarFragment() {
@@ -813,7 +811,7 @@ class MobileHomeFragment : ToolbarFragment() {
      * WARP server the user removed stays removed until the next launch, which builds it again.
      */
     private suspend fun ensureWarpServer() {
-        if(warpRequested || deletedWarpRow) return
+        if(warpRequested) return
         val subscription=withContext(Dispatchers.IO) { GroupRepo.get(GroupRepo.currentId())?.isSubscription == true }
         if(!subscription) return
         warpRequested=true
@@ -1474,7 +1472,13 @@ class MobileHomeFragment : ToolbarFragment() {
                         }
                     })
                 }
+                // Where the WARP server stands while it is missing: the row that brings it back.
+                var warpRowAdded = !(group.isSubscription && WarpProfile.id()==0L)
                 for ((profileIndex,profile) in visibleProfiles.withIndex()) {
+                    if(!warpRowAdded && profile.type!="autoselector") {
+                        warpRowAdded=true
+                        rows.addView(warpGenerateRow(group),LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
+                    }
                     // Give input and animation callbacks a turn even when a page contains complex rows.
                     if(previousStructure!=null && profileIndex>0 && profileIndex%12==0) kotlinx.coroutines.delay(1)
                     val row = LinearLayout(requireContext()).apply {
@@ -1555,6 +1559,10 @@ class MobileHomeFragment : ToolbarFragment() {
                         if(activeProfileDrag?.draggedId==profile.id) swipe.visibility=View.INVISIBLE
                         rows.addView(swipe, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
                     }
+                }
+                if(!warpRowAdded) {
+                    warpRowAdded=true
+                    rows.addView(warpGenerateRow(group),LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
                 }
                 if(!signature.collapsed && profiles.size>MobileProfilePaging.PAGE_SIZE) {
                     val paging=LinearLayout(requireContext()).apply { gravity=Gravity.CENTER_VERTICAL }
@@ -2115,12 +2123,33 @@ class MobileHomeFragment : ToolbarFragment() {
      */
     private fun warpMenu(anchor: View, profile: ProxyEntity, group: ProxyGroup) {
         val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
+        popup.menu.add(R.string.qmobile_ping).setOnMenuItemClickListener {
+            testMenu(longArrayOf(profile.id),profile.displayName(),group.id);true
+        }
         popup.menu.add(R.string.warp_regenerate).setOnMenuItemClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 val done=withContext(Dispatchers.IO) { WarpProfile.regenerate(profile.groupId) }
                 if(!done) snackbar(R.string.warp_identity_failed).show() else refresh()
             }
             true
+        }
+        // WireGuard needs UDP 2408, which a network can drop; MASQUE rides on HTTP/3 with an HTTP/2 fallback over
+        // TCP, the way Usque works. The mode is the same setting the WARP hop of the routing uses.
+        val mode=popup.menu.addSubMenu(R.string.warp_mode)
+        for (value in SettingsRegistry.WARP_MODES) {
+            mode.add(WarpClient.modeName(value)).apply {
+                isCheckable=true;isChecked=DataStore.warpMode==value
+                setOnMenuItemClickListener {
+                    if(DataStore.warpMode!=value) {
+                        DataStore.warpMode=value
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            val done=withContext(Dispatchers.IO) { WarpProfile.regenerate(profile.groupId) }
+                            if(!done) snackbar(R.string.warp_identity_failed).show() else refresh()
+                        }
+                    }
+                    true
+                }
+            }
         }
         popup.menu.add(R.string.edit).setOnMenuItemClickListener {
             startActivity(profile.profileSettingsIntent(requireContext(),group.isSubscription));true
@@ -2130,7 +2159,6 @@ class MobileHomeFragment : ToolbarFragment() {
             context.confirmAction(
                 context.resources.getQuantityString(R.plurals.confirm_remove_profiles,1,1),
                 profile.displayName(),R.string.delete) {
-                deletedWarpRow=true
                 viewLifecycleOwner.lifecycleScope.launch {
                     withContext(Dispatchers.IO) { WarpProfile.remove() }
                     refresh()
@@ -2139,6 +2167,35 @@ class MobileHomeFragment : ToolbarFragment() {
             true
         }
         popup.show()
+    }
+    /**
+     * The row standing where the WARP server would be while the list has none (deleted, or its registration never
+     * finished): tapping it registers the identity and puts the row back.
+     */
+    private fun warpGenerateRow(group: ProxyGroup): View {
+        val row=LinearLayout(requireContext()).apply {
+            orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
+            background=tile();minimumHeight=dp(48);isFocusable=true
+            setPadding(dp(10),0,dp(10),0)
+            setOnClickListener {
+                WarpProfile.generate(viewLifecycleOwner,requireContext(),group.id)
+                refresh()
+            }
+        }
+        row.addView(ImageView(requireContext()).apply {
+            setImageResource(R.drawable.ic_mobile_globe);imageTintList=android.content.res.ColorStateList.valueOf(muted)
+            setPadding(dp(5),dp(5),dp(5),dp(5));contentDescription=null
+        },LinearLayout.LayoutParams(dp(28),dp(28)).apply { marginStart=0 })
+        val labels=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(5),dp(6),dp(5)) }
+        labels.addView(text(getString(R.string.warp_row_generate),15f).apply {
+            setTypeface(typeface,Typeface.BOLD);includeFontPadding=false;setPadding(0,0,0,dp(2))
+            maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+        })
+        labels.addView(text(getString(R.string.warp_row_generate_sum),12f,muted).apply {
+            includeFontPadding=false;setPadding(0,0,0,0);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+        })
+        row.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
+        return row
     }
     private fun addMenu(anchor: View) {
         val popup = androidx.appcompat.widget.PopupMenu(requireContext(), anchor)
