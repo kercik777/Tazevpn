@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <PreferenceCategory app:title="@string/cag_route_profiles">
         <Preference
             app:icon="@drawable/ic_maps_directions"
@@ -64,7 +65,7 @@
             app:title="@string/warp_settings" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/apps">
-        <SwitchPreference app:icon="@drawable/ic_navigation_apps" app:key="proxyApps" app:title="@string/proxied_apps" app:summary="@string/proxied_apps_summary" />
+        <SwitchPreference android:defaultValue="true" app:icon="@drawable/ic_navigation_apps" app:key="proxyApps" app:title="@string/proxied_apps" app:summary="@string/proxied_apps_summary" />
         <Preference app:icon="@drawable/ic_navigation_apps" app:key="routingApplications" app:title="@string/apps" app:widgetLayout="@layout/qmobile_preference_arrow" />
     </PreferenceCategory>
     <Preference app:fragment="tkm.vitamin.vpn.ui.settings.XrayGeoSettingsFragment"

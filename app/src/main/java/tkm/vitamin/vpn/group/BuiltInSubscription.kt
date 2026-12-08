@@ -45,6 +45,8 @@ object BuiltInSubscription {
     private const val KEY_LAST_REFRESH = "builtin_last_refresh"
     /** Set once the shipped selector defaults were applied to a selector made by an earlier version. */
     private const val KEY_SELECTOR_DEFAULTS = "builtin_selector_defaults_v2"
+    /** Set once a selector made before the per-connection default was switched to it. */
+    private const val KEY_SELECTOR_BALANCE_MODE = "builtin_selector_balance_mode_v1"
 
     private fun linksSignature(): String = SubscriptionLinks.current().joinToString("\n")
 
@@ -119,6 +121,7 @@ object BuiltInSubscription {
         } else {
             val selectorId = ensureAutoSelector(id)
             applySelectorDefaults(selectorId)
+            applySelectorBalanceMode(selectorId)
             selectFirstProfile(id, selectorId)
         }
         // Vitamin 1, 2, 3...: a list stored before the renaming, or one an interrupted update left behind, is named here.
@@ -145,6 +148,7 @@ object BuiltInSubscription {
             // After the import, never before it: the import must not meet a selector it did not load.
             val selectorId = ensureAutoSelector(id)
             applySelectorDefaults(selectorId)
+            applySelectorBalanceMode(selectorId)
             selectFirstProfile(id, selectorId)
             failedState.value = !hasServers(id)
             return updated
@@ -244,6 +248,23 @@ object BuiltInSubscription {
             if (changed) AutoSelectorProfiles.save(selectorId, selector)
         }
         store.putBoolean(KEY_SELECTOR_DEFAULTS, true)
+    }
+
+    /**
+     * The balancer spreads per connection now: "rotate on a timer" pins whole sessions to one server, which is the
+     * opposite of what the switch beside it promises. A selector made by an earlier version has "rotate" stored, and a
+     * stored value never picks a new default up by itself, so it is switched once. From then on the mode is the user's.
+     */
+    private suspend fun applySelectorBalanceMode(selectorId: Long) = withContext(Dispatchers.IO) {
+        val store = DataStore.profileCacheStore
+        if (store.getBoolean(KEY_SELECTOR_BALANCE_MODE, false)) return@withContext
+        val selector = AutoSelectorProfiles.load(selectorId)
+        if (selector != null && selector.balanceMode != "connection") {
+            selector.balanceMode = "connection"
+            AutoSelectorProfiles.save(selectorId, selector)
+            Logs.i("[Subscription] the auto selector now spreads per connection")
+        }
+        store.putBoolean(KEY_SELECTOR_BALANCE_MODE, true)
     }
 
     /** Once the subscription has servers, the auto selector is the one to connect with unless another is selected. */

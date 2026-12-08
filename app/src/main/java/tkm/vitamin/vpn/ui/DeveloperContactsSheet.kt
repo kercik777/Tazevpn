@@ -1,13 +1,12 @@
 package tkm.vitamin.vpn.ui
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -15,9 +14,12 @@ import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.config.DeveloperContacts
 
 /**
- * The developer's contacts as tiles, two to a row: the activation screen shows them under "где взять ключ", and
- * [show] puts the same grid in a dialog ("Связаться с разработчиком" in About and in the home screen's group menu), so
- * a user who already has a key can always write.
+ * The developer's contacts as plain tiles, two to a row: the activation screen shows them under "где взять ключ", and
+ * [show] puts the same grid in a dialog ("Связаться с разработчиком" in the settings and in About), so a user who
+ * already has a key can always write.
+ *
+ * A tile is its name and nothing else. Icons were tried and dropped: the messengers' marks at this size are either a
+ * coloured blur or a hand-drawn likeness that is plainly not the real one, and a word reads better than both.
  */
 object DeveloperContactsSheet {
 
@@ -31,10 +33,15 @@ object DeveloperContactsSheet {
         entries.chunked(2).forEach { pair ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             pair.forEachIndexed { index, entry ->
+                val tile = tile(context, entry)
                 row.addView(
-                    tile(context, entry),
+                    tile,
                     LinearLayout.LayoutParams(0, dp(context, 46), 1f).apply { if (index == 0) marginEnd = dp(context, 8) },
                 )
+                // A lone tile on the last row keeps the width of the pair instead of stretching across it.
+                if (pair.size == 1) {
+                    row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(context, 8) })
+                }
             }
             grid.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                 if (grid.childCount > 0) topMargin = dp(context, 8)
@@ -43,49 +50,25 @@ object DeveloperContactsSheet {
         return grid
     }
 
-    private fun tile(context: Context, entry: DeveloperContacts.Entry): View {
-        val tile = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor(MobilePalette.well)
-                cornerRadius = dp(context, 16).toFloat()
-            }
-            setPadding(dp(context, 10), dp(context, 6), dp(context, 10), dp(context, 6))
-            isClickable = true
-            setOnClickListener {
-                if (!DeveloperContacts.open(context, entry)) {
-                    Toast.makeText(context, R.string.action_export_err, Toast.LENGTH_SHORT).show()
-                }
+    private fun tile(context: Context, entry: DeveloperContacts.Entry): View = TextView(context).apply {
+        text = context.getString(entry.nameRes)
+        setTextColor(MobilePalette.text)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        setPadding(dp(context, 10), 0, dp(context, 10), 0)
+        background = GradientDrawable().apply {
+            setColor(MobilePalette.well)
+            cornerRadius = dp(context, 16).toFloat()
+        }
+        isClickable = true
+        setOnClickListener {
+            if (!DeveloperContacts.open(context, entry)) {
+                Toast.makeText(context, R.string.action_export_err, Toast.LENGTH_SHORT).show()
             }
         }
-        val icon = ImageView(context).apply {
-            setImageResource(entry.iconRes)
-            if (!entry.coloredIcon) setColorFilter(Color.WHITE)
-            if (entry.coloredIcon) {
-                background = null
-            } else {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(entry.color)
-                }
-                setPadding(dp(context, 7), dp(context, 7), dp(context, 7), dp(context, 7))
-            }
-        }
-        tile.addView(icon, LinearLayout.LayoutParams(dp(context, 30), dp(context, 30)))
-        tile.addView(
-            TextView(context).apply {
-                text = context.getString(entry.nameRes)
-                setTextColor(MobilePalette.text)
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(dp(context, 8), 0, 0, 0)
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            },
-            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
-        )
-        return tile
     }
 
     /** The dialog: the same tiles, for a user who is already activated. */
@@ -102,7 +85,7 @@ object DeveloperContactsSheet {
                 TextView(context).apply {
                     text = context.getString(R.string.contact_developer_hint)
                     setTextColor(MobilePalette.muted)
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 },
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
             )

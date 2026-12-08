@@ -229,6 +229,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     internal const val TUN_PROTECTION_MODES_MIGRATED = "tun_protection_modes_v1_migrated"
     private const val KEY_FIRST_CONNECT_NOTICE = "first_connect_notice_shown"
+    private const val PER_APP_DEFAULTS_MIGRATED = "per_app_defaults_v1_migrated"
 
     fun migrateTunProtectionModes() {
         if (configurationStore.getBoolean(TUN_PROTECTION_MODES_MIGRATED, false)) return
@@ -238,6 +239,21 @@ object DataStore : OnPreferenceDataStoreChangeListener {
             SettingsRegistry.BLOCK_UNOWNED_TUN_STRICT.key to SettingsRegistry.BLOCK_UNOWNED_TUN_STRICT.encode(false),
             TUN_PROTECTION_MODES_MIGRATED to "true",
         ))
+    }
+
+    /**
+     * Per-app mode, on and set to "all but the selected": the pair a fresh install has had since the defaults moved,
+     * and the pair an install that predates them never picks up — it stored "off" the first time a screen looked at
+     * the switch, and a stored value beats a default forever. Written once; the switch and the mode are the user's
+     * from then on. The list itself is not touched here: it already falls back to DefaultAppSelection unless edited.
+     */
+    fun migratePerAppDefaults() {
+        if (configurationStore.getBoolean(PER_APP_DEFAULTS_MIGRATED, false)) return
+        if (!configurationStore.getBoolean(Key.PROXY_APPS, false)) {
+            configurationStore.putBoolean(Key.PROXY_APPS, true)
+            configurationStore.putBoolean(Key.BYPASS_MODE, true)
+        }
+        configurationStore.putBoolean(PER_APP_DEFAULTS_MIGRATED, true)
     }
 
     var blockQuic by SettingsRegistry.BLOCK_QUIC

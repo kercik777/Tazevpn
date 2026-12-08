@@ -11,7 +11,7 @@ import tkm.vitamin.vpn.R
  * entered, and "Связаться с разработчиком" (About, and the group menu on the home screen) shows the same tiles at any
  * time after it. An empty value hides its tile, so the app builds fine with none of them set.
  *
- * Change a line, rebuild, and every screen follows: no other file names these links. docs/CONTACTS.md is the same
+ * Change a line, rebuild, and every screen follows: no other file names these links. docs/contacts.md is the same
  * explanation for whoever edits them next.
  */
 object DeveloperContacts {
@@ -29,23 +29,17 @@ object DeveloperContacts {
     const val EMAIL = "vitaminvpn999@gmail.com"
 
     /**
-     * One way to reach the developer. [coloredIcon] marks a brand glyph drawn in its own colors instead of a white
-     * silhouette on [color], which is what the tile usually paints behind it.
+     * One way to reach the developer: its name and its link. No icons — at the size a tile gives them the messengers'
+     * marks are either unreadable or, drawn small by hand, plainly not the real ones, and a name says more.
      */
-    class Entry(
-        @JvmField val nameRes: Int,
-        @JvmField val link: String,
-        @JvmField val iconRes: Int,
-        @JvmField val color: Int,
-        @JvmField val coloredIcon: Boolean = false,
-    )
+    class Entry(@JvmField val nameRes: Int, @JvmField val link: String)
 
     /** The tiles in the order they are shown; an entry with a blank link is dropped. */
     fun entries(): List<Entry> = listOf(
-        Entry(R.string.activation_telegram, TELEGRAM_URL, R.drawable.ic_activation_telegram, 0xFF2AABEE.toInt()),
-        Entry(R.string.activation_imo, IMO_URL, R.drawable.ic_activation_imo, 0xFF2F6FD0.toInt()),
-        Entry(R.string.activation_whatsapp, WHATSAPP_URL, R.drawable.ic_activation_whatsapp, 0xFF25D366.toInt()),
-        Entry(R.string.activation_email, EMAIL, R.drawable.ic_activation_email, 0xFFEA4335.toInt()),
+        Entry(R.string.activation_telegram, TELEGRAM_URL),
+        Entry(R.string.activation_imo, IMO_URL),
+        Entry(R.string.activation_whatsapp, WHATSAPP_URL),
+        Entry(R.string.activation_email, EMAIL),
     ).filter { it.link.isNotBlank() }
 
     /** Opens what the tile names; false when the device has no app for it. */

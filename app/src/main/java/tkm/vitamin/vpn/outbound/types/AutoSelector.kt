@@ -64,8 +64,8 @@ class AutoSelector : Outbound("autoselector") {
 
     @JvmField var balance: Boolean = true
 
-    /** "rotate" or "connection". */
-    @JvmField var balanceMode: String = "rotate"
+    /** "rotate" or "connection": per connection spreads the traffic widest, and is what a new selector starts on. */
+    @JvmField var balanceMode: String = "connection"
     @JvmField var balanceIntervalSec: Int = 30
 
     /** "latency", or "priority": the members of the first tier while any of them works, the next tier only after. */
@@ -163,7 +163,7 @@ class AutoSelector : Outbound("autoselector") {
         if (obj.contains("dial_retries")) dialRetries = intOr(obj["dial_retries"], 2)
         if (obj.contains("interrupt_on_switch")) interruptOnSwitch = boolOr(obj["interrupt_on_switch"], true)
         if (obj.contains("balance")) balance = boolOr(obj["balance"], true)
-        if (obj.contains("balance_mode")) balanceMode = obj["balance_mode"] as? String ?: "rotate"
+        if (obj.contains("balance_mode")) balanceMode = obj["balance_mode"] as? String ?: "connection"
         if (obj.contains("balance_interval_sec")) balanceIntervalSec = intOr(obj["balance_interval_sec"], 30)
         if (obj.contains("strategy")) strategy = obj["strategy"] as? String ?: "latency"
         if (obj.contains("tiers")) tiers = obj.array("tiers").filterIsInstance<JsonObject>()

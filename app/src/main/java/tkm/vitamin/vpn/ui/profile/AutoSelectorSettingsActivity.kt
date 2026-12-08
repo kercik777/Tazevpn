@@ -114,7 +114,7 @@ class AutoSelectorSettingsActivity : BindingSettingsActivity<AutoSelector>() {
     private var pinnedId = -1L
     private var advancedExpanded = false
     private var balanceOn = false
-    private var balanceMode = "rotate"
+    private var balanceMode = "connection"
     private var planJob: Job? = null
     private var fragment: PreferenceFragmentCompat? = null
 
