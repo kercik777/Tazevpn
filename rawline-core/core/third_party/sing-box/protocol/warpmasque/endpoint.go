@@ -37,6 +37,9 @@ import (
 const (
 	defaultMTU               = 1280
 	defaultServerPort        = 443
+	// Usque dials HTTP/3 at the endpoint the API hands out and HTTP/2 at this address, which is the one Cloudflare
+	// serves MASQUE over TCP on: the two are not interchangeable, and the API address answers no QUIC at all.
+	defaultHTTP2Server = "162.159.198.2"
 	defaultKeepAlivePeriod   = 30 * time.Second
 	defaultInitialPacketSize = 1242
 	// Worst case per IP packet: short header with a 20-byte connection ID and a 4-byte packet number (25), AEAD tag
@@ -66,6 +69,7 @@ type Endpoint struct {
 	outboundDialer  N.Dialer
 	serverName      string
 	serverAddr      M.Socksaddr
+	http2Addr       M.Socksaddr
 	tlsOptions      option.OutboundTLSOptions
 	privateKey      *ecdsa.PrivateKey
 	privateKeyPEM   string
@@ -209,6 +213,12 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	if serverAddr.Port == 0 {
 		serverAddr.Port = defaultServerPort
 	}
+	// A WARP endpoint (the one with `peer_public_key`) gets the HTTP/2 carrier its own address, the way usque
+	// connects: the API's endpoint is the QUIC one and the TCP service lives at another anycast address.
+	http2Addr := serverAddr
+	if options.PeerPublicKey != "" {
+		http2Addr = M.ParseSocksaddrHostPort(defaultHTTP2Server, defaultServerPort)
+	}
 	udpTimeout := C.UDPTimeout
 	if options.UDPTimeout != 0 {
 		udpTimeout = time.Duration(options.UDPTimeout)
@@ -225,6 +235,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		outboundDialer:  outboundDialer,
 		serverName:      options.Server,
 		serverAddr:      serverAddr,
+		http2Addr:       http2Addr,
 		tlsOptions:      tlsOptions,
 		privateKey:      privateKey,
 		privateKeyPEM:   privateKeyPEM,

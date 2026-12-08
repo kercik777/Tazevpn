@@ -138,7 +138,8 @@ func (e *Endpoint) dialCarrier(ctx context.Context, useHTTP2 bool) (masquetransp
 		if err != nil {
 			return nil, err
 		}
-		return masquetransport.DialHTTP2(ctx, e.loopContext, e.outboundDialer, e.serverAddr, tlsConfig, e.h2Transport)
+		e.logger.Debug("dial ", carrierName(true), " at ", e.http2Addr)
+		return masquetransport.DialHTTP2(ctx, e.loopContext, e.outboundDialer, e.http2Addr, tlsConfig, e.h2Transport)
 	}
 	tlsConfig, err := tls.NewSTDClient(e.ctx, e.logger, e.serverName, tlsOptions)
 	if err != nil {
@@ -152,6 +153,9 @@ func (e *Endpoint) dialCarrier(ctx context.Context, useHTTP2 bool) (masquetransp
 	if err != nil {
 		return nil, err
 	}
+	// The local address is the one thing a silent network never tells: no packet leaves the socket when the port
+	// was never allocated, and every packet leaves when it was.
+	e.logger.Debug("dial ", carrierName(false), " at ", serverAddr, " from ", packetConn.LocalAddr())
 	return masquetransport.DialHTTP3(ctx, packetConn, serverAddr, stdConfig, e.quicConfig)
 }
 

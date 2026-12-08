@@ -9,7 +9,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	E "github.com/sagernet/sing/common/exceptions"
@@ -151,8 +153,30 @@ func enrollMASQUE(ctx context.Context, apiClient *client, apiHost string, regist
 	}
 	identity.PrivateKey = base64.StdEncoding.EncodeToString(privateKeyDER)
 	identity.PeerPublicKey = peerPublicKey
-	identity.Endpoint = masqueEndpoint
+	identity.Endpoint = masqueConnectEndpoint(enrolled.Config.Peers[0].Endpoint.V4, enrolled.Config.Peers[0].Endpoint.Host)
 	return nil
+}
+
+// masqueConnectEndpoint is the address usque dials for MASQUE: the one the API hands out for this device, with the
+// port the API leaves at zero replaced by 443. The hardcoded address stays as the last resort, since it is the one
+// Cloudflare serves MASQUE over TCP on and answers no QUIC at all.
+func masqueConnectEndpoint(candidates ...string) string {
+	for _, candidate := range candidates {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "" {
+			continue
+		}
+		if separator := strings.LastIndex(candidate, ":"); separator > 0 && !strings.Contains(candidate[separator:], "]") {
+			candidate = candidate[:separator]
+		}
+		// A name would have to be resolved before the tunnel is up, and the app's DNS is not there yet: only the
+		// literal address the API hands out is of use here.
+		if net.ParseIP(strings.Trim(candidate, "[]")) == nil {
+			continue
+		}
+		return net.JoinHostPort(strings.Trim(candidate, "[]"), "443")
+	}
+	return masqueEndpoint
 }
 
 func fillCommon(response *device, identity *Identity) error {
