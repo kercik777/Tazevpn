@@ -1,12 +1,11 @@
-// Plugin markers are fetched from the same mirrors first: the Gradle Plugin Portal proxies Maven Central, so the
-// 429 of a rate-limited runner reaches it just as well (see repositories.gradle.kts).
+// Plugin markers come from the authoritative repositories only. A mirror of Maven Central is right for the
+// dependencies themselves (repositories.gradle.kts), but a plugin that a mirror serves differently — or with an
+// index of its own that lags — fails the whole configuration, and the plugin portal is not rate-limited the way
+// the shared runner addresses of Maven Central are.
 pluginManagement {
     repositories {
-        maven(url = "https://maven.aliyun.com/repository/gradle-plugin")
-        gradlePluginPortal()
         google()
-        maven(url = "https://maven.aliyun.com/repository/central")
-        maven(url = "https://repo.huaweicloud.com/repository/maven/")
+        gradlePluginPortal()
         mavenCentral()
     }
 }
