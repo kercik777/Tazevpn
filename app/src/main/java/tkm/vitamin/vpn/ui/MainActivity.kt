@@ -700,7 +700,9 @@ class MainActivity : ThemedActivity(),
         lifecycleScope.launch {
             // The first launch dials while the subscription is still being fetched: there is no server to dial yet,
             // and a failed dial looks like a broken VPN. Say so and leave the list to fill.
-            val servers = withContext(Dispatchers.IO) { serversInCurrentGroup() }
+            // A group with no profiles at all, and nothing selected from before: there is nothing to dial.
+            val servers = if (DataStore.selectedProxy != -1L) -1L
+                else withContext(Dispatchers.IO) { serversInCurrentGroup() }
             if (servers == 0L) {
                 MobileAlertDialogBuilder(this@MainActivity)
                     .setTitle(R.string.connect_no_servers_title)
