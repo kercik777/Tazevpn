@@ -145,6 +145,13 @@ class HttpGetOptions(
     @JvmField val tlsVersion: SubTlsVersion = SubTlsVersion.AUTO,
     /** http2: false speaks HTTP/1.1 only. */
     @JvmField val http2: Boolean = true,
+    /**
+     * 0 = no cap: how long the answer's headers are waited for before the call is dropped. A blocked host does not
+     * answer at all, and the socket timeouts alone let one request sit on its routes and retries for tens of seconds
+     * (the user's logs: forty-one seconds for one subscription link). The body keeps the socket timeouts, so a large
+     * list on a slow link is not cut.
+     */
+    @JvmField val headersTimeoutSeconds: Int = 0,
 )
 
 /** HTTPResponse: [error] is empty on success; [data] also holds the body of an HTTP error status. */
@@ -157,6 +164,30 @@ class HttpGetResponse(@JvmField val data: ByteArray, private val headers: Header
 }
 
 private const val MAX_REDIRECTS = 20
+
+/** The answer's headers within [seconds], or an error: the call is cancelled when the deadline passes. */
+private fun executeWithDeadline(call: okhttp3.Call, seconds: Int): Response {
+    if (seconds <= 0) return call.execute()
+    val executor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "http-headers").apply { isDaemon = true }
+    }
+    val future = executor.submit<Response> { call.execute() }
+    return try {
+        future.get(seconds.toLong(), TimeUnit.SECONDS)
+    } catch (e: java.util.concurrent.TimeoutException) {
+        call.cancel()
+        throw IOException("no answer in $seconds s")
+    } catch (e: InterruptedException) {
+        // The caller went away: the call goes with it instead of holding the socket on its own thread.
+        call.cancel()
+        throw e
+    } catch (e: java.util.concurrent.ExecutionException) {
+        // The call's own failure, as if it had run on this thread.
+        throw e.cause ?: e
+    } finally {
+        executor.shutdown()
+    }
+}
 
 /**
  * NetworkRequestHelper::HttpGet (HTTPRequestHelper.cpp:25-91): 10 s connect/inactivity timeouts, redirects followed
@@ -228,7 +259,7 @@ fun httpGet(url: String, options: HttpGetOptions = HttpGetOptions()): HttpGetRes
             val request = Request.Builder().url(target).headers(requestHeaders)
                 .apply { authorization?.let { header("Authorization", it) } }
                 .build()
-            val response = client.newCall(request).execute()
+            val response = executeWithDeadline(client.newCall(request), options.headersTimeoutSeconds)
             if (response.isRedirect) {
                 val location = response.header("Location")?.let { target.resolve(it) }
                 if (location != null) {

@@ -220,7 +220,10 @@ object SubscriptionLinks {
 
     /** The provider's own address: the way the list is meant to be fetched. */
     private fun direct(url: String): String? = runCatching {
+        // The whole call is capped: a few hundred bytes cannot need more, and a blocked host would otherwise sit on the
+        // socket timeouts of its routes for half a minute before the fallback below could even start.
         val client = appHttpClient(viaProxy = serviceConnected(), timeoutSeconds = TIMEOUT_SECONDS)
+            .newBuilder().callTimeout(TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS).build()
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) {
                 Logs.w("[Subscription] the provider answered HTTP ${response.code}")

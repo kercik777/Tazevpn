@@ -32,6 +32,8 @@ import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.outbound.json.JsonObject
 import tkm.vitamin.vpn.validation.vplural
 import tkm.vitamin.vpn.validation.vtr
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -104,30 +106,46 @@ internal object SubscriptionRefresh {
         // One subscription, many links, and one of them can be down on its own: a host that does not resolve while
         // another VPN holds the DNS (the log of a user), a panel that is being restarted. The update of the whole
         // subscription is not worth losing over the first link of the list.
-        var fetched = fetchAndParse(group, url, surface, notifyErrors)
-        // One subscription, many links: the servers of the app's other links join the list of the one it is known by,
-        // and a server the same in two of them enters once. A link that failed is left out of the merge — it was just
-        // reported, and asking a dead host again only makes the update longer.
-        val merged = when {
-            !builtIn -> null
-            fetched != null -> mergedServers(group, url, fetched.result.outbounds)
-            else -> {
-                // The link the group is known by is dead, and the others are fetched side by side anyway: their first
-                // answer stands in for it, so the update costs one round of requests and not one per link in turn.
-                val others = mergedServers(group, url, emptyList(), ownAnswered = false)
-                val stand = others.answered.firstOrNull()
-                if (stand == null) {
-                    null
-                } else {
+        //
+        // The link the group is known by is asked for at the same time as the others, not before them: a hostile
+        // network gives every link its own wait, and one round of waits instead of two is the difference between a
+        // quarter of a minute and half of it (a user's log: forty-one seconds for four links asked in turn).
+        var fetched: Fetched? = null
+        var merged: MergedSources? = null
+        if (!builtIn) {
+            fetched = fetchAndParse(group, url, surface, notifyErrors)
+        } else {
+            val own = CompletableDeferred<OwnAnswer>()
+            coroutineScope {
+                val ownTask = async(Dispatchers.IO) {
+                    var answer: Fetched? = null
+                    try {
+                        answer = fetchAndParse(group, url, surface, notifyErrors)
+                        answer
+                    } finally {
+                        // The merge waits for this and nothing else of the link: it is finished by now either way.
+                        own.complete(OwnAnswer(answer?.result?.outbounds.orEmpty(), answer != null))
+                    }
+                }
+                val mergeTask = async(Dispatchers.IO) { mergedServers(group, url, own) }
+                fetched = ownTask.await()
+                merged = mergeTask.await()
+            }
+            if (fetched == null) {
+                // The link the group is known by is dead, and the others have answered by now: their first answer
+                // stands in for it, so the update costs one extra request and not one per link in turn.
+                val stand = merged?.answered?.firstOrNull()
+                if (stand != null) {
                     fetched = fetchAndParse(group, stand, Surface.Log, notifyErrors = false, alternate = true)
                     if (fetched != null) {
                         Logs.w("${group.name}: ${SubscriptionLinks.labelOf(url)} did not answer, the update continues on ${SubscriptionLinks.labelOf(stand)}")
                     }
-                    others
                 }
             }
         }
-        val (info, result, routing, commands, apps) = fetched ?: return
+        // A local val: the variable above is written inside the block and cannot be read as non-null by the compiler.
+        val current = fetched ?: return
+        val (info, result, routing, commands, apps) = current
         val parsed = merged?.servers ?: result.outbounds
         // Android-only (#53): filtered servers never enter the sink, so the diff deletes the ones already stored.
         val servers = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
@@ -316,11 +334,12 @@ internal object SubscriptionRefresh {
         )
     }
 
-    /**
-     * The servers of the links the app's subscription is made of, with [own] (the link the group is known by) leading
-     * and every server the same in two links taken once. A link that cannot be reached logs why and adds nothing: the
-     * ones that answered are what the screen shows until the next update.
-     */
+    /** What the link the group is known by answered, read while the other links of the list are being asked. */
+    private class OwnAnswer(
+        @JvmField val servers: List<Outbound>,
+        @JvmField val answered: Boolean,
+    )
+
     /** Servers of a built-in subscription's links and one line about them: who answered, and how many came in twice. */
     private class MergedSources(
         @JvmField val servers: List<Outbound>,
@@ -342,25 +361,22 @@ internal object SubscriptionRefresh {
         @JvmField val error: String?,
     )
 
+    /**
+     * The servers of the links the app's subscription is made of, with the link the group is known by leading and
+     * every server the same in two links taken once. A link that cannot be reached logs why and adds nothing: the ones
+     * that answered are what the screen shows until the next update.
+     */
     private suspend fun mergedServers(
         group: ProxyGroup,
         own: String,
-        ownServers: List<Outbound>,
-        ownAnswered: Boolean = true,
+        ownAnswer: Deferred<OwnAnswer>,
     ): MergedSources {
         val links = SubscriptionLinks.current()
             .filter { it.isNotEmpty() && it != own }
-        if (links.isEmpty()) return MergedSources(ownServers, "")
-        val seen = HashSet<String>(ownServers.size * 2)
-        val merged = ArrayList<Outbound>(ownServers.size * 2)
-        fun take(outbound: Outbound): Boolean {
-            val key = runCatching { outbound.exportToJson().toCompact() }.getOrNull()
-                ?: outbound.displayTypeAndName()
-            if (!seen.add(key)) return false
-            merged.add(outbound)
-            return true
+        if (links.isEmpty()) {
+            val answer = ownAnswer.await()
+            return MergedSources(answer.servers, "")
         }
-        ownServers.forEach(::take)
         // The links are fetched side by side: with a long list the round trips alone made the update look frozen.
         // The merge runs in the list's order afterwards, so the numbering does not depend on which answer came first.
         val gate = Semaphore(LINK_FETCH_CONCURRENCY)
@@ -394,13 +410,25 @@ internal object SubscriptionRefresh {
                 }
             }.awaitAll()
         }
+        // The server list of the link the group is known by leads, and it has answered by now.
+        val known = ownAnswer.await()
+        val seen = HashSet<String>(known.servers.size * 2)
+        val merged = ArrayList<Outbound>(known.servers.size * 2)
+        fun take(outbound: Outbound): Boolean {
+            val key = runCatching { outbound.exportToJson().toCompact() }.getOrNull()
+                ?: outbound.displayTypeAndName()
+            if (!seen.add(key)) return false
+            merged.add(outbound)
+            return true
+        }
+        known.servers.forEach(::take)
         var repeats = 0
         for (answer in answered) {
             for (outbound in answer.servers.orEmpty()) if (!take(outbound)) repeats++
         }
         val total = links.size + 1
         val failures = answered.filter { it.servers == null }
-        val answeredCount = total - failures.size - if (ownAnswered) 0 else 1
+        val answeredCount = total - failures.size - if (known.answered) 0 else 1
         val text = StringBuilder()
         text.append(str(R.string.subs_sources_summary, total, answeredCount, merged.size, repeats))
         for (answer in answered) {

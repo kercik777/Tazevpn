@@ -170,6 +170,9 @@ object SubscriptionFetch {
                 headers = listOf("Accept" to "*/*") + identity.headers(),
                 maxBytes = MAX_BYTES,
                 timeoutSeconds = identity.timeoutSeconds,
+                // A host that answers nothing must not hold the update on its route retries: the headers are waited
+                // for one timeout, and the translator is asked next.
+                headersTimeoutSeconds = identity.timeoutSeconds,
                 allowInsecure = identity.allowInsecureRequests,
                 tlsVersion = identity.tlsVersion,
                 http2 = identity.httpVersion != SubHttpVersion.HTTP11,

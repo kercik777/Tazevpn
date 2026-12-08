@@ -74,6 +74,9 @@ object SubscriptionQueue {
     private val queue = ArrayDeque<Job>()
     private val pending = HashSet<Long>()
     private var pendingBatch = 0
+
+    /** Groups whose refusal was already logged: the poll, the app start and a tap ask for one update at the same time. */
+    private val announcePending = HashSet<Long>()
     private var draining = false
     private var runningGid = -1L
 
@@ -137,13 +140,17 @@ object SubscriptionQueue {
 
     /** RefreshGroup with the Surface its problems go to (GroupUpdater.cpp). */
     internal fun refreshGroup(gid: Long, surface: SubscriptionRefresh.Surface, foreground: Boolean) {
+        var announce = false
         val queued = synchronized(lock) {
-            if (gid in pending) return@synchronized false
+            if (gid in pending) {
+                announce = announcePending.add(gid)
+                return@synchronized false
+            }
             pending.add(gid)
             enqueueLocked(Job(gid, batch = false, foreground) { SubscriptionRefresh.refresh(gid, surface, foreground) })
             true
         }
-        if (!queued) Logs.i(app.getString(R.string.subs_already_queued, groupLabel(gid)))
+        if (announce) Logs.i(app.getString(R.string.subs_already_queued, groupLabel(gid)))
     }
 
     /**
@@ -366,6 +373,7 @@ object SubscriptionQueue {
                         pending.remove(job.gid)
                         stateLocked(job.gid, STATE_IDLE)
                     }
+                    announcePending.remove(job.gid)
                     if (job.batch) pendingBatch--
                 }
                 outstanding.update { it - 1 }
