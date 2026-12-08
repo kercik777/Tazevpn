@@ -221,24 +221,32 @@ object YandexTranslate {
             .protocols(listOf(Protocol.HTTP_1_1))
             .build()
 
+    /** One opening of the translator's page at a time: the links of a subscription are asked side by side. */
+    private val warmLock = Any()
+
     /** The page that sets the translator's session cookies; asked for once, when the app has none. */
     private fun warmUp(timeoutSeconds: Long) {
         if (warmedUp || stored().isNotEmpty()) return
-        warmedUp = true
-        runCatching {
-            val request = Request.Builder()
-                .url(HOME_URL)
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
-                .header("Upgrade-Insecure-Requests", "1")
-                .build()
-            yandexClient(timeoutSeconds).newCall(request).execute().use { response ->
-                val setCookies = response.headers.values("Set-Cookie")
-                if (setCookies.isNotEmpty()) saveCookies(setCookies.joinToString("; ") { it.substringBefore(';') })
-                Logs.i("[Subscription] Yandex opened its page: HTTP ${response.code}, ${setCookies.size} cookies")
-            }
-        }.onFailure { Logs.w("[Subscription] Yandex did not open its page", it) }
+        // A request that starts without the cookies of the session is refused and drops them for the others too, so the
+        // callers wait for the one that opens it instead of racing it.
+        synchronized(warmLock) {
+            if (warmedUp || stored().isNotEmpty()) return
+            warmedUp = true
+            runCatching {
+                val request = Request.Builder()
+                    .url(HOME_URL)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
+                    .header("Upgrade-Insecure-Requests", "1")
+                    .build()
+                yandexClient(timeoutSeconds).newCall(request).execute().use { response ->
+                    val setCookies = response.headers.values("Set-Cookie")
+                    if (setCookies.isNotEmpty()) saveCookies(setCookies.joinToString("; ") { it.substringBefore(';') })
+                    Logs.i("[Subscription] Yandex opened its page: HTTP ${response.code}, ${setCookies.size} cookies")
+                }
+            }.onFailure { Logs.w("[Subscription] Yandex did not open its page", it) }
+        }
     }
 
     /**
