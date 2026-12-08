@@ -1,0 +1,97 @@
+package tkm.vitamin.vpn.ui.warp
+
+import android.content.Context
+import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.bg.proto.CoreConfigs
+import tkm.vitamin.vpn.database.DataStore
+import tkm.vitamin.vpn.ktx.Logs
+import tkm.vitamin.vpn.ktx.readableMessage
+import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+
+/**
+ * What the WARP row is made of and what the app can make of it, in one place: the transport of the active warp_mode,
+ * its endpoint, whether the name resolves and the port answers, and the first thing the config generator says about
+ * the profile (`skipped` names the reason a profile never reaches the core). A row that connects but carries nothing
+ * is diagnosed here instead of in guesses.
+ */
+object WarpDiagnostics {
+
+    /** Milliseconds a socket probe may spend before its port counts as unreachable. */
+    private const val PROBE_TIMEOUT_MS = 4000
+
+    /** The report as the dialog shows it; every line also goes to the log, so an exported log carries it too. */
+    suspend fun report(profileId: Long): String = withContext(Dispatchers.IO) {
+        val masque = DataStore.warpMode == WarpClient.TUNNEL_MASQUE
+        val endpoint = if (masque) DataStore.warpMasqueEp else DataStore.warpEp
+        val addresses = if (masque) DataStore.warpMasqueIfcAddrs else DataStore.warpIfcAddrs
+        val lines = ArrayList<String>()
+        lines.add("mode: ${DataStore.warpMode}")
+        lines.add("endpoint: ${endpoint.ifEmpty { "-" }}")
+        lines.add("addresses: ${addresses.joinToString(", ").ifEmpty { "-" }}")
+        if (masque) {
+            lines.add("sni: ${DataStore.warpMasqueSni}")
+            lines.add("http: ${httpMode(DataStore.warpMasqueHttpMode)}")
+        } else {
+            lines.add("reserved: ${DataStore.warpReserved.size} byte(s)")
+        }
+        lines.addAll(probe(endpoint))
+        lines.add(config(profileId))
+        lines.forEach { Logs.i("WARP check: $it") }
+        lines.joinToString("\n")
+    }
+
+    fun show(context: Context, text: String) {
+        MobileAlertDialogBuilder(context)
+            .setTitle(R.string.warp_diagnostics)
+            .setMessage(text)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    /** The endpoint name as the system resolver sees it, then a TCP connect, which only MASQUE can use. */
+    private fun probe(endpoint: String): List<String> {
+        val separator = endpoint.lastIndexOf(':')
+        if (separator <= 0) return listOf("probe: the endpoint has no port")
+        var host = endpoint.substring(0, separator)
+        if (host.startsWith('[') && host.endsWith(']')) host = host.substring(1, host.length - 1)
+        val port = endpoint.substring(separator + 1).toIntOrNull() ?: return listOf("probe: the endpoint has no port")
+        val resolved = try {
+            InetAddress.getAllByName(host)
+        } catch (e: Exception) {
+            return listOf("dns: ${e.readableMessage}")
+        }
+        val lines = ArrayList<String>()
+        lines.add("dns: ${resolved.joinToString(", ") { it.hostAddress.orEmpty() }}")
+        val tcp = try {
+            Socket().use { it.connect(InetSocketAddress(resolved.first(), port), PROBE_TIMEOUT_MS) }
+            "tcp $port: open"
+        } catch (e: Exception) {
+            "tcp $port: ${e.readableMessage}"
+        }
+        lines.add(tcp)
+        lines.add("(WireGuard speaks UDP; TCP says nothing about it. MASQUE tries HTTP/3, then HTTP/2 over TCP.)")
+        return lines
+    }
+
+    /** What the config generator makes of the profile, including the reason it skips it, if it does. */
+    private fun config(profileId: Long): String = try {
+        val built = CoreConfigs.buildTest(listOf(profileId))
+        when {
+            !built.ok -> "config: ${built.error}"
+            else -> "config: ok" + (built.skipped[profileId]?.let { ", skipped: $it" } ?: "")
+        }
+    } catch (e: Exception) {
+        "config: ${e.readableMessage}"
+    }
+
+    private fun httpMode(mode: Int) = when (mode) {
+        1 -> "HTTP/3 only"
+        2 -> "HTTP/2"
+        else -> "HTTP/3, falling back to HTTP/2"
+    }
+}

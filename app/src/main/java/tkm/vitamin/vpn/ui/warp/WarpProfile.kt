@@ -104,7 +104,7 @@ object WarpProfile {
     /** The WireGuard profile of the stored identity; null while a field is missing. */
     private fun wireGuard(): WireGuard? {
         if (!generated()) return null
-        val endpoint = splitEndpoint(DataStore.warpEp) ?: return null
+        val endpoint = WarpHop.splitEndpoint(DataStore.warpEp, 2408)
         val wireGuard = WireGuard()
         wireGuard.name = NAME
         wireGuard.server = endpoint.first
@@ -352,16 +352,5 @@ object WarpProfile {
                 busy = false
             }
         }
-    }
-
-    /** "host:port" or "[v6]:port" as the profile keeps it; null without a port. */
-    private fun splitEndpoint(endpoint: String): Pair<String, Int>? {
-        val separator = endpoint.lastIndexOf(':')
-        if (separator <= 0) return null
-        var host = endpoint.substring(0, separator)
-        if (host.startsWith('[') && host.endsWith(']')) host = host.substring(1, host.length - 1)
-        if (host.isEmpty()) return null
-        val port = endpoint.substring(separator + 1).toIntOrNull() ?: return null
-        return host to port
     }
 }

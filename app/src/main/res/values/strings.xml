@@ -1553,6 +1553,7 @@
     <string name="warp_generate_success">Success!</string>
     <string name="warp_regenerate">Generate WARP again</string>
     <string name="warp_row_generate">Generate WARP</string>
+    <string name="warp_diagnostics">WARP diagnostics</string>
     <string name="warp_row_generate_sum">Puts the app\'s own WARP server back into the list</string>
     <string name="warp_generate_failed">Failed to generate WARP config</string>
     <string name="warp_api_hosts">Registration domains</string>

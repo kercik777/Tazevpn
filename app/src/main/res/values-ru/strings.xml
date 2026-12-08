@@ -1392,6 +1392,7 @@
     <string name="warp_generate_success">Успешно!</string>
     <string name="warp_regenerate">Сгенерировать WARP заново</string>
     <string name="warp_row_generate">Сгенерировать WARP</string>
+    <string name="warp_diagnostics">Диагностика WARP</string>
     <string name="warp_row_generate_sum">Вернёт собственный сервер WARP в список</string>
     <string name="warp_generate_sum">Получает новую конфигурацию выбранного режима из API Cloudflare</string>
     <string name="warp_http3_fallback">HTTP/3 (с откатом на HTTP/2)</string>

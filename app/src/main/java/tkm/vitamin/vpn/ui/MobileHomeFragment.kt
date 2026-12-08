@@ -38,6 +38,7 @@ import tkm.vitamin.vpn.ktx.confirmAction
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
 import tkm.vitamin.vpn.ui.warp.WarpClient
+import tkm.vitamin.vpn.ui.warp.WarpDiagnostics
 import tkm.vitamin.vpn.ui.warp.WarpProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -2125,6 +2126,13 @@ class MobileHomeFragment : ToolbarFragment() {
         val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
         popup.menu.add(R.string.qmobile_ping).setOnMenuItemClickListener {
             testMenu(longArrayOf(profile.id),profile.displayName(),group.id);true
+        }
+        popup.menu.add(R.string.warp_diagnostics).setOnMenuItemClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val report=WarpDiagnostics.report(profile.id)
+                WarpDiagnostics.show(requireContext(),report)
+            }
+            true
         }
         popup.menu.add(R.string.warp_regenerate).setOnMenuItemClickListener {
             viewLifecycleOwner.lifecycleScope.launch {

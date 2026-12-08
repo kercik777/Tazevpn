@@ -107,7 +107,12 @@ func fillWireGuard(registered *device, wgKey Key, identity *Identity) error {
 	}
 	identity.PrivateKey = wgKey.String()
 	identity.PeerPublicKey = registered.Config.Peers[0].PublicKey
-	identity.Endpoint = registered.Config.Peers[0].Endpoint.Host
+	// The literal address the API hands out, the way usque connects: a name would have to be resolved before the
+	// tunnel is up, and the app's DNS is not there yet at that moment.
+	identity.Endpoint = registered.Config.Peers[0].Endpoint.V4
+	if identity.Endpoint == "" {
+		identity.Endpoint = registered.Config.Peers[0].Endpoint.Host
+	}
 	if identity.Endpoint == "" {
 		identity.Endpoint = defaultWireGuardEndpoint
 	}
