@@ -6,6 +6,7 @@ import tkm.vitamin.vpn.bg.proto.CoreConfigs
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.readableMessage
+import tkm.vitamin.vpn.outbound.config.WarpHop
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,8 +28,11 @@ object WarpDiagnostics {
     /** The report as the dialog shows it; every line also goes to the log, so an exported log carries it too. */
     suspend fun report(profileId: Long): String = withContext(Dispatchers.IO) {
         val masque = DataStore.warpMode == WarpClient.TUNNEL_MASQUE
-        val endpoint = if (masque) DataStore.warpMasqueEp else DataStore.warpEp
+        val rawEndpoint = if (masque) DataStore.warpMasqueEp else DataStore.warpEp
         val addresses = if (masque) DataStore.warpMasqueIfcAddrs else DataStore.warpIfcAddrs
+        // The profile completes a bare address with its own default port; the probe must see that same endpoint.
+        val (host, port) = WarpHop.splitEndpoint(rawEndpoint, if (masque) 443 else 2408)
+        val endpoint = if (host.isEmpty()) "" else "$host:$port"
         val lines = ArrayList<String>()
         lines.add("mode: ${DataStore.warpMode}")
         lines.add("endpoint: ${endpoint.ifEmpty { "-" }}")
