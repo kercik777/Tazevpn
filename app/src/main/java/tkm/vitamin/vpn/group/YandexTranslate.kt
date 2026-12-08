@@ -76,6 +76,31 @@ object YandexTranslate {
     @Volatile
     private var warmedUp = false
 
+    /** The answer of [available], asked once per run of the app. */
+    @Volatile
+    private var reachable: Boolean? = null
+
+    /** The host the whole fallback goes through: if this one does not resolve, none of it is reachable. */
+    private const val HOST = "translate.yandex.ru"
+
+    /**
+     * Opens the translator's page now, on the calling thread, so the requests that follow share one session instead of
+     * racing each other through the warm-up (only one of them would get the cookies).
+     */
+    fun prepare(timeoutSeconds: Long = 8L) = warmUp(timeoutSeconds)
+
+    /**
+     * Whether this phone can reach Yandex at all. When the resolver is dead - another VPN holding the DNS is what the
+     * user's own log shows - the translator's page is out of reach as much as the subscription is, and the fallback
+     * only spends its timeouts before saying so. A plain name lookup answers that in milliseconds.
+     */
+    fun available(): Boolean {
+        reachable?.let { return it }
+        val ok = runCatching { java.net.InetAddress.getByName(HOST) }.isSuccess
+        reachable = ok
+        return ok
+    }
+
     /** The translator's own page: it is what gives a session its cookies. */
     private const val HOME_URL = "https://translate.yandex.ru/"
 

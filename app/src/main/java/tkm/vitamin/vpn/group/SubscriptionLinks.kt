@@ -2,6 +2,9 @@ package tkm.vitamin.vpn.group
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,7 +49,13 @@ object SubscriptionLinks {
      * One list as it was read; [version] is the number its publisher bumps when the links change, [ids] maps a link
      * to the id its publisher gave it ("sub-1"), which is how the logs name it instead of the address.
      */
-    private class Snapshot(val version: Int, val links: List<String>, val ids: Map<String, String> = emptyMap())
+    private class Snapshot(
+        val version: Int,
+        val links: List<String>,
+        val ids: Map<String, String> = emptyMap(),
+        /** Epoch seconds of the answer this list came in; 0 for a list stored by a build that kept no stamp. */
+        val fetchedAt: Long = 0L,
+    )
 
     private const val FILE_NAME = "subscription-links.json"
     private const val KEY_VERSION = "version"
@@ -57,6 +66,7 @@ object SubscriptionLinks {
     private const val KEY_ID = "id"
     private const val KEY_IDS = "ids"
     private const val KEY_LINKS = "links"
+    private const val KEY_FETCHED_AT = "fetchedAt"
 
     /** The list is a few hundred bytes and the app is starting while it is asked for, so the request is a short one. */
     private const val TIMEOUT_SECONDS = 8L
@@ -81,6 +91,13 @@ object SubscriptionLinks {
     /** The id of every link of the list in effect, so a log line can name a link without writing it down. */
     @Volatile
     private var labelMap: Map<String, String> = emptyMap()
+
+    /**
+     * How long a list is trusted without asking for it again. The document is a few hundred bytes that changes when the
+     * provider adds or reorders a link, and asking for it on every start put a request - and, while another VPN holds
+     * the network, its whole timeout plus the Yandex fallback - in front of the servers the user is waiting for.
+     */
+    private const val FRESH_SECONDS = 6L * 60 * 60
 
     /** Whether the online list was asked for in this run of the app. */
     @Volatile
@@ -140,29 +157,47 @@ object SubscriptionLinks {
     }
 
     /**
-     * Asks the provider for the list - once per run of the app, or on every call with [force] - and returns the links
-     * to use. Only a whole list of a version this build reads replaces the stored one: a request that fails, an answer
-     * that is not a list, and a version from the future all leave the last good list in place. [interactive] lets a
-     * Yandex challenge be put to the user, when the caller is acting on their behalf.
+     * Asks the provider for the list - once per run of the app while the stored one is younger than [FRESH_SECONDS],
+     * or on every call with [force] - and returns the links to use. Only a whole list of a version this build reads
+     * replaces the stored one: a request that fails, an answer that is not a list, and a version from the future all
+     * leave the last good list in place. [interactive] lets a Yandex challenge be put to the user, when the caller is
+     * acting on their behalf.
      */
     suspend fun refresh(force: Boolean = false, interactive: Boolean = false): List<String> {
         return lock.withLock {
-            if (!fetched || force) {
+            if (force || !fetched) {
                 fetched = true
-                val fresh = try {
-                    withContext(Dispatchers.IO) { fetch(interactive) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Whatever went wrong, the app keeps the list it has.
-                    Logs.w("[Subscription] the list could not be fetched: " + redact(e.readableMessage))
-                    null
+                // A list younger than FRESH_SECONDS is used as it is: the update it feeds is worth more than the
+                // confirmation that the document has not changed.
+                if (!force && isFresh()) {
+                    Logs.i("[Subscription] the list is fresh, ${current().size} links")
+                } else {
+                    fetchAndStore(interactive)
                 }
-                if (fresh != null) store(fresh)
-                else Logs.w("[Subscription] the list stays as it was, ${current().size} links")
             }
             current()
         }
+    }
+
+    /** Asks the provider once and keeps what came in; a failure leaves the list the app has. */
+    private suspend fun fetchAndStore(interactive: Boolean) {
+        val fresh = try {
+            withContext(Dispatchers.IO) { fetch(interactive) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Whatever went wrong, the app keeps the list it has.
+            Logs.w("[Subscription] the list could not be fetched: " + redact(e.readableMessage))
+            null
+        }
+        if (fresh != null) store(fresh)
+        else Logs.w("[Subscription] the list stays as it was, ${current().size} links")
+    }
+
+    /** Whether the stored list is young enough to be used without asking for it. */
+    private fun isFresh(): Boolean {
+        val at = snapshot().fetchedAt
+        return at > 0 && System.currentTimeMillis() / 1000 - at < FRESH_SECONDS
     }
 
     /**
@@ -201,8 +236,21 @@ object SubscriptionLinks {
      * for once more; a 429 is waited out once, as ProBela's updater does.
      */
     private suspend fun viaYandex(url: String, interactive: Boolean): Snapshot? {
-        for (lang in LANGUAGES) {
-            var answer = askYandex(url, lang)
+        // No resolver means no Yandex either: the twelve seconds of a warm-up that cannot connect are not worth the log
+        // line they produce.
+        if (!YandexTranslate.available()) {
+            Logs.w("[Subscription] no DNS for Yandex either, the list is not asked through it")
+            return null
+        }
+        // The session first, on one thread: two parallel requests that both reach for the warm-up would leave one of
+        // them without the cookies Yandex wants, and it would come back as a refusal.
+        withContext(Dispatchers.IO) { YandexTranslate.prepare() }
+        // Both languages at once: they are two requests to the same host, and asking them one after the other was half
+        // of the delay when Yandex was slow or unreachable.
+        val answers = coroutineScope {
+            LANGUAGES.map { lang -> async(Dispatchers.IO) { lang to askYandex(url, lang) } }.awaitAll()
+        }
+        for ((lang, answer) in answers) {
             document(answer)?.let {
                 Logs.i("[Subscription] the list came through Yandex ($lang)")
                 return it
@@ -213,23 +261,22 @@ object SubscriptionLinks {
                 } else {
                     Logs.w("[Subscription] Yandex answered without the list ($lang)")
                 }
-                continue
-            }
-            val challenge = answer.captchaUrl ?: YandexTranslate.translateUrl(url, lang)
-            if (!YandexCaptchaSolver.solve(challenge, interactive)) {
-                Logs.w("[Subscription] the Yandex challenge was not passed")
-                return null
-            }
-            answer = askYandex(url, lang)
-            document(answer)?.let {
-                Logs.i("[Subscription] the list came through Yandex after the challenge")
-                return it
-            }
-            if (answer.captcha) {
-                Logs.w("[Subscription] Yandex asks for a challenge again")
-                return null
             }
         }
+        // A challenge is the only thing left worth a browser, and it is asked for in the first language.
+        val lang = LANGUAGES.firstOrNull { l -> answers.any { it.first == l && it.second.captcha } } ?: return null
+        val captcha = answers.first { it.first == lang }.second
+        val challenge = captcha.captchaUrl ?: YandexTranslate.translateUrl(url, lang)
+        if (!YandexCaptchaSolver.solve(challenge, interactive)) {
+            Logs.w("[Subscription] the Yandex challenge was not passed")
+            return null
+        }
+        val answer = askYandex(url, lang)
+        document(answer)?.let {
+            Logs.i("[Subscription] the list came through Yandex after the challenge")
+            return it
+        }
+        if (answer.captcha) Logs.w("[Subscription] Yandex asks for a challenge again")
         return null
     }
 
@@ -286,20 +333,24 @@ object SubscriptionLinks {
 
     /** Keeps [snapshot] when the app does not have it yet. */
     private fun store(snapshot: Snapshot) {
+        val now = System.currentTimeMillis() / 1000
         val known = cached ?: readCache()
         if (known != null && known.version == snapshot.version && known.links == snapshot.links) {
             // The ids of the links come with a newer build of the app, not with a new version of the list: they are
-            // taken then as well, so a list kept before them starts naming its links instead of its hosts.
-            val kept = if (known.ids.isEmpty() && snapshot.ids.isNotEmpty()) snapshot.also { writeCache(it) } else known
+            // taken then as well, so a list kept before them starts naming its links instead of its hosts. The stamp
+            // is renewed either way: the document answered, which is what makes it fresh.
+            val kept = Snapshot(known.version, known.links, if (known.ids.isEmpty()) snapshot.ids else known.ids, now)
+            writeCache(kept)
             cached = kept
             labelMap = kept.ids
-            Logs.i("[Subscription] the list is the one the app has, version ${snapshot.version}")
+            Logs.i("[Subscription] the list is the one the app has, version ${kept.version}")
             return
         }
-        writeCache(snapshot)
-        cached = snapshot
-        labelMap = snapshot.ids
-        Logs.i("[Subscription] ${snapshot.links.size} links, version ${snapshot.version}")
+        val fresh = Snapshot(snapshot.version, snapshot.links, snapshot.ids, now)
+        writeCache(fresh)
+        cached = fresh
+        labelMap = fresh.ids
+        Logs.i("[Subscription] ${fresh.links.size} links, version ${fresh.version}")
     }
 
     /**
@@ -359,12 +410,13 @@ object SubscriptionLinks {
         json.optJSONObject(KEY_IDS)?.let { saved ->
             for (key in saved.keys()) ids[key] = saved.optString(key)
         }
-        Snapshot(json.optInt(KEY_VERSION, 0), links, ids).also { labelMap = it.ids }
+        Snapshot(json.optInt(KEY_VERSION, 0), links, ids, json.optLong(KEY_FETCHED_AT, 0L)).also { labelMap = it.ids }
     }.getOrNull()
 
     private fun writeCache(snapshot: Snapshot) {
         runCatching {
             val json = JSONObject().put(KEY_VERSION, snapshot.version).put(KEY_LINKS, JSONArray(snapshot.links))
+                .put(KEY_FETCHED_AT, snapshot.fetchedAt)
             if (snapshot.ids.isNotEmpty()) json.put(KEY_IDS, JSONObject(snapshot.ids))
             val target = cacheFile()
             val temp = File(target.parentFile, target.name + ".tmp")

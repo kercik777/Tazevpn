@@ -49,12 +49,18 @@ object SubscriptionFetch {
             Result("", SubUserInfo(), app.getString(R.string.provider_crypto_import_error))
         }
         if (result.error != null && !encrypted && SubscriptionCrypto.isHttpUrl(url)) {
-            // The provider's own address does not answer - in Russia it can be the whole of Cloudflare's own - so
-            // the same address is asked for through Yandex Translate, whose network is not the one the app is on.
-            viaYandex(url, name)?.let { answer ->
-                SubscriptionCache.save(url, answer.body)
-                Logs.i("<<<<<<<< " + app.getString(R.string.subs_request_finished, name))
-                return answer
+            if (YandexTranslate.available()) {
+                // The provider's own address does not answer - in Russia it can be the whole of Cloudflare's own - so
+                // the same address is asked for through Yandex Translate, whose network is not the one the app is on.
+                viaYandex(url, name)?.let { answer ->
+                    SubscriptionCache.save(url, answer.body)
+                    Logs.i("<<<<<<<< " + app.getString(R.string.subs_request_finished, name))
+                    return answer
+                }
+            } else {
+                // No DNS at all: the translator's page is out of reach as much as the link is, and its twelve seconds
+                // would be spent to learn that. The cache below still has the last answer the app got.
+                Logs.w("[Subscription] no DNS for Yandex either, the link is not asked through it: $name")
             }
         }
         if (result.error != null) {

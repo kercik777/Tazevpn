@@ -103,24 +103,31 @@ internal object SubscriptionRefresh {
         val builtIn = SubscriptionLinks.isBuiltIn(url)
         // One subscription, many links, and one of them can be down on its own: a host that does not resolve while
         // another VPN holds the DNS (the log of a user), a panel that is being restarted. The update of the whole
-        // subscription is not worth losing over the first link in the list, so when the group's own link fails the
-        // first link that does answer stands in for it: its servers are the seed, and the merge below fetches the rest.
+        // subscription is not worth losing over the first link of the list.
         var fetched = fetchAndParse(group, url, surface, notifyErrors)
-        if (fetched == null && builtIn) {
-            for (link in SubscriptionLinks.current()) {
-                if (link.isBlank() || link == url) continue
-                fetched = fetchAndParse(group, link, Surface.Log, notifyErrors = false, alternate = true)
-                if (fetched != null) {
-                    Logs.w("${group.name}: ${SubscriptionLinks.labelOf(url)} did not answer, the update continues on ${SubscriptionLinks.labelOf(link)}")
-                    break
+        // One subscription, many links: the servers of the app's other links join the list of the one it is known by,
+        // and a server the same in two of them enters once. A link that failed is left out of the merge — it was just
+        // reported, and asking a dead host again only makes the update longer.
+        val merged = when {
+            !builtIn -> null
+            fetched != null -> mergedServers(group, url, fetched.result.outbounds)
+            else -> {
+                // The link the group is known by is dead, and the others are fetched side by side anyway: their first
+                // answer stands in for it, so the update costs one round of requests and not one per link in turn.
+                val others = mergedServers(group, url, emptyList(), ownAnswered = false)
+                val stand = others.answered.firstOrNull()
+                if (stand == null) {
+                    null
+                } else {
+                    fetched = fetchAndParse(group, stand, Surface.Log, notifyErrors = false, alternate = true)
+                    if (fetched != null) {
+                        Logs.w("${group.name}: ${SubscriptionLinks.labelOf(url)} did not answer, the update continues on ${SubscriptionLinks.labelOf(stand)}")
+                    }
+                    others
                 }
             }
         }
         val (info, result, routing, commands, apps) = fetched ?: return
-        // One subscription, many links: the servers of the app's other links join the list of the one it is known by,
-        // and a server the same in two of them enters once. The link that failed is left out of the merge — it was
-        // just reported, and asking a dead host again only makes the update longer.
-        val merged = if (builtIn) mergedServers(group, url, result.outbounds) else null
         val parsed = merged?.servers ?: result.outbounds
         // Android-only (#53): filtered servers never enter the sink, so the diff deletes the ones already stored.
         val servers = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
@@ -319,6 +326,8 @@ internal object SubscriptionRefresh {
         @JvmField val servers: List<Outbound>,
         /** Empty when the subscription is a single link. */
         @JvmField val summary: String,
+        /** The links that answered, in the list's order: the first of them can stand in for a dead own link. */
+        @JvmField val answered: List<String> = emptyList(),
     )
 
     /**
@@ -327,6 +336,7 @@ internal object SubscriptionRefresh {
      * link the way the provider's document does.
      */
     private class LinkAnswer(
+        @JvmField val link: String,
         @JvmField val label: String,
         @JvmField val servers: List<Outbound>?,
         @JvmField val error: String?,
@@ -336,6 +346,7 @@ internal object SubscriptionRefresh {
         group: ProxyGroup,
         own: String,
         ownServers: List<Outbound>,
+        ownAnswered: Boolean = true,
     ): MergedSources {
         val links = SubscriptionLinks.current()
             .filter { it.isNotEmpty() && it != own }
@@ -362,10 +373,10 @@ internal object SubscriptionRefresh {
                         val name = "${group.name} (${SubscriptionLinks.labelOf(link)})"
                         val fetched = runCatching {
                             SubscriptionFetch.fetch(link, name, RequestIdentity.resolve(group))
-                        }.getOrElse { return@withPermit LinkAnswer(SubscriptionLinks.labelOf(link), null, it.readableMessage) }
+                        }.getOrElse { return@withPermit LinkAnswer(link, SubscriptionLinks.labelOf(link), null, it.readableMessage) }
                         if (fetched.error != null) {
                             Logs.w("${group.name}: " + str(R.string.subs_request_error, name, fetched.error))
-                            return@withPermit LinkAnswer(SubscriptionLinks.labelOf(link), null, fetched.error)
+                            return@withPermit LinkAnswer(link, SubscriptionLinks.labelOf(link), null, fetched.error)
                         }
                         val servers = runCatching {
                             val payload = ProviderRouting.subscription(
@@ -376,9 +387,9 @@ internal object SubscriptionRefresh {
                             parse(payload.body).outbounds
                         }.getOrElse {
                             Logs.w("${group.name}: a link of the subscription could not be read", it)
-                            return@withPermit LinkAnswer(SubscriptionLinks.labelOf(link), null, it.readableMessage)
+                            return@withPermit LinkAnswer(link, SubscriptionLinks.labelOf(link), null, it.readableMessage)
                         }
-                        LinkAnswer(SubscriptionLinks.labelOf(link), servers, null)
+                        LinkAnswer(link, SubscriptionLinks.labelOf(link), servers, null)
                     }
                 }
             }.awaitAll()
@@ -389,8 +400,9 @@ internal object SubscriptionRefresh {
         }
         val total = links.size + 1
         val failures = answered.filter { it.servers == null }
+        val answeredCount = total - failures.size - if (ownAnswered) 0 else 1
         val text = StringBuilder()
-        text.append(str(R.string.subs_sources_summary, total, total - failures.size, merged.size, repeats))
+        text.append(str(R.string.subs_sources_summary, total, answeredCount, merged.size, repeats))
         for (answer in answered) {
             val line = if (answer.servers != null) {
                 str(R.string.subs_source_answered, answer.label, answer.servers.size)
@@ -400,7 +412,7 @@ internal object SubscriptionRefresh {
             Logs.i("${group.name}: $line")
             text.append('\n').append(line)
         }
-        return MergedSources(merged, text.toString())
+        return MergedSources(merged, text.toString(), answered.filter { it.servers != null }.map { it.link })
     }
 
     /**
