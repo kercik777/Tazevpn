@@ -9,7 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def patch(core: Path):
     register = core / "internal/warp/register.go"
-    replace_once(register, '\t"net/http"', '\t"net"\n\t"net/http"')
+    # The dial function needs `net`; the source may already import it, and a second copy does not compile.
+    if '\n\t"net"\n' not in register.read_text(encoding="utf-8"):
+        replace_once(register, '\t"net/http"', '\t"net"\n\t"net/http"')
     signature = 'func Register(ctx context.Context, tunnelType string, proxy string, apiHosts []string, fragment TLSFragmentOptions) (*Identity, error) {'
     replace_once(register, signature, signature + '\n\treturn RegisterWithDialer(ctx, tunnelType, proxy, apiHosts, nil, fragment)\n}\n\nfunc RegisterWithDialer(ctx context.Context, tunnelType, proxy string, apiHosts []string, dial func(context.Context, string, string) (net.Conn, error), fragment TLSFragmentOptions) (*Identity, error) {')
     replace_once(register, '\tdefer apiClient.Close()', '\tdefer apiClient.Close()\n\tif dial != nil {\n\t\ttransport := apiClient.httpClient.Transport.(*http.Transport)\n\t\ttransport.Proxy = nil\n\t\ttransport.DialContext = dial\n\t}')
