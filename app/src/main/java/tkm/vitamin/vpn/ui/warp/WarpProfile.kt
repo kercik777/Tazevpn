@@ -3,6 +3,7 @@ package tkm.vitamin.vpn.ui.warp
 import android.content.Context
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
@@ -200,7 +201,7 @@ object WarpProfile {
                         false
                     }
                 }
-                if (!ready) WarpGenerate.confirmTerms(context) { register(owner) }
+                if (!ready) WarpGenerate.confirmTerms(context) { register(owner, context) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -211,8 +212,11 @@ object WarpProfile {
         }
     }
 
-    /** Registers the WireGuard identity off the main thread, then stores the profile; a failure stays in the log. */
-    private fun register(owner: LifecycleOwner) {
+    /**
+     * Registers the WireGuard identity off the main thread, then stores the profile; a failure stays in the log and
+     * says so on the screen, where the list otherwise just stays without the row.
+     */
+    private fun register(owner: LifecycleOwner, context: Context) {
         busy = true
         owner.lifecycleScope.launch {
             try {
@@ -223,6 +227,8 @@ object WarpProfile {
                 throw e
             } catch (e: Exception) {
                 Logs.w(e)
+                android.widget.Toast.makeText(context.applicationContext, R.string.warp_identity_failed,
+                    android.widget.Toast.LENGTH_LONG).show()
             } finally {
                 busy = false
             }

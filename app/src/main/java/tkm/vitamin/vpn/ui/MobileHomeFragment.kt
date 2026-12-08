@@ -37,6 +37,7 @@ import tkm.vitamin.vpn.group.SubscriptionRenamer
 import tkm.vitamin.vpn.ktx.confirmAction
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
@@ -47,6 +48,9 @@ import tkm.vitamin.vpn.group.SubscriptionLinks
 
 /** Marks the state cell standing in a removed mode switch's place. */
 private const val SWITCH_CELL = "switchCell"
+
+/** Per process: the WARP server a user deleted by hand stays deleted until the next launch (WarpProfile). */
+private var deletedWarpRow = false
 
 /** Mobile dashboard backed by the existing Room repositories and subscription queue. */
 class MobileHomeFragment : ToolbarFragment() {
@@ -798,9 +802,23 @@ class MobileHomeFragment : ToolbarFragment() {
         super.onDestroyView()
     }
     private val profileRows=mutableMapOf<Long,View>()
+    /** Whether this screen already asked for the built-in WARP server; the row itself says the rest. */
+    private var warpRequested=false
     private var renderedStructure: List<GroupContent>? = null
     private var pinnedProfileIds=emptySet<Long>()
     private fun ViewGroup.childrenList(): List<View> = (0 until childCount).map { getChildAt(it) }
+    /**
+     * The list of a subscription carries the app's own WARP server (WarpProfile): this screen is that list, so its
+     * first render asks for the row. Once per screen - and once per process after the row was deleted by hand - so a
+     * WARP server the user removed stays removed until the next launch, which builds it again.
+     */
+    private suspend fun ensureWarpServer() {
+        if(warpRequested || deletedWarpRow) return
+        val subscription=withContext(Dispatchers.IO) { GroupRepo.get(GroupRepo.currentId())?.isSubscription == true }
+        if(!subscription) return
+        warpRequested=true
+        WarpProfile.ensure(viewLifecycleOwner, requireContext())
+    }
     fun refresh() {
         val previewGroup=groupDragPreview.previewGroupId
         if (content == null || !isAdded || !isResumed || isHidden || profileTransferPending ||
@@ -813,6 +831,7 @@ class MobileHomeFragment : ToolbarFragment() {
         val previousStructure=renderedStructure
         load = viewLifecycleOwner.lifecycleScope.launch {
             var completed=false
+            ensureWarpServer()
             val nextLatencyViews=latencyViews.toMutableMap()
             val nextProfileRows=profileRows.toMutableMap()
             val nextGroupViews=groupViews.toMutableMap()
@@ -826,7 +845,15 @@ class MobileHomeFragment : ToolbarFragment() {
                 val pinnedServers=pinnedProfiles().also { pinnedProfileIds=it }
                 val groups=GroupRepo.all().sortedBy { if(it.id in pinned) 0 else 1 }.map {
                     // Pinned servers lead their group; the rest keep the group's order.
-                    it to if(it.id==focusedGroup) SagerDatabase.proxyDao.getByGroup(it.id).sortedBy { profile -> if(profile.type=="autoselector") 0 else if(profile.id in pinnedServers) 1 else 2 } else emptyList()
+                    it to if(it.id==focusedGroup) SagerDatabase.proxyDao.getByGroup(it.id).sortedBy { profile ->
+                        // The auto selector leads, the app's own WARP server goes right after it, then the pinned ones.
+                        when {
+                            profile.type=="autoselector" -> 0
+                            WarpProfile.isWarp(profile.id) -> 1
+                            profile.id in pinnedServers -> 2
+                            else -> 3
+                        }
+                    } else emptyList()
                 }.filterNot { (group,profiles) ->
                     false
                 }
@@ -1496,26 +1523,35 @@ class MobileHomeFragment : ToolbarFragment() {
                     if(profile.type=="autoselector") row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_baseline_show_chart_24); imageTintList=android.content.res.ColorStateList.valueOf(muted); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.autosel_stats_title); setOnClickListener { startActivity(AutoSelectorStatusActivity.intent(requireContext(),profile.id)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
                     // Only the auto selector has settings of its own; an ordinary server is not to be edited.
                     if(profile.type=="autoselector") row.addView(ImageView(requireContext()).apply { setImageResource(R.drawable.ic_mobile_settings); setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.qmobile_edit); setOnClickListener { startActivity(profile.profileSettingsIntent(requireContext(),group.isSubscription)) } },LinearLayout.LayoutParams(dp(32),dp(32)))
+                    // The app's own WARP server is managed the same way: a menu of its own, and nothing else.
+                    val warpRow=profile.type!="autoselector" && WarpProfile.isWarp(profile.id)
+                    if(warpRow) row.addView(ImageView(requireContext()).apply {
+                        setImageResource(R.drawable.ic_mobile_more); imageTintList=android.content.res.ColorStateList.valueOf(muted)
+                        setPadding(dp(6),dp(6),dp(6),dp(6)); contentDescription=getString(R.string.qmobile_more)
+                        setOnClickListener { warpMenu(it,profile,group) }
+                    },LinearLayout.LayoutParams(dp(32),dp(32)))
                     if(profile.type=="autoselector") {
                         // Nothing to swipe to on the auto selector: its row is plain.
                         rows.addView(row, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
                     } else {
                         // A server swipes to its latency test and to pinning it above the rest of the group.
                         val pinLabel = if (pinnedServer) R.string.qmobile_unpin else R.string.qmobile_pin
-                        val swipe = MobileSwipeTile(requireContext(), row, { listOf(
-                            iconAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping),Color.rgb(36,171,85)) { openSwipe?.closeActions(); testMenu(longArrayOf(profile.id),profile.displayName(),group.id) },
-                            iconAction(R.drawable.ic_mobile_pin,getString(pinLabel),Color.rgb(124,107,242)) {
+                        val swipe = MobileSwipeTile(requireContext(), row, { buildList<View> {
+                            add(iconAction(R.drawable.ic_mobile_test,getString(R.string.qmobile_ping),Color.rgb(36,171,85)) { openSwipe?.closeActions(); testMenu(longArrayOf(profile.id),profile.displayName(),group.id) })
+                            // A pin moves the WARP server nowhere: it always follows the auto selector.
+                            if(!warpRow) add(iconAction(R.drawable.ic_mobile_pin,getString(pinLabel),Color.rgb(124,107,242)) {
                                 openSwipe?.closeActions()
                                 PinnedServers.toggle(profile.id)
                                 pinnedProfileIds = PinnedServers.ids()
                                 refresh()
-                            }
-                        ) }).apply {
-                            trailingActionCount = 2
+                            })
+                        } }).apply {
+                            trailingActionCount = if(warpRow) 1 else 2
                             autoCloseMs = 3000
                             onOpened={ opened -> openSwipe?.takeIf { it!==opened }?.closeActions(); openSwipe=opened }
                         }
-                        profileDrag.bind(row,swipe,profile.id)
+                        // Nor is it dragged: the stored order never decides where it stands.
+                        if(!warpRow) profileDrag.bind(row,swipe,profile.id)
                         if(activeProfileDrag?.draggedId==profile.id) swipe.visibility=View.INVISIBLE
                         rows.addView(swipe, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),dp(3)) })
                     }
@@ -2072,6 +2108,37 @@ class MobileHomeFragment : ToolbarFragment() {
         startActivity(Intent(requireContext(), if(settings) GroupSettingsActivity::class.java else SubscriptionEditorActivity::class.java)
             .putExtra(GroupSettingsActivity.EXTRA_GROUP_ID, group.id)
             .putExtra(GroupSettingsActivity.EXTRA_SETTINGS, settings))
+    }
+    /**
+     * The app's own WARP server (WarpProfile): a new identity in the same row, the profile editor, or the row gone -
+     * and gone for this launch, since the next one builds it from the stored identity again.
+     */
+    private fun warpMenu(anchor: View, profile: ProxyEntity, group: ProxyGroup) {
+        val popup=androidx.appcompat.widget.PopupMenu(requireContext(),anchor)
+        popup.menu.add(R.string.warp_regenerate).setOnMenuItemClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val done=withContext(Dispatchers.IO) { WarpProfile.regenerate(profile.groupId) }
+                if(!done) snackbar(R.string.warp_identity_failed).show() else refresh()
+            }
+            true
+        }
+        popup.menu.add(R.string.edit).setOnMenuItemClickListener {
+            startActivity(profile.profileSettingsIntent(requireContext(),group.isSubscription));true
+        }
+        popup.menu.add(R.string.delete).setOnMenuItemClickListener {
+            val context=requireContext()
+            context.confirmAction(
+                context.resources.getQuantityString(R.plurals.confirm_remove_profiles,1,1),
+                profile.displayName(),R.string.delete) {
+                deletedWarpRow=true
+                viewLifecycleOwner.lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { WarpProfile.remove() }
+                    refresh()
+                }
+            }
+            true
+        }
+        popup.show()
     }
     private fun addMenu(anchor: View) {
         val popup = androidx.appcompat.widget.PopupMenu(requireContext(), anchor)
