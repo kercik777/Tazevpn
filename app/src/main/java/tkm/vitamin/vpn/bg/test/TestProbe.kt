@@ -290,6 +290,9 @@ internal abstract class LatencySweep(protected val session: TestSession) {
                 return
             }
             for ((id, reason) in generated.skipped) {
+                // A skipped profile shows as "n/a" in the list, so the reason belongs in the log next to it.
+                val name = batch.firstOrNull { it.id == id }?.let { TestSession.displayNameOf(it) }.orEmpty()
+                Logs.w("[$name] test skipped: $reason")
                 results.trySend(if (isSkipReason(reason)) ProbeResult(id, error = reason, measured = false) else invalid(id, reason))
             }
             session.ensureSharedXrayAssets(generated.xrayConfig)

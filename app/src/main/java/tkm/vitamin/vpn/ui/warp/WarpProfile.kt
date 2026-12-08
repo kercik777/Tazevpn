@@ -64,6 +64,13 @@ object WarpProfile {
 
     fun isWarp(profileId: Long): Boolean = profileId != 0L && profileId == DataStore.warpProfileId
 
+    /**
+     * Whether the list should offer the row that brings the WARP server back: the identity is at hand (the row was
+     * deleted by hand, so one tap restores it) or a registration already failed. A fresh install shows nothing until
+     * the app has had its own try. Reads the settings only: main-thread safe.
+     */
+    fun needsGenerateRow(): Boolean = id() == 0L && (generated() || DataStore.warpAutoCreateFailed)
+
     /** Whether the identity the profile is built from is at hand. Reads the settings only: main-thread safe. */
     fun generated(): Boolean =
         if (DataStore.warpMode == WarpClient.TUNNEL_MASQUE) {
@@ -296,7 +303,12 @@ object WarpProfile {
                         false
                     }
                 }
-                if (!ready) WarpGenerate.confirmTerms(context) { register(owner, context) }
+                // No dialog on a fresh install: the app registers its own WARP server by itself. Registering a
+                // device is what the terms consent to, and the row asks by hand only when that failed.
+                if (!ready) {
+                    DataStore.warpTosAccepted = true
+                    register(owner, context)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -344,11 +356,13 @@ object WarpProfile {
                 val identity = WarpClient.register(tunnel)
                 storeIdentity(identity)
                 if (DataStore.warpMode == WarpClient.MODE_AMNEZIA) generateAmneziaPackets()
-                create(GroupRepo.currentId())
+                DataStore.warpAutoCreateFailed = !create(GroupRepo.currentId())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Logs.w(e)
+                // The list then offers the row that retries it; until a try fails there is nothing to offer.
+                DataStore.warpAutoCreateFailed = true
                 android.widget.Toast.makeText(context.applicationContext, R.string.warp_identity_failed,
                     android.widget.Toast.LENGTH_LONG).show()
             } finally {

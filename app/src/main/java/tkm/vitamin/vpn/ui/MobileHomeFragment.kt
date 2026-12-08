@@ -35,6 +35,8 @@ import tkm.vitamin.vpn.group.SubscriptionClient
 import tkm.vitamin.vpn.group.SubscriptionQueue
 import tkm.vitamin.vpn.group.SubscriptionRenamer
 import tkm.vitamin.vpn.ktx.confirmAction
+import tkm.vitamin.vpn.utils.AlwaysOnVpn
+import tkm.vitamin.vpn.utils.ForeignVpn
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
 import tkm.vitamin.vpn.ui.warp.WarpClient
@@ -768,7 +770,53 @@ class MobileHomeFragment : ToolbarFragment() {
         super.onSaveInstanceState(outState)
     }
     private var focusConnectOnRender = true
-    override fun onResume() { super.onResume(); focusConnectOnRender = true; refresh() }
+    override fun onResume() {
+        super.onResume(); focusConnectOnRender = true; refresh()
+        // Announced once per process: Android cannot turn another app's VPN off, so the app says so and opens the
+        // settings page where it is switched off - otherwise a hand-made ping measures the other tunnel.
+        if (!foreignVpnAnnounced && ForeignVpn.active(requireContext())) {
+            foreignVpnAnnounced = true
+            warnForeignVpn(R.string.vpn_other_sum)
+        }
+    }
+
+    /** Whether another app's VPN was already pointed out in this process. */
+    private var foreignVpnAnnounced = false
+
+    /**
+     * Tells that another app's VPN holds the slot and offers the settings page where it is switched off; [onProceed]
+     * adds the way past the warning, for a measurement the user still wants. False when there was nothing to warn.
+     */
+    private fun warnForeignVpn(message: Int, onProceed: (() -> Unit)? = null): Boolean {
+        if (!ForeignVpn.active(requireContext())) return false
+        MobileAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vpn_other_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.vpn_other_open) { _, _ -> AlwaysOnVpn.openSettings(requireContext()) }
+            .apply {
+                if (onProceed != null) setNegativeButton(R.string.vpn_other_continue) { _, _ -> onProceed() }
+                else setNegativeButton(android.R.string.cancel, null)
+            }
+            .show()
+        return true
+    }
+
+    /**
+     * A new WARP identity replaces the profile row the running tunnel was built from, so the tunnel is stopped
+     * first: this warns and offers to stop it. True when the action was held back.
+     */
+    private fun holdWhileVpnRuns(): Boolean {
+        if (!DataStore.serviceState.canStop) return false
+        MobileAlertDialogBuilder(requireContext())
+            .setTitle(R.string.warp_vpn_running_title)
+            .setMessage(R.string.warp_vpn_running_sum)
+            .setPositiveButton(R.string.vpn_turn_off) { _, _ ->
+                requireContext().sendBroadcast(Intent(Action.CLOSE).setPackage(requireContext().packageName))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        return true
+    }
     override fun onPause() {
         activeProfileDrag?.cancel()
         groupReorder?.cancel();profileReorders.values.forEach { it.cancel() }
@@ -1474,7 +1522,8 @@ class MobileHomeFragment : ToolbarFragment() {
                     })
                 }
                 // Where the WARP server stands while it is missing: the row that brings it back.
-                var warpRowAdded = !(group.isSubscription && WarpProfile.id()==0L)
+                // Offered only once there is something to restore or a try failed - not on a fresh install.
+                var warpRowAdded = !(group.isSubscription && WarpProfile.needsGenerateRow())
                 for ((profileIndex,profile) in visibleProfiles.withIndex()) {
                     if(!warpRowAdded && profile.type!="autoselector") {
                         warpRowAdded=true
@@ -1837,6 +1886,12 @@ class MobileHomeFragment : ToolbarFragment() {
     }
 
     private fun testMenu(ids: LongArray, label: String, gid: Long, wholeGroup: Boolean=false) {
+        // Before the test, never after: under another VPN the number would be that tunnel's, not this server's.
+        if (warnForeignVpn(R.string.vpn_other_ping) { startTestMenu(ids, label, gid, wholeGroup) }) return
+        startTestMenu(ids, label, gid, wholeGroup)
+    }
+
+    private fun startTestMenu(ids: LongArray, label: String, gid: Long, wholeGroup: Boolean) {
         TestSessionClient.start(TestSpec(TestSpec.KIND_URL, profileIds=ids,scopeLabel=label,sortGroupId=if(wholeGroup) gid else 0L),gid)
         // A repeated ping starts its spinner over at once.
         ids.forEach { latencyViews[it]?.contentDescription=null }
@@ -2135,6 +2190,7 @@ class MobileHomeFragment : ToolbarFragment() {
             true
         }
         popup.menu.add(R.string.warp_regenerate).setOnMenuItemClickListener {
+            if (holdWhileVpnRuns()) return@setOnMenuItemClickListener true
             viewLifecycleOwner.lifecycleScope.launch {
                 val done=withContext(Dispatchers.IO) { WarpProfile.regenerate(profile.groupId) }
                 if(!done) snackbar(R.string.warp_identity_failed).show() else refresh()
@@ -2148,6 +2204,7 @@ class MobileHomeFragment : ToolbarFragment() {
             mode.add(WarpClient.modeName(value)).apply {
                 isCheckable=true;isChecked=DataStore.warpMode==value
                 setOnMenuItemClickListener {
+                    if(holdWhileVpnRuns()) return@setOnMenuItemClickListener true
                     if(DataStore.warpMode!=value) {
                         DataStore.warpMode=value
                         viewLifecycleOwner.lifecycleScope.launch {
@@ -2186,6 +2243,7 @@ class MobileHomeFragment : ToolbarFragment() {
             background=tile();minimumHeight=dp(48);isFocusable=true
             setPadding(dp(10),0,dp(10),0)
             setOnClickListener {
+                if(holdWhileVpnRuns()) return@setOnClickListener
                 WarpProfile.generate(viewLifecycleOwner,requireContext(),group.id)
                 refresh()
             }

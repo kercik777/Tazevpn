@@ -125,7 +125,16 @@ object SettingsRegistry {
     val NTP_OUTBOUNDS = listOf("direct", "proxy")
 
     @JvmField
-    val WARP_MODES = listOf("wireguard", "masque", "amnezia")
+    /**
+     * The transports WARP is offered over. AmneziaWG is not one of them: Cloudflare's server speaks plain
+     * WireGuard, so its junk and camouflage packets are noise at best - the traffic that survives a network
+     * dropping WireGuard's UDP is MASQUE, which rides on HTTP/3 and falls back to TCP. The amnezia code stays for
+     * configs that stored it, but a stored value falls back to MASQUE now that the list does not name it.
+     */
+    val WARP_MODES = listOf("masque", "wireguard")
+
+    /** What a stored warp_mode may hold: an old config that chose amnezia keeps building the way it did. */
+    val WARP_MODE_VALUES = WARP_MODES + "amnezia"
 
     /** defaultTunPrivateRanges (SettingsRepo.h:18-21). */
     @JvmField
@@ -328,7 +337,7 @@ object SettingsRegistry {
      * MASQUE by default: it is the transport that needs no server of its own and survives a network that drops
      * WireGuard's UDP port. WireGuard and AmneziaWG stay one tap away in the row's own menu.
      */
-    @JvmField val WARP_MODE = oneOf("warp_mode", "masque", WARP_MODES)
+    @JvmField val WARP_MODE = oneOf("warp_mode", "masque", WARP_MODE_VALUES)
     @JvmField val WARP_EP = string("warp_ep", "")
     @JvmField val WARP_PRIVATE_KEY = string("warp_private_key", "")
     @JvmField val WARP_PUBLIC_KEY = string("warp_public_key", "")
@@ -337,6 +346,12 @@ object SettingsRegistry {
     @JvmField val WARP_AMNEZIA_PACKETS = stringList("warp_amnezia_packets", emptyList())
     @JvmField val WARP_RESERVED = stringList("warp_reserved", emptyList())
     @JvmField val WARP_TOS_ACCEPTED = bool("warp_tos_accepted", false)
+    /**
+     * Set when the last attempt to register a WARP identity failed, and cleared when one succeeds: the list offers
+     * the row that retries it only then, so a fresh install does not show a "generate WARP" row before the app has
+     * had its own try.
+     */
+    @JvmField val WARP_AUTO_CREATE_FAILED = bool("warp_auto_create_failed", false)
     /**
      * The id of the WARP profile the app keeps in the current group: created from the generated identity, named
      * "WARP", always listed right after the auto selectors and left alone by the subscription diff, the renaming,

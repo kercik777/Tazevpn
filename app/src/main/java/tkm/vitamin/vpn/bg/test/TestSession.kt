@@ -188,7 +188,9 @@ internal class TestSession(
 
     /** The core's error for a probe of [profileName] that could not start, a geo asset problem in words. */
     fun startFailure(profileName: String, error: String): String =
-        XrayGeoAssets.describeFailure(error, profileName)?.also(::assetProblem) ?: error
+        (XrayGeoAssets.describeFailure(error, profileName)?.also(::assetProblem) ?: error)
+            // Without this a probe that never started leaves the row on "n/a" and the log says nothing about why.
+            .also { Logs.w("[$profileName] test could not start: $it") }
 
     private suspend fun runProfiles() {
         val profiles = resolve()

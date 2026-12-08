@@ -1,6 +1,7 @@
 package tkm.vitamin.vpn.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.util.AttributeSet
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
@@ -8,6 +9,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceDataStore
 import androidx.preference.SwitchPreference
+import tkm.vitamin.vpn.Action
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.database.DataStore
@@ -17,6 +19,7 @@ import tkm.vitamin.vpn.database.preference.OnPreferenceDataStoreChangeListener
 import tkm.vitamin.vpn.ktx.needReload
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ktx.runOnMainDispatcher
+import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder
 import tkm.vitamin.vpn.ui.profile.ProfileSettingsActivity
 import tkm.vitamin.vpn.ui.warp.WarpClient
 import tkm.vitamin.vpn.ui.warp.WarpProfile
@@ -99,6 +102,20 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         }
 
         pref<Preference>(KEY_GENERATE).setOnPreferenceClickListener { button ->
+            // The row this identity builds is the one the running tunnel was made from: stop it first.
+            if (DataStore.serviceState.canStop) {
+                MobileAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.warp_vpn_running_title)
+                    .setMessage(R.string.warp_vpn_running_sum)
+                    .setPositiveButton(R.string.vpn_turn_off) { _, _ ->
+                        requireContext().sendBroadcast(
+                            Intent(Action.CLOSE).setPackage(requireContext().packageName)
+                        )
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+                return@setOnPreferenceClickListener true
+            }
             val masqueMode = mode.value == WarpClient.TUNNEL_MASQUE
             val tunnelType = if (masqueMode) WarpClient.TUNNEL_MASQUE else WarpClient.TUNNEL_WIREGUARD
             val onPackets = if (mode.value == WarpClient.MODE_AMNEZIA) ::packetsGenerated else null

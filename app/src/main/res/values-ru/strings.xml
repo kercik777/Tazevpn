@@ -1386,6 +1386,14 @@
     <string name="warp_enabled">WARP включён</string>
     <string name="warp_endpoint">Конечная точка</string>
     <string name="warp_generate_failed">Не удалось создать конфигурацию WARP</string>
+    <string name="warp_vpn_running_title">Сначала отключите VPN</string>
+    <string name="warp_vpn_running_sum">Новая идентичность WARP пересобирает сервер, через который идёт включённый VPN. Отключите VPN и создайте заново.</string>
+    <string name="vpn_turn_off">Отключить VPN</string>
+    <string name="vpn_other_title">Включён другой VPN</string>
+    <string name="vpn_other_sum">Работает VPN другого приложения. Android не позволяет одному приложению отключить другое: откройте настройки VPN и выключите его там.</string>
+    <string name="vpn_other_ping">Пинг пойдёт через чужой VPN и покажет его задержку, а не этого сервера. Отключите его в настройках VPN или всё равно измерьте.</string>
+    <string name="vpn_other_open">Открыть настройки VPN</string>
+    <string name="vpn_other_continue">Всё равно измерить</string>
     <string name="warp_generate_identity">Создать идентификатор WARP</string>
     <string name="warp_generate_identity_masque_sum">Зарегистрировать новое устройство Cloudflare WARP для MASQUE и заполните поля ключа, адреса и сервера выше</string>
     <string name="warp_generate_identity_wireguard_sum">Создать учётную запись Cloudflare WARP и заполните поля ключа, адреса и конечной точки выше</string>

@@ -41,6 +41,9 @@ internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
 
     private val relayTimeoutMs = DataStore.relayTestTimeoutMs.toLong()
 
+    /** What a MASQUE endpoint needs on top of the URL timeout: the QUIC or TCP handshake, the CONNECT-IP stream and the first request. */
+    private val ENDPOINT_START_ALLOWANCE_MS = 12_000
+
     private suspend fun runRelay(profile: ProxyEntity) {
         val completed = withTimeoutOrNull(relayTimeoutMs) {
             super.run(listOf(profile))
@@ -73,7 +76,11 @@ internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
         val request = probe.request().apply {
             url = session.options.url
             // As on the desktop: the configured timeout, and the core gives the unmeasured first request 5 s more for the tunnel.
-            timeoutMs = if (probe.carrierPlans.isNotEmpty()) relayTimeoutMs.toInt() else session.options.timeoutMs
+            // An endpoint profile (MASQUE) opens its whole tunnel inside the probe box on that first request, so the
+            // plain URL timeout measures the handshake too and is raised by what a MASQUE start costs.
+            val endpointAllowance = if (batch.any { it.isEndpoint() }) ENDPOINT_START_ALLOWANCE_MS else 0
+            timeoutMs = if (probe.carrierPlans.isNotEmpty()) relayTimeoutMs.toInt()
+                else session.options.timeoutMs + endpointAllowance
             maxConcurrency = session.options.concurrency
         }
         // The probe box closes with the test, so the verdict is asked for up front (TestRunner.cpp:171-176).
