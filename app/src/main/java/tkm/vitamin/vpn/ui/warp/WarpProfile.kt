@@ -149,7 +149,10 @@ object WarpProfile {
         masque.server = host
         masque.serverPort = port
         masque.private_key = DataStore.warpMasquePrivateKey
-        masque.peer_public_key = DataStore.warpMasquePeerPublicKey
+        // Same rule as WarpHop: the registered key only matches the MASQUE service certificate.
+        if (DataStore.warpMasqueSni.isNotEmpty() && "masque" in DataStore.warpMasqueSni) {
+            masque.peer_public_key = DataStore.warpMasquePeerPublicKey
+        }
         masque.address = DataStore.warpMasqueIfcAddrs.toMutableList()
         masque.mtu = 1280
         if (DataStore.warpMasqueSni.isNotEmpty()) masque.tls.server_name = DataStore.warpMasqueSni

@@ -50,7 +50,12 @@ object WarpHop {
             masque.server = host
             masque.serverPort = port
             masque.private_key = settings.warpMasquePrivateKey
-            masque.peer_public_key = settings.warpMasquePeerPublicKey
+            // The key the API returns is the one on the MASQUE service certificate. Dialled under another name the
+            // edge presents a CDN certificate instead, so pinning there only breaks the handshake; the name's
+            // own CA chain is what verifies it then.
+            if (settings.warpMasqueSni.isNotEmpty() && "masque" in settings.warpMasqueSni) {
+                masque.peer_public_key = settings.warpMasquePeerPublicKey
+            }
             masque.address = settings.warpMasqueIfcAddrs.toMutableList()
             masque.mtu = 1280
             if (settings.warpMasqueSni.isNotEmpty()) masque.tls.server_name = settings.warpMasqueSni
