@@ -206,8 +206,8 @@ fun Project.setupApp() {
             }
         }
 
-        // RawlineCore is built for android/arm64, android/arm and android/amd64, but the app ships arm64-v8a only.
-        // -PrawlineAbis=armeabi-v7a,x86_64 builds other splits as well (several ABIs also add a universal APK).
+        // RawlineCore is built for android/arm64 alone and the app ships arm64-v8a only.
+        // Building the core for more targets means widening its gomobile -target first (rawline-core/script).
         val abis = (findProperty("rawlineAbis") as String?)
             ?.split(',')
             ?.map { it.trim() }

@@ -4,7 +4,8 @@ set -e
 # Android AAR of core/mobile via the sagernet gomobile fork (gomobile + gobind on PATH, JDK 17,
 # ANDROID_HOME/ANDROID_NDK_HOME set). No protoc step: core/mobile does not import gen.
 TAGS="with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_openvpn,with_openconnect,with_naive_outbound,badlinkname,tfogo_checklinkname0"
-TARGET="android/arm64,android/arm,android/amd64"
+# arm64 only: the app ships arm64-v8a and nothing else, so the other targets cost build time and no one runs them.
+TARGET="android/arm64"
 DEST=${DEST:-$PWD/deployment/android}
 
 mkdir -p "$DEST"

@@ -141,7 +141,7 @@ jobs:
           set -euo pipefail
           TAGS=$(sed -n 's/^TAGS="\(.*\)"$/\1/p' ../script/build_android.sh)
           test -n "$TAGS"
-          for ARCH in arm64 arm amd64; do
+          for ARCH in arm64; do
             GOOS=android GOARCH="$ARCH" CGO_ENABLED=1 go list -mod=readonly -deps -tags "$TAGS" ./mobile > /dev/null
           done
 
@@ -197,7 +197,7 @@ jobs:
           grep -q 'validateGeoFile(' "$RUNNER_TEMP/core-api.txt"
           grep -q 'go/Seq.class' "$RUNNER_TEMP/core-classes.txt"
           # the APK splits (buildSrc Helpers.kt) must match the core targets
-          for abi in arm64-v8a armeabi-v7a x86_64; do
+          for abi in arm64-v8a; do
             grep -q "jni/$abi/librawline.so" "$RUNNER_TEMP/core-aar.txt" \
               || { echo "::error::the core AAR has no jni/$abi/librawline.so"; exit 1; }
           done
