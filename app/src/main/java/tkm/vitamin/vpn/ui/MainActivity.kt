@@ -6,19 +6,27 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.RemoteException
 import android.view.FocusFinder
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.annotation.IdRes
+import androidx.annotation.StringRes
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePaddingRelative
 import androidx.core.view.WindowCompat
 import androidx.preference.PreferenceDataStore
@@ -78,6 +86,9 @@ class MainActivity : ThemedActivity(),
     companion object {
         /** Texts to import (the QR scanner): URLs and deep links one by one, the rest as one import. */
         const val EXTRA_IMPORT_TEXTS = "importTexts"
+
+        /** The top notice on screen now, if any, so a second one replaces it instead of stacking. */
+        private const val TAG_TOP_NOTICE = "topNotice"
     }
 
     lateinit var binding: LayoutMainBinding
@@ -711,9 +722,98 @@ class MainActivity : ThemedActivity(),
                     .show()
                 return@launch
             }
+            // A fresh install connects for the first time with the traffic balancer chosen: that start tests every
+            // server before it dials and can take half a minute. Say so once, up front, or it reads as a dead VPN.
+            if (!DataStore.firstConnectNoticeShown) {
+                val scanning = withContext(Dispatchers.IO) { scansBeforeDial() }
+                if (scanning) {
+                    DataStore.firstConnectNoticeShown = true
+                    showTopNotice(R.string.first_connect_title, R.string.first_connect_summary)
+                }
+            }
             tkm.vitamin.vpn.ui.test.TestSessionClient.stop()
             startFromUi()
         }
+    }
+
+    /**
+     * A notice that drops in from the top of the screen and leaves on its own, the way a notification does: for
+     * something the user should read while the VPN is already doing its work. Never a dialog — nothing here waits on
+     * an answer, and a dialog in front of the connect button reads as "the VPN is stuck".
+     */
+    fun showTopNotice(@StringRes title: Int, @StringRes text: Int, holdMs: Long = 12_000L) {
+        val root = findViewById<ViewGroup>(android.R.id.content) ?: return
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        root.findViewWithTag<View>(TAG_TOP_NOTICE)?.let { root.removeView(it) }
+
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+        }
+        column.addView(TextView(this).apply {
+            setText(title)
+            setTextColor(MobilePalette.text)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        column.addView(TextView(this).apply {
+            setText(text)
+            setTextColor(MobilePalette.muted)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(3), 0, 0)
+        })
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            tag = TAG_TOP_NOTICE
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(MobilePalette.solid)
+            }
+            clipToOutline = true
+            elevation = dp(16).toFloat()
+        }
+        // The amber edge is what makes it read as a notice rather than a card that happens to be at the top.
+        card.addView(
+            View(this).apply { setBackgroundColor(0xFFFFB020.toInt()) },
+            LinearLayout.LayoutParams(dp(4), ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        card.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val params = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.TOP
+            marginStart = dp(10)
+            marginEnd = dp(10)
+            topMargin = dp(8)
+        }
+        root.addView(card, params)
+        ViewCompat.setOnApplyWindowInsetsListener(card) { view, insets ->
+            // Under the status bar, whatever its height on this device.
+            (view.layoutParams as? FrameLayout.LayoutParams)?.topMargin =
+                insets.getInsets(WindowInsetsCompat.Type.systemBars()).top + dp(8)
+            view.requestLayout()
+            insets
+        }
+        ViewCompat.requestApplyInsets(card)
+
+        var gone = false
+        fun hide() {
+            if (gone) return
+            gone = true
+            card.animate().translationY(-(card.height + dp(24)).toFloat()).alpha(0f).setDuration(220)
+                .withEndAction { (card.parent as? ViewGroup)?.removeView(card) }
+                .start()
+        }
+        card.setOnClickListener { hide() }
+        card.translationY = -dp(140).toFloat()
+        card.alpha = 0f
+        card.animate().translationY(0f).alpha(1f).setDuration(320)
+            .setInterpolator(OvershootInterpolator(1.1f)).start()
+        card.postDelayed({ hide() }, holdMs)
     }
 
     /** The profiles of the group on screen; a group with none has nothing to connect to. -1 when it cannot be read. */
@@ -722,6 +822,14 @@ class MainActivity : ThemedActivity(),
             tkm.vitamin.vpn.database.GroupRepo.currentId()
         )
     }.getOrDefault(-1L)
+
+    /** Whether the start about to happen scans the whole group first: that is what an auto selector does. */
+    private fun scansBeforeDial(): Boolean = runCatching {
+        val id = DataStore.selectedProxy.takeIf { it != -1L } ?: DataStore.currentProfile
+        // Nothing chosen yet: a fresh group opens on the auto selector the subscription brings, and that is what the
+        // first connect runs.
+        if (id == -1L) true else ProfileManager.getProfile(id)?.type == "autoselector"
+    }.getOrDefault(false)
 
     /** A start needs a valid key and a clock the app can trust. */
     private fun canConnect(): Boolean {

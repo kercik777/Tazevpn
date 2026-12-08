@@ -59,13 +59,6 @@ object AppConfig {
     const val PUBLIC_KEY_BASE64 =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEagl0Q+HnDjYDgIThd7bEmin+WSwyI4nNatosSGpWI5ixHJsxfEW5o6QYv1AG6J1zv+GzvODMIn7ZLgeAdVhPUQ=="
 
-    // Developer contacts shown on the activation screen. An empty value hides its button.
-    /** e.g. "https://t.me/username" */
-    const val TELEGRAM_URL = ""
-    /** e.g. "https://imo.im/username" */
-    const val IMO_URL = ""
-    /** e.g. "https://wa.me/79991234567" */
-    const val WHATSAPP_URL = ""
-    /** e.g. "dev@example.com" */
-    const val EMAIL = ""
+    // The developer's contacts moved to DeveloperContacts.kt, next to this file: one class to edit, and both the
+    // activation screen and "Связаться с разработчиком" read it.
 }

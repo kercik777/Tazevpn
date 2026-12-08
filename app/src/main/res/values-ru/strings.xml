@@ -1394,6 +1394,11 @@
     <string name="vpn_other_ping">Пинг пойдёт через чужой VPN и покажет его задержку, а не этого сервера. Отключите его в настройках VPN или всё равно измерьте.</string>
     <string name="vpn_other_open">Открыть настройки VPN</string>
     <string name="vpn_other_continue">Всё равно измерить</string>
+    <string name="contact_developer">Связаться с разработчиком</string>
+    <string name="contact_developer_summary">Telegram, imo, WhatsApp или почта — ответим</string>
+    <string name="contact_developer_hint">Пишите, где удобнее. Ответим и поможем с ключом и с подключением.</string>
+    <string name="first_connect_title">Первое подключение может занять до 30 секунд</string>
+    <string name="first_connect_summary">Приложение один раз проверяет все серверы подписки и выбирает самые быстрые. Так только при первом подключении — дальше VPN включается сразу. Экран можно не закрывать.</string>
     <string name="connect_no_servers_title">Серверов ещё нет</string>
     <string name="connect_no_servers_sum">Подписка ещё загружается, подключаться пока не к чему. Список появится через несколько секунд — включите VPN, когда в нём будет сервер.</string>
     <string name="warp_generate_identity">Создать идентификатор WARP</string>

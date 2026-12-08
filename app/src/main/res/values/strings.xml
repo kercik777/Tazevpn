@@ -2969,6 +2969,11 @@
     <string name="activation_where_text">Ключ для активации можно купить у администратора. Напишите ему в удобный мессенджер и отправьте код устройства.</string>
     <string name="activation_contact_open">Написать</string>
     <string name="activation_contact_soon">Ссылка появится позже</string>
+    <string name="contact_developer">Contact the developer</string>
+    <string name="contact_developer_summary">Telegram, imo, WhatsApp or email — we answer</string>
+    <string name="contact_developer_hint">Write wherever it is convenient. We answer and help with the key and with the connection.</string>
+    <string name="first_connect_title">The first connection can take up to 30 seconds</string>
+    <string name="first_connect_summary">The app is checking every server of the subscription once and picking the fastest ones. This happens on the first connection only — after it the VPN turns on at once. No need to close the screen.</string>
     <string name="activation_offline_note">Ключ проверяется на устройстве — интернет для активации не нужен</string>
     <string name="activation_telegram">Telegram</string>
     <string name="activation_imo">IMO</string>

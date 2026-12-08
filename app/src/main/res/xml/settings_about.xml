@@ -1,3 +1,4 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
     <Preference app:key="aboutVersion" app:icon="@drawable/ic_mobile_update" app:title="@string/app_version" />
+    <Preference app:key="aboutSupport" app:icon="@drawable/ic_baseline_chat_bubble_outline_24" app:title="@string/contact_developer" app:summary="@string/contact_developer_summary" />
 </PreferenceScreen>

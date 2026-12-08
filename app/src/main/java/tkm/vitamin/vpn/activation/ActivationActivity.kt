@@ -17,7 +17,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.util.TypedValue
@@ -37,7 +36,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
-import tkm.vitamin.vpn.config.AppConfig
+import tkm.vitamin.vpn.ui.DeveloperContactsSheet
 import tkm.vitamin.vpn.ui.MainActivity
 import tkm.vitamin.vpn.ui.MobilePalette
 import tkm.vitamin.vpn.ui.ThemedActivity
@@ -57,9 +56,6 @@ class ActivationActivity : ThemedActivity() {
     private val danger = 0xFFFF5A5F.toInt()
     private val warning = 0xFFFFB020.toInt()
     private val success = 0xFF34C759.toInt()
-
-    /** One way to reach the developer: a name, its link (empty until the developer sets it) and an icon. */
-    private class Contact(val name: String, val link: String, val icon: Int, val color: Int)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,12 +133,6 @@ class ActivationActivity : ThemedActivity() {
         messageView.visibility = View.GONE
     }
 
-    private fun openContact(value: String) {
-        val uri = if (value.contains('@') && !value.contains("://")) Uri.parse("mailto:$value") else Uri.parse(value)
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-            .onFailure { Toast.makeText(this, R.string.action_export_err, Toast.LENGTH_SHORT).show() }
-    }
-
     // ------------------------------------------------------------------------------------------------ view
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -187,47 +177,6 @@ class ActivationActivity : ThemedActivity() {
         )
         isClickable = true
         setOnClickListener { onClick() }
-    }
-
-    private fun contacts() = listOf(
-        Contact(getString(R.string.activation_telegram), AppConfig.TELEGRAM_URL, R.drawable.ic_activation_telegram, 0xFF2AABEE.toInt()),
-        Contact(getString(R.string.activation_imo), AppConfig.IMO_URL, R.drawable.ic_activation_imo, 0xFF3D7BFF.toInt()),
-        Contact(getString(R.string.activation_whatsapp), AppConfig.WHATSAPP_URL, R.drawable.ic_activation_whatsapp, 0xFF25D366.toInt()),
-        Contact(getString(R.string.activation_email), AppConfig.EMAIL, R.drawable.ic_activation_email, 0xFFEA4335.toInt()),
-    )
-
-    /** One way to reach the developer, as a tile of the grid: the icon and the name. */
-    private fun contactTile(contact: Contact): View {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = shape(MobilePalette.well, 16)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            isClickable = true
-            setOnClickListener {
-                if (contact.link.isBlank()) Toast.makeText(this@ActivationActivity, R.string.activation_contact_soon, Toast.LENGTH_SHORT).show()
-                else openContact(contact.link)
-            }
-        }
-        val icon = ImageView(this).apply {
-            setImageResource(contact.icon)
-            setColorFilter(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(contact.color)
-            }
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-        }
-        tile.addView(icon, LinearLayout.LayoutParams(dp(30), dp(30)))
-        tile.addView(
-            label(contact.name, 13f, MobilePalette.text, bold = true).apply {
-                setPadding(dp(8), 0, 0, 0)
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            },
-            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
-        )
-        return tile
     }
 
     private fun buildContent(renew: Boolean, status: ActivationManager.Status): View {
@@ -333,22 +282,14 @@ class ActivationActivity : ThemedActivity() {
         )
         column.addView(keyCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
-        // Where a key comes from: the ways to reach the developer, two to a row.
-        val whereCard = card()
-        whereCard.addView(heading(getString(R.string.activation_where_title)))
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        contacts().chunked(2).forEach { pair ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEachIndexed { index, contact ->
-                row.addView(
-                    contactTile(contact),
-                    LinearLayout.LayoutParams(0, dp(46), 1f).apply { if (index == 0) marginEnd = dp(8) },
-                )
-            }
-            grid.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (grid.childCount > 0) topMargin = dp(8) })
+        // Where a key comes from: the ways to reach the developer, two to a row. The same grid (and the same class
+        // of links) is behind "Связаться с разработчиком", which stays reachable after the key is in.
+        DeveloperContactsSheet.tiles(this)?.let { grid ->
+            val whereCard = card()
+            whereCard.addView(heading(getString(R.string.activation_where_title)))
+            whereCard.addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+            column.addView(whereCard)
         }
-        whereCard.addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
-        column.addView(whereCard)
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true

@@ -36,6 +36,7 @@ object MobileSettingsStyle {
                 if(fragment is SettingsPreferenceFragment && preference !is PreferenceCategory) {
                     val icon=when {
                         preference.key=="qmobileLogs" -> tkm.vitamin.vpn.R.drawable.ic_mobile_logs
+                        preference.key=="qmobileSupport" -> tkm.vitamin.vpn.R.drawable.ic_baseline_chat_bubble_outline_24
                         preference.key=="qmobileTun" -> tkm.vitamin.vpn.R.drawable.ic_mobile_tun
                         preference.key=="qmobileCore" -> tkm.vitamin.vpn.R.drawable.ic_mobile_core
                         preference.key=="settingsBackup" -> tkm.vitamin.vpn.R.drawable.ic_mobile_backup

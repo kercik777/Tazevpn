@@ -40,6 +40,14 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var selectedProxy by configurationStore.long(Key.PROFILE_ID)
 
+    /**
+     * True once the "the first connection takes longer" notice has been put on screen: it is told once in an install's
+     * life, on the very first connect, and never again — a second time it would be noise.
+     */
+    var firstConnectNoticeShown: Boolean
+        get() = configurationStore.getBoolean(KEY_FIRST_CONNECT_NOTICE, false)
+        set(value) = configurationStore.putBoolean(KEY_FIRST_CONNECT_NOTICE, value)
+
     // only in bg process
     var vpnService: VpnService? = null
     var baseService: BaseService.Interface? = null
@@ -220,6 +228,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var blockUnownedTunStrict by SettingsRegistry.BLOCK_UNOWNED_TUN_STRICT
 
     internal const val TUN_PROTECTION_MODES_MIGRATED = "tun_protection_modes_v1_migrated"
+    private const val KEY_FIRST_CONNECT_NOTICE = "first_connect_notice_shown"
+
     fun migrateTunProtectionModes() {
         if (configurationStore.getBoolean(TUN_PROTECTION_MODES_MIGRATED, false)) return
         // Commit the defaults and marker together, so a later launch never resets the user's choice.

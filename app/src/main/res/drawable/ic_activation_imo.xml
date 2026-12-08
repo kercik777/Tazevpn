@@ -1,4 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:pathData="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" android:fillColor="#FFFFFFFF" />
+<!--
+    imo: the brand mark, a speech bubble with the wordmark inside it and the tail at the lower left. The wordmark is
+    drawn from strokes (no text in a vector), white, so the tile's blue circle shows through it the way the logo does.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- the bubble -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.85"
+        android:pathData="M4.45,10.7a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" />
+    <!-- the tail it is known by -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.0,15.6L3.1,20.5L10.3,18.5Z" />
+    <!-- "i" with its dot, and "m" -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M7.8,14.75L7.8,10.75M9.8,14.75L9.8,11.45Q9.8,10.75 10.5,10.75Q11.2,10.75 11.2,11.45L11.2,14.75Q11.2,10.75 11.9,10.75Q12.6,10.75 12.6,11.45L12.6,14.75" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.08,9.15a0.72,0.72 0 1,0 1.44,0a0.72,0.72 0 1,0 -1.44,0" />
+    <!-- "o" -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.3"
+        android:pathData="M14.05,12.75a1.85,1.85 0 1,0 3.7,0a1.85,1.85 0 1,0 -3.7,0" />
 </vector>

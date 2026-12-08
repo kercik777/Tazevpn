@@ -100,10 +100,27 @@ internal object SubscriptionRefresh {
             SubscriptionLinks.refresh(force = true, interactive = true)
         }
 
-        val (info, result, routing, commands, apps) = fetchAndParse(group, url, surface, notifyErrors) ?: return
+        val builtIn = SubscriptionLinks.isBuiltIn(url)
+        // One subscription, many links, and one of them can be down on its own: a host that does not resolve while
+        // another VPN holds the DNS (the log of a user), a panel that is being restarted. The update of the whole
+        // subscription is not worth losing over the first link in the list, so when the group's own link fails the
+        // first link that does answer stands in for it: its servers are the seed, and the merge below fetches the rest.
+        var fetched = fetchAndParse(group, url, surface, notifyErrors)
+        if (fetched == null && builtIn) {
+            for (link in SubscriptionLinks.current()) {
+                if (link.isBlank() || link == url) continue
+                fetched = fetchAndParse(group, link, Surface.Log, notifyErrors = false, alternate = true)
+                if (fetched != null) {
+                    Logs.w("${group.name}: ${SubscriptionLinks.labelOf(url)} did not answer, the update continues on ${SubscriptionLinks.labelOf(link)}")
+                    break
+                }
+            }
+        }
+        val (info, result, routing, commands, apps) = fetched ?: return
         // One subscription, many links: the servers of the app's other links join the list of the one it is known by,
-        // and a server the same in two of them enters once.
-        val merged = if (SubscriptionLinks.isBuiltIn(url)) mergedServers(group, url, result.outbounds) else null
+        // and a server the same in two of them enters once. The link that failed is left out of the merge — it was
+        // just reported, and asking a dead host again only makes the update longer.
+        val merged = if (builtIn) mergedServers(group, url, result.outbounds) else null
         val parsed = merged?.servers ?: result.outbounds
         // Android-only (#53): filtered servers never enter the sink, so the diff deletes the ones already stored.
         val servers = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
@@ -404,6 +421,7 @@ internal object SubscriptionRefresh {
         url: String,
         surface: Surface,
         notifyErrors: Boolean,
+        alternate: Boolean = false,
     ): Fetched? {
         val gid = group.id
         // The own link is the first of the list, and it is logged with its id like the others: "Подписка (sub-1)".
@@ -422,7 +440,9 @@ internal object SubscriptionRefresh {
             return null
         }
         val current = GroupRepo.get(gid) ?: return null
-        if (current.url.trim() != url) {
+        // A link the group is not stored under: allowed only as the stand-in described above, where the change of URL
+        // is the point, not a reason to stop.
+        if (!alternate && current.url.trim() != url) {
             Logs.w(str(R.string.subs_url_changed, group.name))
             return null
         }

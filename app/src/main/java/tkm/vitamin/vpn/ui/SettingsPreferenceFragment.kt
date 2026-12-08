@@ -34,6 +34,13 @@ open class SettingsPreferenceFragment(private val advanced: Boolean = false) : P
             true
         }
 
+        // A user who already has a key still needs a way to write to the developer: the tiles of the activation
+        // screen, in a dialog.
+        findPreference<Preference>("qmobileSupport")?.setOnPreferenceClickListener {
+            DeveloperContactsSheet.show(requireContext())
+            true
+        }
+
         // Backup lives on the tools screen. The advanced settings still list it, the simple ones no longer do.
         findPreference<Preference>(KEY_BACKUP)?.setOnPreferenceClickListener {
             (activity as? MainActivity)?.displayFragmentWithId(R.id.nav_tools)
