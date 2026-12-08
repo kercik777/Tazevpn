@@ -30,6 +30,7 @@ import tkm.vitamin.vpn.ui.profile.ProfileConfigExport
 import tkm.vitamin.vpn.ui.profile.ProfileSettingsActivity
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
 import tkm.vitamin.vpn.ui.test.ServiceCheckDialog
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 import tkm.vitamin.vpn.widget.QRCodeDialog
 
 /** The actions of one profile row: edit, share, the ⋮ menu (tests, resolve, clearing results / traffic, move up/down on TV, delete). */
@@ -71,6 +72,18 @@ class ProfileItemMenu(private val host: ConfigurationFragment) {
                     if (stored.serviceChecks.isNotEmpty()) host.onUi {
                         ServiceCheckDialog.show(requireContext(), stored.displayName(), stored.serviceChecks)
                     }
+                }
+                true
+            }
+        }
+        // The WARP server is the app's own: its identity can be replaced and it is always editable.
+        val warp = WarpProfile.isWarp(profile.id)
+        if (warp) {
+            menu.findItem(R.id.action_edit).isVisible = true
+            menu.add(R.string.warp_regenerate).setOnMenuItemClickListener {
+                host.launchIo {
+                    val groupId = profile.groupId
+                    if (!WarpProfile.regenerate(groupId)) host.onUi { snackbar(R.string.warp_identity_failed).show() }
                 }
                 true
             }
@@ -192,6 +205,15 @@ class ProfileItemMenu(private val host: ConfigurationFragment) {
     }
 
     private fun delete(profile: ProxyEntity, adapter: ProfileListAdapter) {
+        if (WarpProfile.isWarp(profile.id)) {
+            val context = host.requireContext()
+            context.confirmAction(
+                context.resources.getQuantityString(R.plurals.confirm_remove_profiles, 1, 1),
+                profile.displayName(),
+                R.string.delete,
+            ) { host.launchIo { WarpProfile.remove() } }
+            return
+        }
         if (DataStore.skipDeleteConfirmation) {
             adapter.removeWithUndo(profile)
             return

@@ -366,6 +366,21 @@ data class ProxyEntity(
         @Query("UPDATE `profiles` SET `user_order` = `user_order` - 1 WHERE `gid` = :groupId AND `user_order` > :order")
         fun closeGap(groupId: Long, order: Long)
 
+        /** Opens a place at [order] for one row of group [groupId]: the rows from there on move one down. */
+        @Query("UPDATE `profiles` SET `user_order` = `user_order` + 1 WHERE `gid` = :groupId AND `user_order` >= :order")
+        fun openGap(groupId: Long, order: Long)
+
+        /** Moves the rows of [from] up to but not including [to] one place down: a row taken from below [to] fills [from]. */
+        @Query(
+            "UPDATE `profiles` SET `user_order` = `user_order` + 1 WHERE `gid` = :groupId " +
+                "AND `user_order` >= :from AND `user_order` < :to"
+        )
+        fun shiftOrdersBetween(groupId: Long, from: Long, to: Long)
+
+        /** How many auto selectors group [groupId] has, which is where the built-in WARP profile goes. */
+        @Query("SELECT COUNT(*) FROM `profiles` WHERE `gid` = :groupId AND `type` = :selector")
+        fun countOfType(groupId: Long, selector: String): Long
+
         /**
          * The group's members without their data: `type`, `outbound_json` and `service_checks` are empty, `name`,
          * `test_country` and `test_error` null, so only the keys that read plain columns (test results, traffic) can be

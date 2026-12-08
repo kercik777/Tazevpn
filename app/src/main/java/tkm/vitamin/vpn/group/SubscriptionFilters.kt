@@ -24,6 +24,7 @@ import tkm.vitamin.vpn.ktx.isIpAddress
 import tkm.vitamin.vpn.ktx.readableMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 
 /** The post-update filters (GroupUpdater.cpp:183-296) and the manual group actions that need the core. */
 internal object SubscriptionFilters {
@@ -102,7 +103,9 @@ internal object SubscriptionFilters {
             val doomed = ArrayList<Long>()
             val names = ArrayList<String>()
             for (profile in ProfileManager.members(group.id)) {
-                if (profile.type == SubscriptionRefresh.AUTOSELECTOR || !profile.isUnavailable()) continue
+                if (profile.type == SubscriptionRefresh.AUTOSELECTOR || WarpProfile.isWarp(profile.id) ||
+                    !profile.isUnavailable()
+                ) continue
                 doomed.add(profile.id)
                 names.add(profile.outbound.displayTypeAndName())
             }
@@ -132,7 +135,7 @@ internal object SubscriptionFilters {
         if (scan.coreUnreachable) {
             return app.getString(R.string.subs_invalid_core_unreachable).also { Logs.w(it) }
         }
-        val invalid = profiles.filter { it.id in scan.invalid }
+        val invalid = profiles.filter { it.id in scan.invalid && !WarpProfile.isWarp(it.id) }
         if (invalid.isEmpty()) return app.getString(R.string.subs_no_invalid)
         val outcome = ProfileManager.batchDeleteProfiles(invalid.map { it.id })
         if (!outcome.ok) SubscriptionRefresh.dbError(gid)

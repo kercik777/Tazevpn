@@ -29,6 +29,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 
 /**
  * One test sweep (TestRunner's session): resolves the profiles, runs the kind's runner, persists every result as it
@@ -249,7 +250,9 @@ internal class TestSession(
         if (!group.autoClearUnavailable) return
         val unavailable = try {
             profiles.map { it.id }.chunked(ProfileManager.CHUNK).flatMap { ids ->
-                SagerDatabase.proxyDao.getWithoutData(ids).filter { it.isUnavailable() }.map { it.id }
+                SagerDatabase.proxyDao.getWithoutData(ids)
+                    .filter { it.isUnavailable() && !WarpProfile.isWarp(it.id) }
+                    .map { it.id }
             }
         } catch (e: SQLException) {
             Logs.w(e)

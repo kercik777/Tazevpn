@@ -274,13 +274,18 @@ object GroupSort {
         val level: Int = 0,
         val number: Double = 0.0,
         val text: String = "",
-        /** An auto selector: it leads its group whatever the method and the direction. */
-        var pinned: Boolean = false,
+        /**
+         * Who leads the group whatever the method and the direction: 0 for an auto selector, 1 for the built-in
+         * WARP server, 2 for every other profile.
+         */
+        var rank: Int = 2,
     )
 
     /** Group.cpp SortRule. */
     private class SortRule(group: ProxyGroup, action: GroupSortAction) {
         private val descending = action.descending
+        /** The built-in WARP server follows the auto selectors whatever the method (WarpProfile). */
+        private val warpId = tkm.vitamin.vpn.ui.warp.WarpProfile.id()
         private val testBy = TestBy.of(group.testSortBy)
         private val trafficBy = TrafficBy.of(group.trafficSortBy)
 
@@ -323,13 +328,17 @@ object GroupSort {
 
                 else -> SortKey()
             }
-            key.pinned = profile.type == tkm.vitamin.vpn.group.SubscriptionRefresh.AUTOSELECTOR
+            key.rank = when {
+                profile.type == tkm.vitamin.vpn.group.SubscriptionRefresh.AUTOSELECTOR -> 0
+                profile.id == warpId -> 1
+                else -> 2
+            }
             return key
         }
 
-        /** An auto selector goes first, a profile that cannot be loaded last in either direction. */
+        /** An auto selector goes first, then the WARP server; a profile that cannot be loaded comes last either way. */
         fun less(a: SortKey, b: SortKey): Boolean {
-            if (a.pinned != b.pinned) return a.pinned
+            if (a.rank != b.rank) return a.rank < b.rank
             if (a.missing != b.missing) return b.missing
             return if (descending) ascending(b, a) else ascending(a, b)
         }

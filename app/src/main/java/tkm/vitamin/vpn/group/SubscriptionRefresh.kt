@@ -39,6 +39,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 
 /** GroupUpdater::refresh, importDocuments and afterUrlTest (GroupUpdater.cpp:465-683) over the Room data layer. */
 internal object SubscriptionRefresh {
@@ -258,6 +259,8 @@ internal object SubscriptionRefresh {
         if (disturbed.isNotEmpty() || ProfileManager.memberIds(gid) != snapshot.membersBefore) GroupSort.resortLater(gid)
         // Vitamin 1, 2, 3...: the servers are named by their position before the lists hear that the group changed.
         SubscriptionRenamer.rename(gid)
+        // The WARP server keeps its place right after the auto selectors, whatever the update moved around it.
+        WarpProfile.pin(gid)
         // Stamped only once the update went through, so an interrupted one is retried instead of counting as fresh.
         if (!urlChanged(gid, url)) {
             SagerDatabase.groupDao.setSubscriptionInfo(gid, System.currentTimeMillis() / 1000, metadata)
@@ -283,7 +286,10 @@ internal object SubscriptionRefresh {
         if (!notifyErrors && DataStore.subNotifyUpdate && changeText.trim() != str(R.string.subs_nothing)) {
             SubscriptionNotifications.updated(group)
         }
-        if (options.urlTest) SubscriptionQueue.requestUrlTest(gid, ProfileManager.memberIds(gid).filter { it !in stickyIds })
+        // The auto selectors are not servers to test; the WARP server is.
+        if (options.urlTest) SubscriptionQueue.requestUrlTest(
+            gid, ProfileManager.memberIds(gid).filter { it !in stickyIds || WarpProfile.isWarp(it) },
+        )
     }
 
     /**
@@ -515,10 +521,11 @@ internal object SubscriptionRefresh {
         disturbed: MutableList<Long>,
         removed: MutableList<Long>,
     ): Snapshot? {
-        // Auto selectors are local state, not servers the remote sent: keep them out of the diff.
+        // Auto selectors and the built-in WARP server are local state, not servers the remote sent: keep them out
+        // of the diff, out of "clear servers before updating" and out of the flag filters.
         var members = ProfileManager.members(gid)
         val sticky = members.withIndex()
-            .filter { it.value.type == AUTOSELECTOR }
+            .filter { it.value.type == AUTOSELECTOR || WarpProfile.isWarp(it.value.id) }
             .map { it.index to it.value.id }
         val stickyIds = sticky.mapTo(HashSet()) { it.second }
         val membersBefore = members.map { it.id }
@@ -608,6 +615,7 @@ internal object SubscriptionRefresh {
         }
         // Servers may have gone and the rest may have been sorted: the names follow the positions they have now.
         SubscriptionRenamer.rename(gid)
+        WarpProfile.pin(gid)
         SubscriptionQueue.groupChanged(gid, result.deleted)
     }
 

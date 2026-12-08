@@ -24,6 +24,9 @@ import (
 
 const (
 	defaultAPIHost = "api.cloudflareclient.com"
+	// fallbackAPIHost is the second name of the same service: when the first is blocked by the network, the
+	// registration still goes through, as usque-app does with its FALLBACK_API_ROOT.
+	fallbackAPIHost = "api.devices.cloudflare.com"
 	apiVersion     = "v0a4471"
 	clientVersion  = "a-6.35-4471"
 	userAgent      = "WARP for Android"
@@ -40,6 +43,7 @@ type registerRequest struct {
 	TOS          string `json:"tos"`
 	Model        string `json:"model"`
 	SerialNumber string `json:"serial_number"`
+	OSVersion    string `json:"os_version"`
 	KeyType      string `json:"key_type"`
 	TunnelType   string `json:"tunnel_type"`
 	Locale       string `json:"locale"`
@@ -238,7 +242,7 @@ func normalizeHosts(hosts []string) []string {
 		}
 	}
 	if len(result) == 0 {
-		return []string{defaultAPIHost}
+		return []string{defaultAPIHost, fallbackAPIHost}
 	}
 	return result
 }

@@ -67,8 +67,9 @@ func Register(ctx context.Context, tunnelType string, proxy string, apiHosts []s
 	apiHost, registered, err := apiClient.register(ctx, normalizeHosts(apiHosts), registerRequest{
 		Key:          wgKey.PublicKey().String(),
 		TOS:          time.Now().Format("2006-01-02T15:04:05.000-07:00"),
-		Model:        "PC",
+		Model:        "Android",
 		SerialNumber: hex.EncodeToString(serial),
+		OSVersion:    "",
 		KeyType:      "curve25519",
 		TunnelType:   TunnelWireGuard,
 		Locale:       "en_US",

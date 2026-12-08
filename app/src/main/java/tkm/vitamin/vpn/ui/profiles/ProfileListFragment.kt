@@ -26,6 +26,7 @@ import tkm.vitamin.vpn.ktx.runOnDefaultDispatcher
 import tkm.vitamin.vpn.ui.ConfigurationFragment
 import tkm.vitamin.vpn.ui.MainActivity
 import tkm.vitamin.vpn.ui.ThemedActivity
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 import tkm.vitamin.vpn.widget.UndoSnackbarManager
 import tkm.vitamin.vpn.widget.applyListInsets
 import tkm.vitamin.vpn.widget.updateBasePadding
@@ -129,6 +130,8 @@ class ProfileListFragment : Fragment(R.layout.layout_profile_list) {
         host?.attachList(this)
         host?.let { adapter.onTestState(it.testState) }
         adapter.reload()
+        // The WARP server: the stored identity builds its profile, or the first launch registers one (WarpProfile).
+        if (host != null && !host.select) WarpProfile.ensure(viewLifecycleOwner, requireContext())
     }
 
     override fun onPause() {

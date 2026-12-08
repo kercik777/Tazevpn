@@ -6,6 +6,7 @@ import tkm.vitamin.vpn.database.GroupSortAction
 import tkm.vitamin.vpn.database.GroupSortMethod
 import tkm.vitamin.vpn.database.SagerDatabase
 import tkm.vitamin.vpn.ui.PinnedServers
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -45,6 +46,8 @@ object SubscriptionRenamer {
         val dao = SagerDatabase.proxyDao
         val rows = dao.getNamesByGroup(groupId)
         if (rows.isEmpty()) return
+        // The WARP server keeps its name and its place: the numbering goes on around it.
+        val warp = WarpProfile.id()
         // The order the home screen lists them in: the auto selectors, the pinned servers, then the rest.
         val pinned = PinnedServers.ids().intersect(rows.mapTo(HashSet()) { it.id })
         val ordered = if (pinned.isEmpty()) rows else rows.sortedBy {
@@ -55,14 +58,14 @@ object SubscriptionRenamer {
         val selectors = rows.count { it.type == SubscriptionRefresh.AUTOSELECTOR }
         // Dense positions with the auto selectors at the head: the number is the position, and one statement
         // names the whole group, however many servers it holds.
-        if (pinned.isEmpty() && first == selectors && dao.isDense(groupId)) {
+        if (pinned.isEmpty() && warp == 0L && first == selectors && dao.isDense(groupId)) {
             dao.renameByOrder(groupId, SubscriptionRefresh.AUTOSELECTOR, PREFIX, first.toLong())
             return
         }
         val pending = ArrayList<Pair<Long, String>>()
         var number = 0
         for (row in ordered) {
-            if (row.type == SubscriptionRefresh.AUTOSELECTOR) continue
+            if (row.type == SubscriptionRefresh.AUTOSELECTOR || row.id == warp) continue
             number++
             val name = PREFIX + number
             if (row.name != name) pending.add(row.id to name)

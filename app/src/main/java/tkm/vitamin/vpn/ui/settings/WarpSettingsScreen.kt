@@ -19,10 +19,12 @@ import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ktx.runOnMainDispatcher
 import tkm.vitamin.vpn.ui.profile.ProfileSettingsActivity
 import tkm.vitamin.vpn.ui.warp.WarpClient
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 import tkm.vitamin.vpn.ui.warp.WarpGenerate
 import tkm.vitamin.vpn.validation.Validation
 import kotlinx.coroutines.launch
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
+import tkm.vitamin.vpn.database.GroupRepo
 
 /**
  * Routing Settings › WARP: the desktop Warp tab (dialog_manage_routes.cpp:433-503, 570-590), saved as it is edited.
@@ -153,6 +155,8 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             setText(SettingsRegistry.WARP_EP, identity.endpoint)
             setText(SettingsRegistry.WARP_IFC_ADDRS, addresses)
             setText(SettingsRegistry.WARP_RESERVED, identity.reserved.joinToString("\n"))
+            // The WARP server in the list follows the identity the generator just wrote (WarpProfile).
+            lifecycleScope.launch { WarpProfile.create(GroupRepo.currentId()) }
         }
         reloadIfEnabled()
     }

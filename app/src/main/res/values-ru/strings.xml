@@ -1390,6 +1390,7 @@
     <string name="warp_generate_identity_masque_sum">Зарегистрировать новое устройство Cloudflare WARP для MASQUE и заполните поля ключа, адреса и сервера выше</string>
     <string name="warp_generate_identity_wireguard_sum">Создать учётную запись Cloudflare WARP и заполните поля ключа, адреса и конечной точки выше</string>
     <string name="warp_generate_success">Успешно!</string>
+    <string name="warp_regenerate">Сгенерировать WARP заново</string>
     <string name="warp_generate_sum">Получает новую конфигурацию выбранного режима из API Cloudflare</string>
     <string name="warp_http3_fallback">HTTP/3 (с откатом на HTTP/2)</string>
     <string name="warp_http3_only">Только HTTP/3</string>

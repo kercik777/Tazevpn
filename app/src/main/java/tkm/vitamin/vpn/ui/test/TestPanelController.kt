@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import tkm.vitamin.vpn.ui.warp.WarpProfile
 
 /**
  * The bulk-test panel of the profiles screen, inflated into [container] (a slot dedicated to it at the bottom of
@@ -546,7 +547,8 @@ class TestPanelController(
             stopOtherAction.isVisible
     }
 
-    private fun removableIds(s: TestUiState): List<Long> = s.failedIds().filter { it != runningId }
+    private fun removableIds(s: TestUiState): List<Long> =
+        s.failedIds().filter { it != runningId && !WarpProfile.isWarp(it) }
 
     private fun renderBody(s: TestUiState) {
         okCount.setTextIfChanged(s.ok.toString())

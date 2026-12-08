@@ -333,6 +333,12 @@ object SettingsRegistry {
     @JvmField val WARP_AMNEZIA_PACKETS = stringList("warp_amnezia_packets", emptyList())
     @JvmField val WARP_RESERVED = stringList("warp_reserved", emptyList())
     @JvmField val WARP_TOS_ACCEPTED = bool("warp_tos_accepted", false)
+    /**
+     * The id of the WARP profile the app keeps in the current group: created from the generated identity, named
+     * "WARP", always listed right after the auto selectors and left alone by the subscription diff, the renaming,
+     * the sorting and the cleanup filters. 0 = none, the first launch creates it.
+     */
+    @JvmField val WARP_PROFILE_ID = long("warp_profile_id", 0L) { it >= 0 }
     @JvmField val WARP_MASQUE_EP = string("warp_masque_ep", "")
     @JvmField val WARP_MASQUE_PRIVATE_KEY = string("warp_masque_private_key", "")
     @JvmField val WARP_MASQUE_PEER_PUBLIC_KEY = string("warp_masque_peer_public_key", "")

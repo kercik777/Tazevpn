@@ -229,6 +229,8 @@ object ProfileManager {
         if (DataStore.selectedProxy == profileId) {
             DataStore.selectedProxy = 0L
         }
+        // The built-in WARP row is forgotten with the row: its id may be reused by a later insert.
+        if (DataStore.warpProfileId == profileId) DataStore.warpProfileId = 0L
         iterator { onRemoved(groupId, profileId) }
     }
 
@@ -273,6 +275,8 @@ object ProfileManager {
             false
         }
         if (DataStore.selectedProxy in deleted) DataStore.selectedProxy = 0L
+        // The built-in WARP row is forgotten with the row: its id may be reused by a later insert.
+        if (DataStore.warpProfileId in deleted) DataStore.warpProfileId = 0L
         for (gid in groups) GroupRepo.postReload(gid)
         val deletedSet = deleted.toHashSet()
         return DeleteOutcome(ok, deleted, requested.filter { it !in deletedSet }, stopping?.takeIf { ok && it.id in deletedSet })
