@@ -559,6 +559,22 @@ class MainActivity : KeygenActivity() {
                 } else updateUntil()
             }
         })
+
+        // The addresses the app carries are kept as secrets; this card leads to the screen that writes such a block.
+        val secrets = card()
+        secrets.addView(label(getString(R.string.secrets_title), 15f, textColor, bold = true))
+        secrets.addView(
+            label(getString(R.string.secrets_card_hint), 12f, mutedColor).apply {
+                setPadding(0, dp(6), 0, dp(10))
+                setLineSpacing(dp(2).toFloat(), 1f)
+            }
+        )
+        secrets.addView(
+            button(getString(R.string.secrets_screen), ButtonStyle.SECONDARY) { startScreen(SecretsActivity::class.java) },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(48)),
+        )
+        column.addView(secrets, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+
         return screenView(column)
     }
 }

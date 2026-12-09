@@ -99,4 +99,21 @@
     <string name="nothing_to_copy">Нечего копировать</string>
     <string name="saved">Файл сохранён</string>
     <string name="save_failed">Не удалось сохранить файл</string>
+
+    <string name="secrets_screen">Секреты</string>
+    <string name="secrets_title">Скрыть адрес</string>
+    <string name="secrets_hint">Адреса config.json и update.json лежат в приложении зашифрованными, кусками. Здесь собирается такой же блок для AppConfig.kt: адрес не остаётся в APK ни одной строкой. После вставки приложение нужно пересобрать.</string>
+    <string name="secrets_card_hint">Новый блок для адреса: ключ и куски, из которых приложение собирает его обратно.</string>
+    <string name="secret_target_label">Какой адрес</string>
+    <string name="secret_target_links">Список подписок</string>
+    <string name="secret_target_update">Обновления</string>
+    <string name="secret_value_label">Адрес целиком</string>
+    <string name="secret_value_hint">https://…</string>
+    <string name="secret_parts_label">На сколько частей резать</string>
+    <string name="secret_parts_hint">От 2 до 8</string>
+    <string name="secret_generate">Сгенерировать блок</string>
+    <string name="secret_result_label">Вставить в AppConfig.kt</string>
+    <string name="secret_ok">Готово: блок расшифровался обратно, кусков — %1$d</string>
+    <string name="secret_bad">Не сошлось при проверке: этот блок не копируйте</string>
+    <string name="secret_no_value">Вставьте адрес</string>
 </resources>
