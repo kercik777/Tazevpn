@@ -84,7 +84,7 @@ class ConfigGenerator @JvmOverloads constructor(
                 }
                 core["route"]=route
             }
-            if(settings.vpnMode && settings.perAppEnabled) VpnAppGuard.apply(core,settings.perAppAllowedUids)
+            if(settings.vpnMode && settings.perAppEnabled) VpnAppGuard.apply(core,settings.perAppAllowedUids,settings.perAppBypass)
             return GeneratedConfig(
                 coreConfig = core.toCompact(),
                 xrayConfig = null,
@@ -145,7 +145,7 @@ class ConfigGenerator @JvmOverloads constructor(
         val routeOrigins = routeRules.filterIsInstance<JsonObject>().map { rule ->
             state.routeRuleOrigins[rule] ?: RouteRuleOrigin(RouteRuleOriginKind.QUIC_GUARD)
         }
-        if(settings.vpnMode && settings.perAppEnabled) VpnAppGuard.apply(state.coreConfig,settings.perAppAllowedUids)
+        if(settings.vpnMode && settings.perAppEnabled) VpnAppGuard.apply(state.coreConfig,settings.perAppAllowedUids,settings.perAppBypass)
         val guardCount = (state.coreConfig.obj("route").array("rules").size - routeRules.size).coerceAtLeast(0)
         buildExperimentalSection(state)
         buildServicesSection(state)
