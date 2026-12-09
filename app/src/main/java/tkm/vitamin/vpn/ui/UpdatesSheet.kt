@@ -44,7 +44,7 @@ object UpdatesSheet {
     private var offered = false
 
     /** How long the prompt waits for the window to come to the front, and how often it looks. */
-    private const val FRONT_WAIT_MS = 5_000L
+    private const val FRONT_WAIT_MS = 12_000L
     private const val FRONT_STEP_MS = 150L
 
     /** The «Обновления» screen, built on [fragment]'s context; its view lifecycle owns the check that runs there. */
@@ -177,8 +177,9 @@ object UpdatesSheet {
     }
 
     /**
-     * Once per launch, at the first screen: asks the document and, when it names a newer build with a place to get it,
-     * shows the prompt. Silent when there is nothing new or no answer at all — the launch is not a place for errors.
+     * Once per launch, at the first screen: asks the document and, when it names a newer build, shows the prompt —
+     * with the places to get it, or, while the provider has not published any, with the note that says so. Silent
+     * when there is nothing new or no answer at all: the launch is not a place for errors.
      */
     fun offerOnLaunch(activity: FragmentActivity) {
         if (offered) return
@@ -188,18 +189,32 @@ object UpdatesSheet {
         activity.lifecycleScope.launch {
             val answer = withContext(Dispatchers.IO) { AppUpdates.fetch(AppConfig.UPDATE_JSON_URL) }
             val release = answer.release ?: return@launch
-            // Without an address there is nothing to press: the prompt waits until the provider names one.
-            if (release.sources.isEmpty()) return@launch
             if (!AppUpdates.isNewer(release.version, installed)) return@launch
             if (!awaitFront(activity)) return@launch
-            MobileAlertDialogBuilder(activity)
-                .setTitle(R.string.qmobile_updates)
-                .setMessage(activity.getString(R.string.qmobile_updates_available, release.version))
-                .setPositiveButton(R.string.qmobile_updates_update) { _, _ -> choose(activity, release) }
+            showPrompt(activity, release)
+        }
+    }
+
+    /**
+     * The prompt itself: a newer build and the way to it. «Обновить» lists the places the document names; while it
+     * names none, there is nothing to press, and the prompt says so with a single «Понятно» instead of a button that
+     * would do nothing.
+     */
+    private fun showPrompt(activity: FragmentActivity, release: AppUpdates.Release) {
+        val message = StringBuilder(activity.getString(R.string.qmobile_updates_available, release.version))
+        val places = release.sources.isNotEmpty()
+        if (!places) message.append("\n\n").append(activity.getString(R.string.qmobile_updates_no_sources))
+        val dialog = MobileAlertDialogBuilder(activity)
+            .setTitle(R.string.qmobile_updates)
+            .setMessage(message)
+        if (places) {
+            dialog.setPositiveButton(R.string.qmobile_updates_update) { _, _ -> choose(activity, release) }
                 // Only this launch is postponed: the app asks again the next time it is opened.
                 .setNegativeButton(R.string.qmobile_updates_skip, null)
-                .show()
+        } else {
+            dialog.setPositiveButton(R.string.qmobile_updates_ok, null)
         }
+        dialog.show()
     }
 
     /**

@@ -19,6 +19,7 @@
     <string name="qmobile_updates_sources_title">Откуда скачать</string>
     <string name="qmobile_updates_update">Обновить</string>
     <string name="qmobile_updates_skip">Пропустить</string>
+    <string name="qmobile_updates_ok">Понятно</string>
     <string name="qmobile_updates_no_sources">Адрес для скачивания пока не указан.</string>
     <string name="qmobile_subscription_updated_at">%1$s</string>
 <string name="qmobile_mtu_manual">Ввести вручную</string>

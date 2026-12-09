@@ -19,6 +19,7 @@
     <string name="qmobile_updates_sources_title">Download from</string>
     <string name="qmobile_updates_update">Update</string>
     <string name="qmobile_updates_skip">Skip</string>
+    <string name="qmobile_updates_ok">Got it</string>
     <string name="qmobile_updates_no_sources">No download address is given yet.</string>
     <string name="qmobile_subscription_updated_at">%1$s</string>
 <string name="qmobile_mtu_manual">Enter manually</string>
