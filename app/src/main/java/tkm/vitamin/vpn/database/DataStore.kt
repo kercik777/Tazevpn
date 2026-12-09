@@ -228,7 +228,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     internal const val TUN_PROTECTION_MODES_MIGRATED = "tun_protection_modes_v1_migrated"
     private const val KEY_FIRST_CONNECT_NOTICE = "first_connect_notice_shown"
-    private const val PER_APP_OFF_DEFAULT_APPLIED = "per_app_off_default_v2_applied"
 
     fun migrateTunProtectionModes() {
         if (configurationStore.getBoolean(TUN_PROTECTION_MODES_MIGRATED, false)) return
@@ -238,19 +237,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
             SettingsRegistry.BLOCK_UNOWNED_TUN_STRICT.key to SettingsRegistry.BLOCK_UNOWNED_TUN_STRICT.encode(false),
             TUN_PROTECTION_MODES_MIGRATED to "true",
         ))
-    }
-
-    /**
-     * The per-app VPN is off by default, as in Rawline: "Все приложения", and the person picks the mode and the apps
-     * in the app list. An earlier build wrote "on, all but the selected" into every install that had never touched
-     * the switch, and a stored value beats a default forever, so such an install is put back once. The list it may
-     * hold is left alone: with the mode off it is not used, and it is the person's own if they ever chose one.
-     */
-    fun migratePerAppDefaults() {
-        if (configurationStore.getBoolean(PER_APP_OFF_DEFAULT_APPLIED, false)) return
-        configurationStore.putBoolean(Key.PROXY_APPS, false)
-        configurationStore.putBoolean(Key.BYPASS_MODE, false)
-        configurationStore.putBoolean(PER_APP_OFF_DEFAULT_APPLIED, true)
     }
 
     var blockQuic by SettingsRegistry.BLOCK_QUIC

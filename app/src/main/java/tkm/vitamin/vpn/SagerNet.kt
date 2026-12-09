@@ -87,7 +87,6 @@ class SagerNet : Application(),
 
         if (isMainProcess) {
             DataStore.migrateTunProtectionModes()
-            DataStore.migratePerAppDefaults()
             if (!DataStore.configurationStore.getBoolean("mobile_gray_300_color_migrated", false)) {
                 DataStore.appTheme = tkm.vitamin.vpn.utils.Theme.GREY
                 DataStore.useSystemTheme = false
