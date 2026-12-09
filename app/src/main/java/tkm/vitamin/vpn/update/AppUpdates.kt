@@ -149,6 +149,72 @@ object AppUpdates {
     }
 
     /**
+     * A key or a value as the document means it: `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\uXXXX` become the
+     * characters they stand for, a surrogate pair being just two of the last kind in a row. An escape this reader does
+     * not know is left exactly as it stands, backslash included: the document is hand-written, so a backslash there is
+     * more likely a part of the text than a mistake to be silently dropped.
+     */
+    private fun unescape(value: String): String {
+        if (!value.contains('\\')) return value
+        val text = StringBuilder(value.length)
+        var index = 0
+        while (index < value.length) {
+            val char = value[index]
+            if (char != '\\' || index + 1 >= value.length) {
+                text.append(char)
+                index++
+                continue
+            }
+            when (val escaped = value[index + 1]) {
+                '"', '\\', '/' -> {
+                    text.append(escaped)
+                    index += 2
+                }
+                'b' -> {
+                    text.append('\b')
+                    index += 2
+                }
+                'f' -> {
+                    text.append('\u000C')
+                    index += 2
+                }
+                'n' -> {
+                    text.append('\n')
+                    index += 2
+                }
+                'r' -> {
+                    text.append('\r')
+                    index += 2
+                }
+                't' -> {
+                    text.append('\t')
+                    index += 2
+                }
+                'u' -> {
+                    // Exactly four hex digits; anything else is not an escape and stays as it was written.
+                    val end = index + 6
+                    val hex = if (end <= value.length) value.substring(index + 2, end) else ""
+                    val code = hex.takeIf { digits -> digits.all { digit -> isHexDigit(digit) } }?.toIntOrNull(16)
+                    if (code != null) {
+                        text.append(code.toChar())
+                        index = end
+                    } else {
+                        text.append(char)
+                        index++
+                    }
+                }
+                else -> {
+                    text.append(char)
+                    index++
+                }
+            }
+        }
+        return text.toString()
+    }
+
+    private fun isHexDigit(char: Char) = char in '0'..'9' || char in 'a'..'f' || char in 'A'..'F'
+
+    /**
      * Whether [candidate] names a newer build than [installed]: "1.10" is newer than "1.9", the parts compared as
      * numbers and the missing ones read as zero. A tag such as "v1.2.3" is read for its numbers.
      */
