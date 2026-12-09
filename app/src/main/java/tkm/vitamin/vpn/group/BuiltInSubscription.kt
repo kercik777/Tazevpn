@@ -43,6 +43,14 @@ object BuiltInSubscription {
 
     /** When the built-in subscription last came in, in epoch seconds. */
     private const val KEY_LAST_REFRESH = "builtin_last_refresh"
+    /**
+     * Whether the last [ensure] moved the subscription to a link the list names first now: the provider has replaced
+     * the links, so the servers the app holds were taken from links that may be gone. Read by [start] to fetch at once
+     * instead of waiting for the period - a person whose provider has just moved is not asked to sit on dead servers.
+     */
+    @Volatile
+    private var movedToNewLink = false
+
     /** Set once the shipped selector defaults were applied to a selector made by an earlier version. */
     private const val KEY_SELECTOR_DEFAULTS = "builtin_selector_defaults_v2"
     /** Set once a selector made before the per-connection default was switched to it. */
@@ -77,6 +85,7 @@ object BuiltInSubscription {
                 Logs.i("[Subscription] the list starts with another link, the subscription follows it")
                 own.url = url
                 GroupRepo.save(own)
+                movedToNewLink = true
             }
             return@withContext own.id
         }
@@ -91,6 +100,7 @@ object BuiltInSubscription {
      */
     suspend fun start(force: Boolean = false) {
         failedState.value = false
+        movedToNewLink = false
         // The group as the last known list makes it, so that the screen has its subscription at once...
         ensure()
         // ...and then the list itself: it decides which links the subscription is made of, and a group that is known
@@ -116,7 +126,9 @@ object BuiltInSubscription {
         val last = maxOf(group.subLastUpdate, DataStore.profileCacheStore.getLong(KEY_LAST_REFRESH, 0L))
         val due = if (interval > 0L) last <= 0L || System.currentTimeMillis() / 1000 - last >= interval
         else DataStore.subUpdateOnOpen
-        if (!hasServers(id) || due) {
+        // A subscription that has just moved to another link is fetched at once: its servers came from the links the
+        // provider has replaced, and the period was counted for those.
+        if (!hasServers(id) || due || movedToNewLink) {
             refresh()
         } else {
             val selectorId = ensureAutoSelector(id)

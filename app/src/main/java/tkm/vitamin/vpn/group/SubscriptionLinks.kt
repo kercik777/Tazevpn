@@ -92,13 +92,6 @@ object SubscriptionLinks {
     @Volatile
     private var labelMap: Map<String, String> = emptyMap()
 
-    /**
-     * How long a list is trusted without asking for it again. The document is a few hundred bytes that changes when the
-     * provider adds or reorders a link, and asking for it on every start put a request - and, while another VPN holds
-     * the network, its whole timeout plus the Yandex fallback - in front of the servers the user is waiting for.
-     */
-    private const val FRESH_SECONDS = 6L * 60 * 60
-
     /** Whether the online list was asked for in this run of the app. */
     @Volatile
     private var fetched = false
@@ -157,23 +150,19 @@ object SubscriptionLinks {
     }
 
     /**
-     * Asks the provider for the list - once per run of the app while the stored one is younger than [FRESH_SECONDS],
-     * or on every call with [force] - and returns the links to use. Only a whole list of a version this build reads
-     * replaces the stored one: a request that fails, an answer that is not a list, and a version from the future all
-     * leave the last good list in place. [interactive] lets a Yandex challenge be put to the user, when the caller is
-     * acting on their behalf.
+     * Asks the provider for the list - once per run of the app, or on every call with [force] - and returns the links
+     * to use. The list has no shelf life: it is a few hundred bytes, and the links it names are what every server is
+     * taken by, so a list the provider has already replaced is worth less than the request it costs to ask for it.
+     * Only a whole list of a version this build reads replaces the stored one: a request that fails, an answer that is
+     * not a list, and a version from the future all leave the last good list in place, which is what keeps the app
+     * working while the provider's own address is unreachable. [interactive] lets a Yandex challenge be put to the
+     * user, when the caller is acting on their behalf.
      */
     suspend fun refresh(force: Boolean = false, interactive: Boolean = false): List<String> {
         return lock.withLock {
             if (force || !fetched) {
                 fetched = true
-                // A list younger than FRESH_SECONDS is used as it is: the update it feeds is worth more than the
-                // confirmation that the document has not changed.
-                if (!force && isFresh()) {
-                    Logs.i("[Subscription] the list is fresh, ${current().size} links")
-                } else {
-                    fetchAndStore(interactive)
-                }
+                fetchAndStore(interactive)
             }
             current()
         }
@@ -192,12 +181,6 @@ object SubscriptionLinks {
         }
         if (fresh != null) store(fresh)
         else Logs.w("[Subscription] the list stays as it was, ${current().size} links")
-    }
-
-    /** Whether the stored list is young enough to be used without asking for it. */
-    private fun isFresh(): Boolean {
-        val at = snapshot().fetchedAt
-        return at > 0 && System.currentTimeMillis() / 1000 - at < FRESH_SECONDS
     }
 
     /**

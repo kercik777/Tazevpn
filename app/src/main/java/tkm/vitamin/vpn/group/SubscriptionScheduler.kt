@@ -189,24 +189,44 @@ object SubscriptionScheduler {
     }
 
     /**
+     * The provider's list of links, asked for right before the servers it names. A list that cannot be fetched keeps
+     * the one the app has and the update goes on; only a cancelled coroutine stops here.
+     */
+    private suspend fun askForTheList() {
+        try {
+            SubscriptionLinks.refresh(force = true, interactive = false)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w("SubscriptionScheduler: the list could not be asked for", e)
+        }
+    }
+
+    /**
      * CheckAutoUpdate (GroupUpdater.cpp:525-535): queues every group whose period is over, in tab order; returns how
      * many queued. A group that is not due yet is left for a later poll, however close its time is.
+     *
+     * The list of links is asked for first, and only when something is due: the provider may have replaced the links,
+     * and the servers are taken by the links it names now. A list that cannot be fetched keeps the one the app has and
+     * the update goes on - the document is the map, not the road.
      */
-    private fun checkAutoUpdate(): Int {
+    private suspend fun checkAutoUpdate(): Int {
         val now = nowSeconds()
         val global = DataStore.subAutoUpdate
         val respectServer = DataStore.subRespectServerInterval
-        var queued = 0
-        for (group in GroupRepo.all()) {
+        val dueGroups = GroupRepo.all().filter { group ->
             val interval = interval(group, global, respectServer)
-            if (interval <= 0 || due(group, interval) > now) continue
+            interval > 0 && due(group, interval) <= now
+        }
+        if (dueGroups.isEmpty()) return 0
+        askForTheList()
+        for (group in dueGroups) {
             attempts[group.id] = now
             Logs.i(app.getString(R.string.subs_auto_update_running, group.displayName()))
             // Failures go to the log only (notifyErrors is off for a background refresh).
             SubscriptionQueue.refreshGroup(group.id, showDiff = false, foreground = false)
-            queued++
         }
-        return queued
+        return dueGroups.size
     }
 
     private suspend fun <T> ListenableFuture<T>.await(): T = suspendCancellableCoroutine { cont ->
@@ -235,6 +255,8 @@ object SubscriptionScheduler {
         val now = System.currentTimeMillis() / 1000
         val groups = GroupRepo.all().filter { group -> intervalOf(group)?.let { due(group, it, now) } == true }
         if (groups.isEmpty()) return@withLock
+        // The same order as the worker's: the list of links first, then the servers it names.
+        askForTheList()
         DataStore.subAutoUpdateLast = now
         Logs.i(app.getString(R.string.subs_auto_update_running, app.getString(R.string.subs_auto_update_task)))
         for (group in groups) SubscriptionQueue.refreshGroup(group.id, false, foreground = false)
