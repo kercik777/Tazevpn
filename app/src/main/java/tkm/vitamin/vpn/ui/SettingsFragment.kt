@@ -24,7 +24,6 @@ import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ui.settings.SettingsScreenFragment
 import tkm.vitamin.vpn.utils.Theme
 import tkm.vitamin.vpn.widget.applyListInsets
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Hosts the settings root and its sub-screens; back and the toolbar arrow return to the previous screen. */
@@ -239,9 +238,11 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val value = input.text.toString().filter { it.isDigit() }.toIntOrNull()
+                // The charge is read here and nowhere else: nothing is checked while the dialog opens, only when its
+                // button is pressed.
                 val charge = batteryPercent()
-                // One point of drift counts: the charge keeps moving while the dialog is open.
-                if (value == null || charge < 0 || abs(value - charge) > 1) {
+                // The number has to be the charge itself: one point off is a wrong password.
+                if (value == null || charge < 0 || value != charge) {
                     dialog.dismiss()
                     openSecretDialog(wrong = true)
                 } else {

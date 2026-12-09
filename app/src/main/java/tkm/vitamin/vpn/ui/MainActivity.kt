@@ -609,7 +609,8 @@ class MainActivity : ThemedActivity(),
             }
         } else if (DataStore.serviceErrorRuleSets) {
             bar.setAction(R.string.rule_set_deferred_action) { confirmStartWithoutRuleSets() }
-        } else {
+        } else if (DataStore.settingsLogsUnlocked) {
+            // The logs are for the owner of the phone until the secret password says otherwise.
             bar.setAction(R.string.menu_log) { displayFragmentWithId(R.id.nav_logcat) }
         }
         errorBar = bar.addCallback(object : Snackbar.Callback() {
