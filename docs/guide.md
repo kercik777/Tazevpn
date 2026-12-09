@@ -15,8 +15,8 @@
 | Контакты разработчика | `docs/contacts.md` + класс `DeveloperContacts` |
 | Секретный пароль на логи | `app/src/main/java/tkm/vitamin/vpn/ui/SettingsFragment.kt` |
 | Сборка APK | `.github/workflows/build.yml` |
-| Образец файла обновлений | `docs/update.json` |
-| Правила файла обновлений | `docs/update.md` |
+| Файл обновлений (не в проекте) | `https://bayram9797.github.io/config/update.json` |
+| Правила файла обновлений | `docs/update.md` (образец — прямо в нём) |
 
 ---
 
@@ -84,7 +84,12 @@ print(''.join(f"{ord(c) ^ ord(key[i % len(key)]):02x}" for i, c in enumerate(url
 ## 4. Файл обновлений (`update.json`)
 
 Экран: меню группы (три точки у подписки) → «Обновления» → «Проверить обновления».
-Образец — `docs/update.json`, правила подробно — `docs/update.md`. Коротко:
+
+**В проекте этого файла нет, и быть не должно.** Он живёт только на вашем сайте по адресу из
+`AppConfig.UPDATE_JSON_URL` — там вы его и правите. В `docs/update.md` он приведён как образец, чтобы было с чего
+скопировать формат; приложение на образец не смотрит.
+
+Коротко:
 
 ```json
 {
