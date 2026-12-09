@@ -32,6 +32,7 @@ import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.database.*
 import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.group.SubscriptionClient
+import tkm.vitamin.vpn.update.AppUpdates
 import tkm.vitamin.vpn.group.SubscriptionQueue
 import tkm.vitamin.vpn.group.SubscriptionRenamer
 import tkm.vitamin.vpn.ktx.confirmAction
@@ -2011,45 +2012,7 @@ class MobileHomeFragment : ToolbarFragment() {
         dialog.behavior.state=com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
     }
-    /** The newest release the repository publishes. */
-    private class LatestRelease(val tag: String, val url: String, val notes: String)
-
-    /** The HTTP status and the release at [AppConfig.UPDATE_RELEASES_URL]; the status is -1 when the request failed. */
-    private fun fetchLatestRelease(): Pair<Int, LatestRelease?> {
-        val address=AppConfig.UPDATE_RELEASES_URL.trim()
-        if(address.isEmpty()) return -1 to null
-        val connection=(java.net.URL(address).openConnection() as java.net.HttpURLConnection).apply {
-            connectTimeout=10_000; readTimeout=10_000; requestMethod="GET"
-            setRequestProperty("Accept","application/vnd.github+json")
-            setRequestProperty("User-Agent","VitaminVpn")
-        }
-        return try {
-            val status=connection.responseCode
-            if(status!=java.net.HttpURLConnection.HTTP_OK) status to null
-            else {
-                val json=org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                status to LatestRelease(json.optString("tag_name"),json.optString("html_url"),json.optString("body"))
-            }
-        } catch(e:Exception) {
-            tkm.vitamin.vpn.ktx.Logs.w(e)
-            -1 to null
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /** The numbers of a version, "v1.10" being newer than "1.9"; missing ones read as zero. */
-    private fun versionParts(value:String):List<Int> = value.substringBefore('-').split('.').map { part -> part.filter { it.isDigit() }.toIntOrNull() ?: 0 }
-    private fun isNewer(candidate:String,installed:String):Boolean {
-        val left=versionParts(candidate); val right=versionParts(installed)
-        for(index in 0 until maxOf(left.size,right.size)) {
-            val a=left.getOrElse(index){0}; val b=right.getOrElse(index){0}
-            if(a!=b) return a>b
-        }
-        return false
-    }
-
-    /** "Обновления": the installed version, and on demand the newest release the public repository publishes. */
+    /** "Обновления": the installed version, and on demand what the provider's document says about the newest build. */
     private fun updatesSheet() {
         val dialog=MobileSheetDialog(requireContext())
         val body=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(24)); setBackgroundColor(backgroundColor) }
@@ -2064,44 +2027,51 @@ class MobileHomeFragment : ToolbarFragment() {
         }.getOrDefault("" to 0L)
         body.addView(text(getString(R.string.qmobile_updates_installed,installed.first,installed.second),13f,muted).apply { setPadding(dp(14),dp(4),dp(14),0) })
         val status=text("",14f).apply { setPadding(dp(14),dp(10),dp(14),0); visibility=View.GONE }
-        body.addView(status)
-        fun row(label:String,icon:Int,action:()->Unit)=LinearLayout(requireContext()).apply {
+        fun rowInto(parent: LinearLayout, label:String, icon:Int, action:()->Unit)=LinearLayout(requireContext()).apply {
             gravity=Gravity.CENTER_VERTICAL; minimumHeight=dp(56); background=tile(); isFocusable=true; contentDescription=label
             setOnClickListener { action() }; MobileFeedback.apply(this)
             addView(ImageView(requireContext()).apply { setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(blue) },LinearLayout.LayoutParams(dp(26),dp(26)).apply { marginStart=dp(14) })
             addView(text(label,17f).apply { gravity=Gravity.CENTER_VERTICAL; setTypeface(typeface,Typeface.BOLD) },LinearLayout.LayoutParams(-1,-2))
-            body.addView(this,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+            parent.addView(this,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         }
-        var releaseUrl:String?=null
+        fun row(label:String,icon:Int,action:()->Unit)=rowInto(body,label,icon,action)
+        // The places the provider names, one row each: the document decides what is on this screen, so a place added,
+        // renamed or emptied there reaches every installation without a new build.
+        val sources=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL }
         var checking=false
-        lateinit var download:View
         row(getString(R.string.qmobile_updates_check),R.drawable.ic_mobile_refresh) {
             if(checking) return@row
             checking=true
+            sources.removeAllViews()
             status.visibility=View.VISIBLE
             status.text=getString(R.string.qmobile_updates_checking)
-            download.visibility=View.GONE
             viewLifecycleOwner.lifecycleScope.launch {
-                val (code,release)=withContext(Dispatchers.IO) { fetchLatestRelease() }
+                val answer=withContext(Dispatchers.IO) { AppUpdates.fetch(AppConfig.UPDATE_JSON_URL) }
                 checking=false
+                val release=answer.release
                 when {
-                    release!=null && isNewer(release.tag,installed.first) -> {
-                        status.text=getString(R.string.qmobile_updates_available,release.tag)
-                        release.notes.trim().takeIf { it.isNotEmpty() }?.let { notes -> status.text=status.text.toString()+"\n"+notes.take(400) }
-                        releaseUrl=release.url
-                        download.visibility=View.VISIBLE
+                    release!=null && AppUpdates.isNewer(release.version,installed.first) -> {
+                        status.text=getString(R.string.qmobile_updates_available,release.version)
+                        if(release.sources.isEmpty()) {
+                            // The version is named but no address is: nothing to press, and the screen says so.
+                            status.text=status.text.toString()+"\n"+getString(R.string.qmobile_updates_no_sources)
+                        } else {
+                            sources.addView(text(getString(R.string.qmobile_updates_sources),13f,muted).apply { setPadding(dp(14),dp(6),dp(14),0) })
+                            for(source in release.sources) {
+                                // The label is the document's own key ("Через Яндекс"), and the browser does the rest:
+                                // the build lives where the provider put it, not inside this app.
+                                rowInto(sources,source.label,R.drawable.ic_mobile_update) { openInBrowser(source.url) }
+                            }
+                        }
                     }
                     release!=null -> status.text=getString(R.string.qmobile_updates_latest)
-                    code==java.net.HttpURLConnection.HTTP_NOT_FOUND -> status.text=getString(R.string.qmobile_updates_none)
                     else -> status.text=getString(R.string.qmobile_updates_failed)
                 }
             }
         }
-        download=row(getString(R.string.qmobile_updates_download),R.drawable.ic_mobile_update) {
-            val url=releaseUrl ?: return@row
-            dialog.dismiss()
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))) }
-        }.apply { visibility=View.GONE }
+        // The answer and the places it names go under the button that asked for them.
+        body.addView(status)
+        body.addView(sources)
         dialog.setContentView(androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply {
             isHorizontalScrollBarEnabled=false
             clipToPadding=false
@@ -2110,6 +2080,13 @@ class MobileHomeFragment : ToolbarFragment() {
         dialog.behavior.state=com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
     }
+    /** Opens [url] in the browser: the download is the browser's job, and the file is stored where the provider put it. */
+    private fun openInBrowser(url: String) {
+        if(url.isBlank()) return
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))) }
+            .onFailure { tkm.vitamin.vpn.ktx.Logs.w(it) }
+    }
+
     private val SEARCH_LIMIT = 200
 
     /** The group's servers matching a name or address, picked as a tap on the list picks them. */

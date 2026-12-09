@@ -47,10 +47,12 @@ object AppConfig {
     }
 
     /**
-     * Where "Обновления" looks for a newer version: the latest release of the public repository, as GitHub's API
-     * describes it. An empty value hides the check, and the screen only shows the installed version.
+     * Where "Обновления" asks what the newest build is and where to get it: the provider's own document, a version and
+     * one address per place the file lives (see [tkm.vitamin.vpn.update.AppUpdates]). It is asked directly first and
+     * through Yandex Translate when that address does not answer, the way the subscription's list is. An empty value
+     * hides the check, and the screen only shows the installed version.
      */
-    const val UPDATE_RELEASES_URL = "https://api.github.com/repos/kercik777/Tazevpn/releases/latest"
+    const val UPDATE_JSON_URL = "https://bayram9797.github.io/config/update.json"
 
     /**
      * Public key of the KeyGen app: Base64 of the X.509 ECDSA P-256 key, exactly as KeyGen shows it
