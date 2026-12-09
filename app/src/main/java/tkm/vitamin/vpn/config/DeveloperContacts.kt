@@ -11,8 +11,8 @@ import tkm.vitamin.vpn.R
  * entered, and "Связаться с разработчиком" (About, and the group menu on the home screen) shows the same tiles at any
  * time after it. An empty value hides its tile, so the app builds fine with none of them set.
  *
- * Change a line, rebuild, and every screen follows: no other file names these links. docs/contacts.md is the same
- * explanation for whoever edits them next.
+ * Change a line, rebuild, and every screen follows: no other file names these links. docs/guide.md, section 8, is the
+ * same explanation for whoever edits them next.
  */
 object DeveloperContacts {
 
