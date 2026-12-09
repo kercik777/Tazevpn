@@ -185,6 +185,11 @@
 <string name="service_subscription">Служба обновления подписки</string>
 <string name="service_vpn">VPN-сервис</string>
 <string name="settings">Настройки</string>
+<!-- Скрытый путь к логам: пять секунд на заголовке этого экрана, затем заряд телефона в процентах. -->
+<string name="settings_secret_title">Секретный пароль</string>
+<string name="settings_secret_message">Введите секретный пароль, чтобы показать логи.</string>
+<string name="settings_secret_hint">Пароль</string>
+<string name="settings_secret_wrong">Неверный пароль. Попробуйте ещё раз.</string>
 <string name="share">Поделиться</string>
 <string name="share_qr_nfc">QR-код</string>
 <string name="show_direct_speed">Показать прямую скорость</string>

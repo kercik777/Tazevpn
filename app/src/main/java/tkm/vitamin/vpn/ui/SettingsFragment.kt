@@ -1,7 +1,17 @@
 package tkm.vitamin.vpn.ui
 
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.MotionEvent
 import android.view.View
+import android.widget.EditText
+import android.widget.TextView
+import androidx.appcompat.widget.Toolbar
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -10,9 +20,12 @@ import androidx.fragment.app.Fragment
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ui.settings.SettingsScreenFragment
 import tkm.vitamin.vpn.utils.Theme
 import tkm.vitamin.vpn.widget.applyListInsets
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Hosts the settings root and its sub-screens; back and the toolbar arrow return to the previous screen. */
 class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
@@ -47,6 +60,11 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
         }
     }
 
+    // The hidden way to the Logs entry: five seconds on the title of this screen, off every control there is.
+    private val secretHandler = Handler(Looper.getMainLooper())
+    private var secretRunnable: Runnable? = null
+    private var secretTitle: View? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         childFragmentManager.registerFragmentLifecycleCallbacks(listInsets, false)
@@ -73,6 +91,7 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
 
     override fun onDestroyView() {
         childFragmentManager.removeOnBackStackChangedListener(backStackListener)
+        cancelSecret()
         super.onDestroyView()
     }
 
@@ -101,6 +120,8 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
     }
 
     companion object {
+        /** How long the title has to be held: long enough that no one opens the dialog by accident. */
+        private const val SECRET_HOLD_MS = 5_000L
         private const val ARG_SCREEN = "screen"
         private const val ARG_SCREEN_TITLE = "screenTitle"
 
@@ -143,6 +164,100 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
         if (MobilePalette.light) {
             toolbar.navigationIcon?.setTint(ContextCompat.getColor(requireContext(), R.color.black))
         }
+        // Only the root screen's own title carries the hidden gesture.
+        if (!nested) installSecretGesture(toolbar) else cancelSecret()
+    }
+
+    /**
+     * Five seconds on the title of the settings root. Nothing on the screen says so, and the dialog it opens asks for
+     * the phone's charge in percent - a number no one thinks of as a password.
+     */
+    private fun installSecretGesture(toolbar: Toolbar) {
+        // The title itself, or the bar when the layout has not drawn the title's own view yet: the same screen either
+        // way, and neither has an action of its own to lose.
+        val title = titleView(toolbar) ?: toolbar
+        if (secretTitle === title) return
+        cancelSecret()
+        secretTitle = title
+        title.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    cancelSecret()
+                    val runnable = Runnable { openSecretDialog() }
+                    secretRunnable = runnable
+                    secretHandler.postDelayed(runnable, SECRET_HOLD_MS)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelSecret()
+            }
+            // The title has no action of its own, and the release only comes back to the view that took the press.
+            true
+        }
+    }
+
+    private fun cancelSecret() {
+        secretRunnable?.let(secretHandler::removeCallbacks)
+        secretRunnable = null
+        secretTitle?.setOnTouchListener(null)
+        secretTitle = null
+    }
+
+    /** The text view the toolbar draws its title with, or null while the title is not on screen yet. */
+    private fun titleView(toolbar: Toolbar): View? {
+        val wanted = toolbar.title?.toString().orEmpty()
+        if (wanted.isEmpty()) return null
+        for (index in 0 until toolbar.childCount) {
+            val child = toolbar.getChildAt(index) as? TextView ?: continue
+            if (child.text?.toString() == wanted) return child
+        }
+        return null
+    }
+
+    private fun openSecretDialog(wrong: Boolean = false) {
+        val activity = activity ?: return
+        // Once shown, the entry stays: there is nothing to ask a password for.
+        if (DataStore.settingsLogsUnlocked) return
+        val input = EditText(activity).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine()
+            hint = getString(R.string.settings_secret_hint)
+        }
+        val dialog = MobileAlertDialogBuilder(activity)
+            .setTitle(R.string.settings_secret_title)
+            .setMessage(if (wrong) R.string.settings_secret_wrong else R.string.settings_secret_message)
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().filter { it.isDigit() }.toIntOrNull()
+                val charge = batteryPercent()
+                // One point of drift counts: the charge keeps moving while the dialog is open.
+                if (value == null || charge < 0 || abs(value - charge) > 1) {
+                    dialog.dismiss()
+                    openSecretDialog(wrong = true)
+                } else {
+                    dialog.dismiss()
+                    DataStore.settingsLogsUnlocked = true
+                    (childFragmentManager.findFragmentById(R.id.settings) as? SettingsPreferenceFragment)
+                        ?.showLogsEntry()
+                }
+            }
+            input.requestFocus()
+            // The keyboard comes up with the field: the dialog is one number wide.
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        }
+        dialog.show()
+    }
+
+    /** The phone's charge in percent right now, -1 when the system does not say. */
+    private fun batteryPercent(): Int {
+        val context = context ?: return -1
+        val status = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return -1
+        val level = status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = status.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return -1
+        return (level * 100.0 / scale).roundToInt()
     }
 
 }

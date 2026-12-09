@@ -146,6 +146,11 @@
     <string name="clipboard_empty">Clipboard is empty</string>
     <!-- menu category -->
     <string name="settings">Settings</string>
+    <!-- The hidden way to the logs: five seconds on this screen's title, then the phone's charge in percent. -->
+    <string name="settings_secret_title">Secret password</string>
+    <string name="settings_secret_message">Enter the secret password to show the logs.</string>
+    <string name="settings_secret_hint">Password</string>
+    <string name="settings_secret_wrong">Wrong password. Try again.</string>
     <string name="edit">Edit</string>
     <string name="share">Share</string>
     <string name="add_profile">Add profile</string>

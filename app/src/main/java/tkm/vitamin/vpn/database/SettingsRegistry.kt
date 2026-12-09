@@ -159,6 +159,11 @@ object SettingsRegistry {
     /** The selected group tab; resolved through GroupRepo (0 or a missing group = the first group). */
     @JvmField val CURRENT_GROUP = long("current_group", 0L) { it >= 0 }
     @JvmField val SHOW_CONFIG_SECURITY = bool("show_config_security", false)
+    /**
+     * The Logs entry of the settings, shown from the moment the phone's own charge, in percent, is typed into the
+     * dialog a five-second press on the screen's title opens. A person who was not told the trick never finds it.
+     */
+    @JvmField val SETTINGS_LOGS_UNLOCKED = bool("settings_logs_unlocked", false)
 
     // ------------------------------------------------------------------------------------------------ inbound
 

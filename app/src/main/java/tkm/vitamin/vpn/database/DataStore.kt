@@ -161,6 +161,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     // general
     var rememberEnable by SettingsRegistry.REMEMBER_ENABLE
     var skipDeleteConfirmation by SettingsRegistry.SKIP_DELETE_CONFIRMATION
+    var settingsLogsUnlocked by SettingsRegistry.SETTINGS_LOGS_UNLOCKED
 
     // inbound
 
