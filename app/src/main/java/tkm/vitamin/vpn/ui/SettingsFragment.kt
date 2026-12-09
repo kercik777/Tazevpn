@@ -181,13 +181,17 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
         secretTitle = title
         title.setOnTouchListener { _, event ->
             when (event.actionMasked) {
+                // Only the timer goes: the title keeps the listener, so the next press works as well as this one.
                 MotionEvent.ACTION_DOWN -> {
-                    cancelSecret()
-                    val runnable = Runnable { openSecretDialog() }
+                    cancelSecretTimer()
+                    val runnable = Runnable {
+                        secretRunnable = null
+                        openSecretDialog()
+                    }
                     secretRunnable = runnable
                     secretHandler.postDelayed(runnable, SECRET_HOLD_MS)
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelSecret()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelSecretTimer()
             }
             // The title has no action of its own, and the release only comes back to the view that took the press.
             true
@@ -195,10 +199,14 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
     }
 
     private fun cancelSecret() {
-        secretRunnable?.let(secretHandler::removeCallbacks)
-        secretRunnable = null
+        cancelSecretTimer()
         secretTitle?.setOnTouchListener(null)
         secretTitle = null
+    }
+
+    private fun cancelSecretTimer() {
+        secretRunnable?.let(secretHandler::removeCallbacks)
+        secretRunnable = null
     }
 
     /** The text view the toolbar draws its title with, or null while the title is not on screen yet. */
