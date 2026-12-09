@@ -43,6 +43,18 @@ object UpdatesSheet {
     /** Once per launch: the document is asked at the first screen, not again while the app lives. */
     private var offered = false
 
+    /**
+     * The launch is over, so the next one asks again. Called when the main screen is finished — the Back button, or
+     * the task closed — and never when the app merely goes to the background: coming back from there is the same
+     * launch, and the prompt that was dismissed has no business returning by itself.
+     *
+     * «Пропустить» writes nothing anywhere: it closes the window for this launch only, so no build of the app can
+     * postpone the reminder by a day, a week or until the next version. The next launch simply asks again.
+     */
+    fun endLaunch() {
+        offered = false
+    }
+
     /** How long the prompt waits for the window to come to the front, and how often it looks. */
     private const val FRONT_WAIT_MS = 12_000L
     private const val FRONT_STEP_MS = 150L
@@ -209,7 +221,7 @@ object UpdatesSheet {
             .setMessage(message)
         if (places) {
             dialog.setPositiveButton(R.string.qmobile_updates_update) { _, _ -> choose(activity, release) }
-                // Only this launch is postponed: the app asks again the next time it is opened.
+                // Nothing is written down: the window closes and that is all. The next launch asks again.
                 .setNegativeButton(R.string.qmobile_updates_skip, null)
         } else {
             dialog.setPositiveButton(R.string.qmobile_updates_ok, null)

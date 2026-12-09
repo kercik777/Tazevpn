@@ -935,6 +935,9 @@ class MainActivity : ThemedActivity(),
     private var captchaController: MobileCaptchaController?=null
 
     override fun onDestroy() {
+        // Back, or the task closed: this launch is over, and the next one asks about updates again. Going to the
+        // background is not an end — coming back raises no prompt, exactly as «Пропустить» promised.
+        if (isFinishing) UpdatesSheet.endLaunch()
         captchaController?.close();captchaController=null
         super.onDestroy()
         DataStore.configurationStore.unregisterChangeListener(this)
