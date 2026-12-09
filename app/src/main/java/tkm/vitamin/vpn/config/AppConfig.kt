@@ -57,13 +57,13 @@ object AppConfig {
     // The block KeyGen writes: one entry per address, a random key of its own, the text cut into pieces. Replacing
     // these two maps replaces every address the app carries, and nothing else has to change.
     private val SECRET_KEYS: Map<String, ByteArray> = mapOf(
-        "LINKS_URL" to byteArrayOf(17, 80, 36, -82, 5, 67, 14, -93, 126, 43, -124, 75, -57, 78, 22, -69),
-        "UPDATE_URL" to byteArrayOf(83, 103, -10, 104, -64, 27, -58, 18, -51, 52, -19, 69, 41, -52, -1, 74)
+        "LINKS_URL" to byteArrayOf(-54, -73, 28, 120, -98, 79, 59, -82, 63, -10, 105, -38, -25, -54, 93, -95),
+        "UPDATE_URL" to byteArrayOf(27, -40, -25, -97, 31, 103, 104, 14, 40, 51, -66, 16, -78, -21, 17, 122)
     )
 
     private val SECRET_PARTS: Map<String, Array<String>> = mapOf(
-        "LINKS_URL" to arrayOf("eSRQ3nZ5IYwcS", "v05piMvjChnCs", "lsN2bWHAXtJOg", "tedV3OUOBZixg", "xRdMqiG0IXg="),
-        "UPDATE_URL" to arrayOf("OxOCGLMh6T2vV", "ZQ3SKHGfWpQ2A", "+pb65nrxqEKga", "vkCQ1DpFHtWui", "c7lRwy9ao5E=")
+        "LINKS_URL" to arrayOf("osNoCO11FIFdl", "xCohqdklvOAMh", "/3O1PbXdgAtci", "pMs+s3ntX/SBV", "yFaRR7CUpTM="),
+        "UPDATE_URL" to arrayOf("c6yT72xdRyFKU", "sdi04YoTSLvyf", "h2EwB7Sh3Xf52", "IfhR9sYCwahcM", "b1xWkHrBhH8=")
     )
 
     /**
