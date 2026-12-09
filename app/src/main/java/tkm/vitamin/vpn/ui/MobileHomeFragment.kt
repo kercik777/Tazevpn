@@ -2021,10 +2021,17 @@ class MobileHomeFragment : ToolbarFragment() {
             addView(View(requireContext()).apply { background=GradientDrawable().apply { setColor(muted);cornerRadius=dp(2).toFloat() } },FrameLayout.LayoutParams(dp(40),dp(4),Gravity.CENTER))
         },LinearLayout.LayoutParams(-1,dp(48)))
         body.addView(text(getString(R.string.qmobile_updates),18f).apply { setTypeface(typeface,Typeface.BOLD) })
-        val installed=runCatching {
-            val info=requireContext().packageManager.getPackageInfo(requireContext().packageName,0)
-            info.versionName.orEmpty() to androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info)
-        }.getOrDefault("" to 0L)
+        // The version the installed APK carries is read from the package itself; the moment it was installed with it.
+        val installedInfo=runCatching {
+            requireContext().packageManager.getPackageInfo(requireContext().packageName,0)
+        }.getOrNull()
+        val installed=installedInfo?.versionName.orEmpty() to
+            (installedInfo?.let { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it) } ?: 0L)
+        val installedAt=installedInfo?.let { info ->
+            info.lastUpdateTime.takeIf { it > 0L }
+                // A restored package can come without a time: the file it was installed from still has one.
+                ?: runCatching { java.io.File(info.applicationInfo.sourceDir).lastModified() }.getOrDefault(0L)
+        } ?: 0L
         body.addView(text(getString(R.string.qmobile_updates_installed,installed.first,installed.second),13f,muted).apply { setPadding(dp(14),dp(4),dp(14),0) })
         val status=text("",14f).apply { setPadding(dp(14),dp(10),dp(14),0); visibility=View.GONE }
         fun rowInto(parent: LinearLayout, label:String, icon:Int, action:()->Unit)=LinearLayout(requireContext()).apply {
@@ -2050,8 +2057,10 @@ class MobileHomeFragment : ToolbarFragment() {
                 checking=false
                 val release=answer.release
                 when {
-                    release!=null && AppUpdates.isNewer(release.version,installed.first) -> {
-                        status.text=getString(R.string.qmobile_updates_available,release.version)
+                    release!=null && AppUpdates.isNewer(release,installed.first,installedAt) -> {
+                        status.text=release.version
+                            ?.let { getString(R.string.qmobile_updates_available,it) }
+                            ?: getString(R.string.qmobile_updates_available_at,AppUpdates.dateLabel(release.updatedAt))
                         if(release.sources.isEmpty()) {
                             // The version is named but no address is: nothing to press, and the screen says so.
                             status.text=status.text.toString()+"\n"+getString(R.string.qmobile_updates_no_sources)

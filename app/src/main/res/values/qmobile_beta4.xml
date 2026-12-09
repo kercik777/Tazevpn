@@ -13,6 +13,7 @@
     <string name="qmobile_updates_latest">You have the latest version</string>
     <string name="qmobile_updates_none">No new versions yet</string>
     <string name="qmobile_updates_available">Version %1$s is available</string>
+    <string name="qmobile_updates_available_at">An update from %1$s is available</string>
     <string name="qmobile_updates_download">Download</string>
     <string name="qmobile_updates_failed">Could not check for updates</string>
     <string name="qmobile_updates_sources">Download from:</string>

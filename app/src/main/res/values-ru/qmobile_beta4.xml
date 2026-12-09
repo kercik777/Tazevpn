@@ -13,6 +13,7 @@
     <string name="qmobile_updates_latest">У вас последняя версия</string>
     <string name="qmobile_updates_none">Новых версий пока нет</string>
     <string name="qmobile_updates_available">Доступна версия %1$s</string>
+    <string name="qmobile_updates_available_at">Доступно обновление от %1$s</string>
     <string name="qmobile_updates_download">Скачать</string>
     <string name="qmobile_updates_failed">Не удалось проверить обновления</string>
     <string name="qmobile_updates_sources">Откуда скачать:</string>

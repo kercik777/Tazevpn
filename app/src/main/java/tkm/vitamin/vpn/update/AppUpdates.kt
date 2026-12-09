@@ -20,8 +20,14 @@ import java.util.concurrent.TimeUnit
  * fetches the page from its own network. The keys are what the screen shows, so a provider who renames a place, or adds
  * one this build never heard of, is followed without a new build; a key with an empty value is left out entirely.
  *
+ * What says "there is a newer build" is either form of the document, and the app reads its own side by itself:
+ *
+ * - `version`: compared with the version the installed APK carries ([android.content.pm.PackageInfo.versionName]);
+ * - `updated`: the moment the build was published, compared with the moment this phone installed its copy. The owner
+ *   of the build then edits one file per release and never keeps a version number in two places.
+ *
  * ```json
- * { "version": "1.2.2", "Через Яндекс": "https://...", "Через Mailru": "", "Через GitHub": "https://..." }
+ * { "updated": "2026-12-15T10:30:00Z", "Через Яндекс": "https://...", "Через Mailru": "", "Через GitHub": "https://..." }
  * ```
  */
 object AppUpdates {
@@ -29,8 +35,15 @@ object AppUpdates {
     /** One place the new build can be downloaded from; [label] is the document's key, as the provider wrote it. */
     class Source(@JvmField val label: String, @JvmField val url: String)
 
-    /** The offered version and the places it can be taken from, in the document's own order. */
-    class Release(@JvmField val version: String, @JvmField val sources: List<Source>)
+    /**
+     * What the document offers: the version it names (null when it names only a date), the moment it was published
+     * (0 when it names no date) and the places the build can be taken from, in the document's own order.
+     */
+    class Release(
+        @JvmField val version: String?,
+        @JvmField val updatedAt: Long,
+        @JvmField val sources: List<Source>,
+    )
 
     /** How the answer came, for the log; [release] is null when neither road had a document. */
     class Answer(@JvmField val release: Release?, @JvmField val throughYandex: Boolean, @JvmField val error: String?)
@@ -44,6 +57,19 @@ object AppUpdates {
     /** The key that carries the version itself, which the provider may write in either language. */
     private val VERSION_KEYS = listOf("version", "версия")
 
+    /** The key that carries the moment the build was published, for a document that keeps no version at all. */
+    private val DATE_KEYS = listOf("updated", "обновлено", "date", "дата")
+
+    /** How a published moment is written: an ISO stamp with or without seconds, a date and time, or a bare date. */
+    private val DATE_PATTERNS = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss",
+        "yyyy-MM-dd HH:mm:ss",
+        "yyyy-MM-dd HH:mm",
+        "yyyy-MM-dd",
+    )
+
     /** `"key": "value"` as a hand-written document has it, the value quoted or a bare token like a version number. */
     private val MEMBER = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^,}\\s]+)")
 
@@ -55,7 +81,7 @@ object AppUpdates {
         if (direct != null) {
             val release = parse(direct)
             if (release != null) {
-                Logs.i("[Update] the provider named version ${release.version}, ${release.sources.size} places to get it")
+                Logs.i("[Update] the provider answered: " + describe(release))
                 return@withContext Answer(release, false, null)
             }
             Logs.w("[Update] the provider's answer is not an update document")
@@ -64,7 +90,7 @@ object AppUpdates {
         if (translated != null) {
             val release = parse(translated)
             if (release != null) {
-                Logs.i("[Update] the document came through Yandex: version ${release.version}, ${release.sources.size} places")
+                Logs.i("[Update] the document came through Yandex: " + describe(release))
                 return@withContext Answer(release, true, null)
             }
             Logs.w("[Update] Yandex's answer is not an update document")
@@ -135,14 +161,43 @@ object AppUpdates {
             }
         }
         if (members.isEmpty()) return null
-        val version = members.entries.firstOrNull { entry -> VERSION_KEYS.any { entry.key.equals(it, true) } }
+        fun valueOf(keys: List<String>) = members.entries
+            .firstOrNull { entry -> keys.any { entry.key.equals(it, true) } }
             ?.value?.trim().orEmpty()
-        if (version.isEmpty()) return null
+        val version = valueOf(VERSION_KEYS).takeIf { it.isNotEmpty() }
+        val updatedAt = parseDate(valueOf(DATE_KEYS))
+        if (version == null && updatedAt <= 0L) return null
         val sources = members.entries
             .filterNot { entry -> VERSION_KEYS.any { entry.key.equals(it, true) } }
+            .filterNot { entry -> DATE_KEYS.any { entry.key.equals(it, true) } }
             .map { entry -> Source(entry.key.trim(), entry.value.trim()) }
             .filter { it.label.isNotEmpty() && it.url.isNotEmpty() }
-        return Release(version, sources)
+        return Release(version, updatedAt, sources)
+    }
+
+    /** A moment as the document writes it, in milliseconds; 0 when the text is not a moment this build reads. */
+    private fun parseDate(value: String): Long {
+        if (value.isBlank()) return 0L
+        val text = value.trim()
+        for (pattern in DATE_PATTERNS) {
+            val format = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+            // A bare date is taken as midnight UTC, and nothing is guessed around it.
+            format.isLenient = false
+            format.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val moment = runCatching { format.parse(text) }.getOrNull() ?: continue
+            return moment.time
+        }
+        return 0L
+    }
+
+    /** `dd.MM.yyyy` as this phone writes dates, for a document that names a moment instead of a version. */
+    fun dateLabel(millis: Long): String =
+        if (millis <= 0L) "" else java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).format(java.util.Date(millis))
+
+    /** One line for the log: what the document offered, in whichever form it offered it. */
+    private fun describe(release: Release): String {
+        val what = release.version?.let { "version $it" } ?: "the build of ${dateLabel(release.updatedAt)}"
+        return "$what, ${release.sources.size} places to get it"
     }
 
     /** `\"`, `\/`, `\\` and `\uXXXX` as the characters they stand for. */
@@ -176,6 +231,20 @@ object AppUpdates {
             }
         }
         return text.toString()
+    }
+
+    /**
+     * Whether the document offers a build newer than the one this phone runs: a named version is compared with
+     * [installedVersion], and a document that names only a moment is compared with [installedAtMillis], the moment the
+     * package was installed. Neither one present means there is nothing to offer.
+     */
+    fun isNewer(release: Release, installedVersion: String, installedAtMillis: Long): Boolean {
+        val version = release.version
+        return when {
+            !version.isNullOrBlank() -> isNewer(version, installedVersion)
+            release.updatedAt > 0L -> installedAtMillis <= 0L || release.updatedAt > installedAtMillis
+            else -> false
+        }
     }
 
     /**
