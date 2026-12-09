@@ -44,6 +44,12 @@ open class SettingsPreferenceFragment(private val advanced: Boolean = false) : P
             if (!DataStore.settingsLogsUnlocked) preferenceScreen.removePreference(logs)
         }
 
+        // The update screen is the one the home screen's menu opens: the same installed version, the same places.
+        findPreference<Preference>(KEY_UPDATES)?.setOnPreferenceClickListener {
+            UpdatesSheet.show(this)
+            true
+        }
+
         // A user who already has a key still needs a way to write to the developer: the tiles of the activation
         // screen, in a dialog.
         findPreference<Preference>("qmobileSupport")?.setOnPreferenceClickListener {
@@ -75,6 +81,7 @@ open class SettingsPreferenceFragment(private val advanced: Boolean = false) : P
 
     private companion object {
         const val KEY_LOGS = "qmobileLogs"
+        const val KEY_UPDATES = "qmobileUpdate"
         const val KEY_BACKUP = "settingsBackup"
         const val KEY_RESET_SETTINGS = "resetSettings"
     }

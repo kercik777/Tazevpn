@@ -290,6 +290,9 @@ class MainActivity : ThemedActivity(),
                 }
                 .show()
         }
+
+        // Once per launch: when the provider's document names a newer build, the prompt, with a way to postpone it.
+        UpdatesSheet.offerOnLaunch(this)
     }
 
     override fun onResume() {
