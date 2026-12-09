@@ -101,19 +101,28 @@
     <string name="save_failed">Не удалось сохранить файл</string>
 
     <string name="secrets_screen">Секреты</string>
-    <string name="secrets_title">Скрыть адрес</string>
-    <string name="secrets_hint">Адреса config.json и update.json лежат в приложении зашифрованными, кусками. Здесь собирается такой же блок для AppConfig.kt: адрес не остаётся в APK ни одной строкой. После вставки приложение нужно пересобрать.</string>
-    <string name="secrets_card_hint">Новый блок для адреса: ключ и куски, из которых приложение собирает его обратно.</string>
-    <string name="secret_target_label">Какой адрес</string>
-    <string name="secret_target_links">Список подписок</string>
-    <string name="secret_target_update">Обновления</string>
+    <string name="secrets_title">Скрыть адреса</string>
+    <string name="secrets_hint">Список адресов, которые приложение носит с собой: у каждого свой случайный ключ, текст режется на куски, и в APK не остаётся ни одного адреса строкой. Готовый блок вставляется в AppConfig.kt вместо такого же, после чего приложение пересобирается.</string>
+    <string name="secrets_card_hint">Новый блок для адресов: ключи и куски, из которых приложение собирает их обратно. Можно добавить сколько угодно записей.</string>
+    <string name="secret_name_label">Имя записи</string>
+    <string name="secret_name_hint">Например: LINKS_URL</string>
+    <string name="secret_name_links">LINKS_URL</string>
+    <string name="secret_name_update">UPDATE_URL</string>
     <string name="secret_value_label">Адрес целиком</string>
     <string name="secret_value_hint">https://…</string>
-    <string name="secret_parts_label">На сколько частей резать</string>
+    <string name="secret_add">Добавить в список</string>
+    <string name="secret_list_label">В блоке сейчас</string>
+    <string name="secret_list_empty">Пока пусто — добавьте адрес выше</string>
+    <string name="secret_parts_label">На сколько частей резать каждый адрес</string>
     <string name="secret_parts_hint">От 2 до 8</string>
     <string name="secret_generate">Сгенерировать блок</string>
     <string name="secret_result_label">Вставить в AppConfig.kt</string>
-    <string name="secret_ok">Готово: блок расшифровался обратно, кусков — %1$d</string>
-    <string name="secret_bad">Не сошлось при проверке: этот блок не копируйте</string>
+    <string name="secret_ok">Готово: записей — %1$d, каждая расшифровалась обратно</string>
+    <string name="secret_bad">Не сошлось при проверке: %1$s — этот блок не копируйте</string>
+    <string name="secret_no_name">Впишите имя записи</string>
+    <string name="secret_bad_name">Имя — латинские буквы, цифры и подчёркивание, и начинается с буквы</string>
     <string name="secret_no_value">Вставьте адрес</string>
+    <string name="secret_duplicate">Такое имя уже есть: %1$s</string>
+    <string name="secret_added">Добавлено: %1$s</string>
+    <string name="secret_no_entries">Список пуст — добавьте хотя бы один адрес</string>
 </resources>

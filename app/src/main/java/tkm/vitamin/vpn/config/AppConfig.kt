@@ -28,18 +28,7 @@ object AppConfig {
      * secrecy from someone who reads the code — a client always carries what it needs to reach the list — only the
      * difference between an address lying in the open and one that has to be deliberately decoded.
      */
-    val SUBSCRIPTION_LINKS_URL: String by lazy(LazyThreadSafetyMode.NONE) {
-        // A block that does not decode leaves no address rather than a crash: the app still opens, with no servers.
-        SecretStrings.decode(LINKS_URL_KEY, LINKS_URL_P1, LINKS_URL_P2, LINKS_URL_P3, LINKS_URL_P4).orEmpty()
-    }
-
-    // Base64(XOR(адрес, ключ)), разрезанное на четыре части: ни один литерал APK не держит адрес целиком.
-    // Блок целиком выдаёт экран «Секреты» в KeyGen — его и вставлять сюда, вместе с ключом.
-    private val LINKS_URL_KEY = byteArrayOf(-42, -114, -39, -124, 77, -38, 87, -89, 84, 91, -9, -34, -12, -126, -25, 51)
-    private const val LINKS_URL_P1 = "vvqt9D7geIg2Oo6s"
-    private const val LINKS_URL_P2 = "le/eBO+59+Mkrj/S"
-    private const val LINKS_URL_P3 = "NnWesdvhiF2w576r"
-    private const val LINKS_URL_P4 = "LrU5wT082bSH7Yk="
+    val SUBSCRIPTION_LINKS_URL: String by lazy(LazyThreadSafetyMode.NONE) { secret(LINKS_SECRET) }
 
     /**
      * Where "Обновления" asks what the newest build is and where to get it: the provider's own document, a version and
@@ -48,16 +37,34 @@ object AppConfig {
      * way as the list's address ([SecretStrings]); an empty one hides the check, and the screen only shows the
      * installed version.
      */
-    val UPDATE_JSON_URL: String by lazy(LazyThreadSafetyMode.NONE) {
-        SecretStrings.decode(UPDATE_URL_KEY, UPDATE_URL_P1, UPDATE_URL_P2, UPDATE_URL_P3, UPDATE_URL_P4).orEmpty()
+    val UPDATE_JSON_URL: String by lazy(LazyThreadSafetyMode.NONE) { secret(UPDATE_SECRET) }
+
+    /**
+     * The address [name] stands for: its key and the pieces of its text, as the KeyGen screen «Секреты» wrote them.
+     * An empty string when the block has no such entry or the pieces do not decode — a broken secret costs the app its
+     * address, never its start.
+     */
+    private fun secret(name: String): String {
+        val key = SECRET_KEYS[name] ?: return ""
+        val parts = SECRET_PARTS[name] ?: return ""
+        return SecretStrings.decode(key, *parts).orEmpty()
     }
 
-    // Тот же способ, свой ключ: см. LINKS_URL_KEY выше.
-    private val UPDATE_URL_KEY = byteArrayOf(-35, -86, -103, -97, -50, 11, -4, -92, -124, -34, 121, -75, -124, 9, 21, -18)
-    private const val UPDATE_URL_P1 = "td7t770x04vmvwDH"
-    private const val UPDATE_URL_P2 = "5WQs2eSdt/inf5TR"
-    private const val UPDATE_URL_P3 = "5vAQ2qtqeoC7w/6w"
-    private const val UPDATE_URL_P4 = "u3uYxfC7V9/3Zns="
+    /** The names the app asks for: what the KeyGen screen offers as ready-made entries. */
+    private const val LINKS_SECRET = "LINKS_URL"
+    private const val UPDATE_SECRET = "UPDATE_URL"
+
+    // The block KeyGen writes: one entry per address, a random key of its own, the text cut into pieces. Replacing
+    // these two maps replaces every address the app carries, and nothing else has to change.
+    private val SECRET_KEYS: Map<String, ByteArray> = mapOf(
+        "LINKS_URL" to byteArrayOf(17, 80, 36, -82, 5, 67, 14, -93, 126, 43, -124, 75, -57, 78, 22, -69),
+        "UPDATE_URL" to byteArrayOf(83, 103, -10, 104, -64, 27, -58, 18, -51, 52, -19, 69, 41, -52, -1, 74)
+    )
+
+    private val SECRET_PARTS: Map<String, Array<String>> = mapOf(
+        "LINKS_URL" to arrayOf("eSRQ3nZ5IYwcS", "v05piMvjChnCs", "lsN2bWHAXtJOg", "tedV3OUOBZixg", "xRdMqiG0IXg="),
+        "UPDATE_URL" to arrayOf("OxOCGLMh6T2vV", "ZQ3SKHGfWpQ2A", "+pb65nrxqEKga", "vkCQ1DpFHtWui", "c7lRwy9ao5E=")
+    )
 
     /**
      * Public key of the KeyGen app: Base64 of the X.509 ECDSA P-256 key, exactly as KeyGen shows it
