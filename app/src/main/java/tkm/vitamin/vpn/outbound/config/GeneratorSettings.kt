@@ -66,7 +66,7 @@ data class GeneratorSettings(
     /** DataStore.proxyApps: whether [perAppPackages] is applied at all. */
     val perAppEnabled: Boolean = false,
     /** DataStore.bypass: true excludes the listed packages from the tun (`exclude_package`), false routes only them (`include_package`). */
-    val perAppBypass: Boolean = true,
+    val perAppBypass: Boolean = false,
     /** DataStore.individual split on newlines; the caller adds or removes its own package as it sees fit. */
     val perAppPackages: List<String> = emptyList(),
     val perAppAllowedUids: List<Int> = emptyList(),

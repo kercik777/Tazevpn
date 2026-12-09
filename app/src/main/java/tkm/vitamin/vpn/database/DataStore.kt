@@ -109,13 +109,11 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var allowAppsBypassVpn by configurationStore.boolean("allowAppsBypassVpn")
     var meteredNetwork by configurationStore.boolean(Key.METERED_NETWORK)
     var allowBypass by configurationStore.boolean(Key.ALLOW_BYPASS)
-    // On by default with the app list of DefaultAppSelection: the tunnel carries everything except the apps that
-    // break through a foreign address, and "bypass" is what makes that list a list of exceptions.
-    var proxyApps by configurationStore.boolean(Key.PROXY_APPS) { true }
-    var bypass by configurationStore.boolean(Key.BYPASS_MODE) { true }
-    var individual by configurationStore.string(Key.INDIVIDUAL) {
-        tkm.vitamin.vpn.defaults.DefaultAppSelection.BYPASS_APPS
-    }
+    // Off by default, as in Rawline: the tunnel carries every app until the person picks a mode in the app list, and
+    // the build ships no list of its own to be silently applied instead of that choice.
+    var proxyApps by configurationStore.boolean(Key.PROXY_APPS) { false }
+    var bypass by configurationStore.boolean(Key.BYPASS_MODE) { false }
+    var individual by configurationStore.string(Key.INDIVIDUAL) { "" }
     /** The VPN hands the mixed inbound to apps as the system HTTP proxy (only without inbound_auth). */
     var appendHttpProxy by configurationStore.boolean(Key.APPEND_HTTP_PROXY)
     var httpProxyBypass by configurationStore.string(Key.HTTP_PROXY_BYPASS) { "" }
@@ -230,7 +228,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     internal const val TUN_PROTECTION_MODES_MIGRATED = "tun_protection_modes_v1_migrated"
     private const val KEY_FIRST_CONNECT_NOTICE = "first_connect_notice_shown"
-    private const val PER_APP_DEFAULTS_MIGRATED = "per_app_defaults_v1_migrated"
+    private const val PER_APP_OFF_DEFAULT_APPLIED = "per_app_off_default_v2_applied"
 
     fun migrateTunProtectionModes() {
         if (configurationStore.getBoolean(TUN_PROTECTION_MODES_MIGRATED, false)) return
@@ -243,18 +241,16 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     }
 
     /**
-     * Per-app mode, on and set to "all but the selected": the pair a fresh install has had since the defaults moved,
-     * and the pair an install that predates them never picks up — it stored "off" the first time a screen looked at
-     * the switch, and a stored value beats a default forever. Written once; the switch and the mode are the user's
-     * from then on. The list itself is not touched here: it already falls back to DefaultAppSelection unless edited.
+     * The per-app VPN is off by default, as in Rawline: "Все приложения", and the person picks the mode and the apps
+     * in the app list. An earlier build wrote "on, all but the selected" into every install that had never touched
+     * the switch, and a stored value beats a default forever, so such an install is put back once. The list it may
+     * hold is left alone: with the mode off it is not used, and it is the person's own if they ever chose one.
      */
     fun migratePerAppDefaults() {
-        if (configurationStore.getBoolean(PER_APP_DEFAULTS_MIGRATED, false)) return
-        if (!configurationStore.getBoolean(Key.PROXY_APPS, false)) {
-            configurationStore.putBoolean(Key.PROXY_APPS, true)
-            configurationStore.putBoolean(Key.BYPASS_MODE, true)
-        }
-        configurationStore.putBoolean(PER_APP_DEFAULTS_MIGRATED, true)
+        if (configurationStore.getBoolean(PER_APP_OFF_DEFAULT_APPLIED, false)) return
+        configurationStore.putBoolean(Key.PROXY_APPS, false)
+        configurationStore.putBoolean(Key.BYPASS_MODE, false)
+        configurationStore.putBoolean(PER_APP_OFF_DEFAULT_APPLIED, true)
     }
 
     var blockQuic by SettingsRegistry.BLOCK_QUIC
