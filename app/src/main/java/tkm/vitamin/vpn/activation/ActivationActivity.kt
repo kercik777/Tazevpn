@@ -1,6 +1,5 @@
 package tkm.vitamin.vpn.activation
 
-import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -117,15 +116,45 @@ class ActivationActivity : ThemedActivity() {
         Toast.makeText(this, if (copied) R.string.activation_copied else R.string.action_export_err, Toast.LENGTH_SHORT).show()
     }
 
-    private fun pasteKey() {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        if (!clipboard.hasPrimaryClip() || clipboard.primaryClipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) != true) {
-            Toast.makeText(this, R.string.activation_paste_empty, Toast.LENGTH_SHORT).show()
-            return
+    /**
+     * The text of the clipboard, whatever kind of clip it is; null when the system hands no clip over at all.
+     *
+     * Phones differ: one keeps a plain text clip, another an HTML one that only carries the text inside, a third a
+     * description with no type at all - and asking for a plain text clip first refused all of those, so the button
+     * said the clipboard was empty while it was not. Android 13+ hides the clipboard from an app that is not in
+     * front, and some builds hide it behind a switch of their own; then there is no clip and the person is told to
+     * paste by hand, which the field itself takes.
+     */
+    private fun clipboardText(): String? {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+        val clip = try {
+            clipboard.primaryClip
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        for (index in 0 until clip.itemCount) {
+            val item = clip.getItemAt(index)
+            val text = try {
+                item.coerceToText(this)?.toString()
+            } catch (_: Exception) {
+                null
+            } ?: try {
+                item.text?.toString()
+            } catch (_: Exception) {
+                null
+            }
+            if (!text.isNullOrBlank()) return text
         }
-        val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-        if (text.isBlank()) {
-            Toast.makeText(this, R.string.activation_paste_empty, Toast.LENGTH_SHORT).show()
+        return ""
+    }
+
+    private fun pasteKey() {
+        val text = clipboardText()
+        if (text.isNullOrBlank()) {
+            val message = if (text == null) R.string.activation_paste_denied else R.string.activation_paste_empty
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            // The field takes a paste of its own, so a phone whose clipboard is closed to us still has a way in.
+            keyInput.requestFocus()
             return
         }
         keyInput.setText(text.trim())

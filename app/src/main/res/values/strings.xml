@@ -2965,6 +2965,7 @@
     <string name="activation_key_hint">Вставьте ключ, полученный от администратора</string>
     <string name="activation_paste">Вставить</string>
     <string name="activation_paste_empty">В буфере обмена нет текста</string>
+    <string name="activation_paste_denied">Приложение не видит буфер обмена. Удерживайте поле и выберите «Вставить»</string>
     <string name="activation_activate">Активировать</string>
     <string name="activation_not_longer">Этот ключ заканчивается не позже текущего. Оставлен текущий ключ — осталось %1$s</string>
     <string name="activation_activated">Ключ активирован. Осталось %1$s</string>
