@@ -39,6 +39,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -212,7 +213,8 @@ class OnboardingPermissionsActivity : ThemedActivity() {
                 ColorUtils.setAlphaComponent(accentA, 52),
                 dp(460).toFloat()
             )
-            addView(column, ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            // ScrollView is a FrameLayout and declares no LayoutParams of its own.
+            addView(column, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
             val bars = insets.getInsets(
