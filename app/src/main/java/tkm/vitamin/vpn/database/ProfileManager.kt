@@ -146,7 +146,9 @@ object ProfileManager {
      * ProfilesRepo::AddProfileBatch: appended to group [groupId] (the current group when <= 0) in input order,
      * inserted in chunks. The listeners get one reload of the group.
      */
-    suspend fun addProfileBatch(outbounds: List<Outbound>, groupId: Long = -1L): List<ProxyEntity> {
+    suspend fun addProfileBatch(
+        outbounds: List<Outbound>, groupId: Long = -1L, notify: Boolean = true,
+    ): List<ProxyEntity> {
         if (outbounds.isEmpty()) return emptyList()
         val gid = if (groupId <= 0) GroupRepo.currentId() else groupId
         val added = ArrayList<ProxyEntity>(outbounds.size)
@@ -159,8 +161,12 @@ object ProfileManager {
             })
             added.addAll(rows)
         }
-        GroupRepo.postReload(gid)
-        GroupSort.repositionLater(mapOf(gid to added.map { it.id }), SortInput.MEMBERSHIP)
+        // A subscription's import names its rows first (SubscriptionRenamer) and reloads once at the end: notifying
+        // here would put the provider's own names on the screen for the moment between the insert and the rename.
+        if (notify) {
+            GroupRepo.postReload(gid)
+            GroupSort.repositionLater(mapOf(gid to added.map { it.id }), SortInput.MEMBERSHIP)
+        }
         return added
     }
 

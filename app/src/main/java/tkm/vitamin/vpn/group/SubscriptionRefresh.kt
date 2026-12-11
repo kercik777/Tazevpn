@@ -41,6 +41,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import tkm.vitamin.vpn.ui.warp.WarpProfile
 
 /** GroupUpdater::refresh, importDocuments and afterUrlTest (GroupUpdater.cpp:465-683) over the Room data layer. */
@@ -196,7 +197,7 @@ internal object SubscriptionRefresh {
         var stoppedRunning = snapshot.stopped
         var dbFailed = false
         val index = ContentIndex(old)
-        val sink = ImportSink(gid, if (cleared) null else index)
+        val sink = ImportSink(gid, if (cleared) null else index, reloadEachBatch = false)
 
         Logs.i(">>>>>>>> " + str(R.string.subs_processing))
         for (outbound in servers) sink.add(outbound)
@@ -301,6 +302,8 @@ internal object SubscriptionRefresh {
         if (disturbed.isNotEmpty() || ProfileManager.memberIds(gid) != snapshot.membersBefore) GroupSort.resortLater(gid)
         // Vitamin 1, 2, 3...: the servers are named by their position before the lists hear that the group changed.
         SubscriptionRenamer.rename(gid)
+        // The import's batches reload nothing by themselves: the list hears once here, with the names already masked.
+        GroupRepo.postReload(gid)
         // The WARP server keeps its place right after the auto selectors, whatever the update moved around it.
         WarpProfile.pin(gid)
         // Stamped only once the update went through, so an interrupted one is retried instead of counting as fresh.
@@ -728,7 +731,9 @@ internal object SubscriptionRefresh {
      * ImportSink (GroupUpdater.cpp:112-154): inserts in chunks, claiming old ids by identical content first. Against a
      * [ContentIndex] the rest waits for [finish], where the identity pairs update their old rows in place.
      */
-    private class ImportSink(private val gid: Long, private val index: ContentIndex?) {
+    private class ImportSink(
+        private val gid: Long, private val index: ContentIndex?, private val reloadEachBatch: Boolean = true,
+    ) {
         val entries = ArrayList<NewEntry>()
         private val chunk = ArrayList<Outbound>()
 
@@ -804,8 +809,11 @@ internal object SubscriptionRefresh {
         suspend fun flush() {
             if (chunk.isEmpty()) return
             try {
-                val rows = ProfileManager.addProfileBatch(chunk, gid)
+                val rows = ProfileManager.addProfileBatch(chunk, gid, notify = reloadEachBatch)
                 rows.forEachIndexed { i, row -> entries[entryIndex[i]].id = row.id }
+                // Named as soon as they land: one reload of a chunk that overtook the last rename still shows
+                // "Vitamin", never what the provider called the server.
+                withContext(Dispatchers.IO) { SubscriptionRenamer.renumber(gid) }
             } catch (e: Exception) {
                 Logs.w(e)
             }

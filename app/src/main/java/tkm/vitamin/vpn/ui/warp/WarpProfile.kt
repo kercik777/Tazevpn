@@ -323,13 +323,15 @@ object WarpProfile {
      * The "Generate WARP" row of a list whose WARP server is gone: the stored identity builds the profile again, and
      * without one the terms are accepted and a registration runs.
      */
-    fun generate(owner: LifecycleOwner, context: Context, groupId: Long) {
+    fun generate(owner: LifecycleOwner, context: Context, groupId: Long, onReady: (() -> Unit)? = null) {
         if (busy) return
         busy = true
         owner.lifecycleScope.launch {
             try {
                 val ready = withContext(Dispatchers.IO) { create(if (groupId > 0) groupId else GroupRepo.currentId()) }
-                if (!ready) WarpGenerate.confirmTerms(context) { register(owner, context) }
+                // The caller says the row is back: a tap on the row must not end in a screen that says nothing.
+                if (ready) onReady?.invoke()
+                else WarpGenerate.confirmTerms(context) { register(owner, context, announce = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -344,7 +346,7 @@ object WarpProfile {
      * Registers the identity off the main thread, then stores the profile; a failure stays in the log and says so on
      * the screen, where the list otherwise just stays without the row.
      */
-    private fun register(owner: LifecycleOwner, context: Context) {
+    private fun register(owner: LifecycleOwner, context: Context, announce: Boolean = false) {
         val tunnel = if (DataStore.warpMode == WarpClient.TUNNEL_MASQUE) {
             WarpClient.TUNNEL_MASQUE
         } else {
@@ -356,7 +358,12 @@ object WarpProfile {
                 val identity = WarpClient.register(tunnel)
                 storeIdentity(identity)
                 if (DataStore.warpMode == WarpClient.MODE_AMNEZIA) generateAmneziaPackets()
-                DataStore.warpAutoCreateFailed = !create(GroupRepo.currentId())
+                val created = create(GroupRepo.currentId())
+                DataStore.warpAutoCreateFailed = !created
+                if (created && announce) {
+                    android.widget.Toast.makeText(context.applicationContext, R.string.warp_regenerated,
+                        android.widget.Toast.LENGTH_SHORT).show()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

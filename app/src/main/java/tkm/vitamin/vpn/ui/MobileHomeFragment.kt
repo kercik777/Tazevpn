@@ -2093,7 +2093,8 @@ class MobileHomeFragment : ToolbarFragment() {
             if (holdWhileVpnRuns()) return@setOnMenuItemClickListener true
             viewLifecycleOwner.lifecycleScope.launch {
                 val done=withContext(Dispatchers.IO) { WarpProfile.regenerate(profile.groupId) }
-                if(!done) snackbar(R.string.warp_identity_failed).show() else refresh()
+                if(!done) snackbar(R.string.warp_identity_failed).show()
+                else { snackbar(R.string.warp_regenerated).show(); refresh() }
             }
             true
         }
@@ -2109,7 +2110,8 @@ class MobileHomeFragment : ToolbarFragment() {
                         DataStore.warpMode=value
                         viewLifecycleOwner.lifecycleScope.launch {
                             val done=withContext(Dispatchers.IO) { WarpProfile.regenerate(profile.groupId) }
-                            if(!done) snackbar(R.string.warp_identity_failed).show() else refresh()
+                            if(!done) snackbar(R.string.warp_identity_failed).show()
+                            else { snackbar(R.string.warp_regenerated).show(); refresh() }
                         }
                     }
                     true
@@ -2126,6 +2128,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 profile.displayName(),R.string.delete) {
                 viewLifecycleOwner.lifecycleScope.launch {
                     withContext(Dispatchers.IO) { WarpProfile.remove() }
+                    snackbar(R.string.warp_removed).show()
                     refresh()
                 }
             }
@@ -2144,7 +2147,9 @@ class MobileHomeFragment : ToolbarFragment() {
             setPadding(dp(10),0,dp(10),0)
             setOnClickListener {
                 if(holdWhileVpnRuns()) return@setOnClickListener
-                WarpProfile.generate(viewLifecycleOwner,requireContext(),group.id)
+                WarpProfile.generate(viewLifecycleOwner,requireContext(),group.id) {
+                    snackbar(R.string.warp_regenerated).show()
+                }
                 refresh()
             }
         }

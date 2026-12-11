@@ -83,7 +83,11 @@ class ProfileItemMenu(private val host: ConfigurationFragment) {
             menu.add(R.string.warp_regenerate).setOnMenuItemClickListener {
                 host.launchIo {
                     val groupId = profile.groupId
-                    if (!WarpProfile.regenerate(groupId)) host.onUi { snackbar(R.string.warp_identity_failed).show() }
+                    val done = WarpProfile.regenerate(groupId)
+                    host.onUi {
+                        if (done) snackbar(R.string.warp_regenerated).show()
+                        else snackbar(R.string.warp_identity_failed).show()
+                    }
                 }
                 true
             }
@@ -211,7 +215,12 @@ class ProfileItemMenu(private val host: ConfigurationFragment) {
                 context.resources.getQuantityString(R.plurals.confirm_remove_profiles, 1, 1),
                 profile.displayName(),
                 R.string.delete,
-            ) { host.launchIo { WarpProfile.remove() } }
+            ) {
+                host.launchIo {
+                    WarpProfile.remove()
+                    host.onUi { snackbar(R.string.warp_removed).show() }
+                }
+            }
             return
         }
         if (DataStore.skipDeleteConfirmation) {
