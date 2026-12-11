@@ -25,6 +25,13 @@ import (
 	N "github.com/sagernet/sing/common/network"
 )
 
+// The anycast addresses Cloudflare serves WARP's MASQUE on, in the order usque races through them. The `.1` hosts
+// answer over TCP with an ordinary CDN certificate instead of the enrolled one, so only HTTP/3 may use them.
+var (
+	http3CandidateAddresses = []string{"162.159.198.1", "162.159.198.2", "162.159.199.1", "162.159.199.2"}
+	http2CandidateAddresses = []string{"162.159.198.2", "162.159.199.2"}
+)
+
 const (
 	minReconnectDelay    = time.Second
 	maxReconnectDelay    = time.Minute
@@ -117,7 +124,7 @@ func (e *Endpoint) dial(ctx context.Context, useHTTP2 bool) (masquetransport.Con
 	if err != nil {
 		return nil, E.Cause(annotateError(err), "connect via ", carrierName(useHTTP2))
 	}
-	e.logger.Info("connected via ", carrierName(useHTTP2), " to ", e.serverAddr)
+	e.logger.Info("connected via ", carrierName(useHTTP2))
 	return conn, nil
 }
 
@@ -131,42 +138,62 @@ func (e *Endpoint) dialCarrier(ctx context.Context, useHTTP2 bool) (masquetransp
 		// A silently dropped UDP path would otherwise hold back the HTTP/2 fallback for the whole handshake timeout.
 		timeout = http3FallbackTimeout
 	}
+	addresses := e.candidateAddresses(useHTTP2)
+	attemptTimeout := timeout
+	if len(addresses) > 1 {
+		// The addresses of one carrier are tried one after another, so the budget is shared between them.
+		attemptTimeout = timeout / time.Duration(len(addresses))
+		if attemptTimeout < minCarrierAttemptTimeout {
+			attemptTimeout = minCarrierAttemptTimeout
+		}
+	}
+	// The whole carrier shares one budget, so a list of addresses can never turn into a longer wait than the single
+	// one it replaces: the floor above only decides how that budget is split.
+	budgetCtx, cancelBudget := context.WithTimeout(ctx, timeout)
+	defer cancelBudget()
+	var lastErr error
+	for _, address := range addresses {
+		attemptCtx, cancelAttempt := context.WithTimeout(budgetCtx, attemptTimeout)
+		e.logger.Debug("dial ", carrierName(useHTTP2), " at ", address)
+		conn, err := e.dialAddress(attemptCtx, useHTTP2, address, tlsOptions)
+		cancelAttempt()
+		if err == nil {
+			// The log names the address that actually answered, not the one the API handed out.
+			e.logger.Info(carrierName(useHTTP2), " answered at ", address)
+			// The address that answered is the one the next connection starts with.
+			e.access.Lock()
+			if useHTTP2 {
+				e.http2Addr = address
+			} else {
+				e.http3Addr = address
+			}
+			e.access.Unlock()
+			return conn, nil
+		}
+		lastErr = err
+		if ctx.Err() != nil || budgetCtx.Err() != nil {
+			break
+		}
+	}
+	if lastErr == nil {
+		lastErr = budgetCtx.Err()
+	}
+	if lastErr == nil {
+		lastErr = ctx.Err()
+	}
+	return nil, lastErr
+}
+
+// dialAddress connects one carrier to one address. The TLS config is built per attempt, so a handshake that failed
+// leaves nothing behind for the next one.
+func (e *Endpoint) dialAddress(ctx context.Context, useHTTP2 bool, address M.Socksaddr, tlsOptions option.OutboundTLSOptions) (masquetransport.Conn, error) {
 	if useHTTP2 {
 		tlsConfig, err := tls.NewClient(e.ctx, e.logger, e.serverName, tlsOptions)
 		if err != nil {
 			return nil, err
 		}
-		// The TCP service lives on its own anycast address, but an edge that serves it elsewhere is not worth
-		// giving up on: both are tried inside the one timeout, half of it each.
-		addresses := []M.Socksaddr{e.http2Addr}
-		if e.http2Addr.String() != e.serverAddr.String() {
-			addresses = append(addresses, e.serverAddr)
-		}
-		attemptTimeout := timeout
-		if len(addresses) > 1 {
-			attemptTimeout = timeout / 2
-		}
-		var lastErr error
-		for _, address := range addresses {
-			attemptCtx, cancelAttempt := context.WithTimeout(ctx, attemptTimeout)
-			e.logger.Debug("dial ", carrierName(true), " at ", address)
-			conn, err := masquetransport.DialHTTP2(attemptCtx, e.loopContext, e.outboundDialer, address, tlsConfig, e.h2Transport)
-			cancelAttempt()
-			if err == nil {
-				return conn, nil
-			}
-			lastErr = err
-			if ctx.Err() != nil {
-				break
-			}
-		}
-		if lastErr == nil {
-			lastErr = ctx.Err()
-		}
-		return nil, lastErr
+		return masquetransport.DialHTTP2(ctx, e.loopContext, e.outboundDialer, address, tlsConfig, e.h2Transport)
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	tlsConfig, err := tls.NewSTDClient(e.ctx, e.logger, e.serverName, tlsOptions)
 	if err != nil {
 		return nil, err
@@ -175,35 +202,63 @@ func (e *Endpoint) dialCarrier(ctx context.Context, useHTTP2 bool) (masquetransp
 	if err != nil {
 		return nil, err
 	}
-	packetConn, serverAddr, err := e.listenPacket(ctx)
+	packetConn, serverAddr, err := e.listenPacket(ctx, address)
 	if err != nil {
 		return nil, err
 	}
 	// The local address is the one thing a silent network never tells: no packet leaves the socket when the port
 	// was never allocated, and every packet leaves when it was.
-	e.logger.Debug("dial ", carrierName(false), " at ", serverAddr, " from ", packetConn.LocalAddr())
+	e.logger.Debug("dial ", carrierName(false), " from ", packetConn.LocalAddr())
 	return masquetransport.DialHTTP3(ctx, packetConn, serverAddr, stdConfig, e.quicConfig)
 }
 
+// candidateAddresses lists the addresses one carrier is tried on: the one it reached last time, then the rest of
+// Cloudflare's anycast addresses, then the endpoint the API handed out. A carrier that drops one address leaves the
+// others, which is how usque keeps a tunnel up where a single anycast address is filtered.
+func (e *Endpoint) candidateAddresses(useHTTP2 bool) []M.Socksaddr {
+	primary := e.http3Addr
+	names := http3CandidateAddresses
+	if useHTTP2 {
+		primary = e.http2Addr
+		names = http2CandidateAddresses
+	}
+	addresses := make([]M.Socksaddr, 0, len(names)+2)
+	seen := make(map[string]bool, len(names)+2)
+	add := func(candidate M.Socksaddr) {
+		key := candidate.String()
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		addresses = append(addresses, candidate)
+	}
+	add(primary)
+	for _, name := range names {
+		add(M.ParseSocksaddrHostPort(name, primary.Port))
+	}
+	add(e.serverAddr)
+	return addresses
+}
+
 // listenPacket resolves the server itself: the resolve dialer would hide the socket behind a NAT wrapper.
-func (e *Endpoint) listenPacket(ctx context.Context) (net.PacketConn, M.Socksaddr, error) {
-	if !e.serverAddr.IsDomain() {
-		packetConn, err := e.outboundDialer.ListenPacket(ctx, e.serverAddr)
-		return packetConn, e.serverAddr, err
+func (e *Endpoint) listenPacket(ctx context.Context, address M.Socksaddr) (net.PacketConn, M.Socksaddr, error) {
+	if !address.IsDomain() {
+		packetConn, err := e.outboundDialer.ListenPacket(ctx, address)
+		return packetConn, address, err
 	}
 	var queryOptions adapter.DNSQueryOptions
 	if resolveDialer, isResolveDialer := e.outboundDialer.(dialer.ResolveDialer); isResolveDialer {
 		queryOptions = resolveDialer.QueryOptions()
 	}
-	addresses, err := e.dnsRouter.Lookup(log.ContextWithOverrideLevel(ctx, log.LevelDebug), e.serverAddr.Fqdn, queryOptions)
+	addresses, err := e.dnsRouter.Lookup(log.ContextWithOverrideLevel(ctx, log.LevelDebug), address.Fqdn, queryOptions)
 	if err != nil {
 		return nil, M.Socksaddr{}, err
 	}
-	packetConn, address, err := N.ListenSerial(ctx, e.outboundDialer, e.serverAddr, addresses)
+	packetConn, dialed, err := N.ListenSerial(ctx, e.outboundDialer, address, addresses)
 	if err != nil {
 		return nil, M.Socksaddr{}, err
 	}
-	return packetConn, M.SocksaddrFrom(address, e.serverAddr.Port), nil
+	return packetConn, M.SocksaddrFrom(dialed, address.Port), nil
 }
 
 func clientTLSOptions(tlsOptions option.OutboundTLSOptions, privateKey *ecdsa.PrivateKey, privateKeyPEM string, now time.Time) (option.OutboundTLSOptions, error) {

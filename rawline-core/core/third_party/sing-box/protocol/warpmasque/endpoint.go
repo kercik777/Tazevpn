@@ -42,6 +42,9 @@ const (
 	defaultHTTP2Server = "162.159.198.2"
 	defaultKeepAlivePeriod   = 30 * time.Second
 	defaultInitialPacketSize = 1242
+	// One candidate address gets at least this much: several carriers share one budget, and arithmetic alone must not
+	// cut a handshake short on a slow network.
+	minCarrierAttemptTimeout = 2 * time.Second
 	// Worst case per IP packet: short header with a 20-byte connection ID and a 4-byte packet number (25), AEAD tag
 	// (16), DATAGRAM frame header (3), quarter stream ID and context ID (2).
 	datagramOverhead = 46
@@ -69,6 +72,7 @@ type Endpoint struct {
 	outboundDialer  N.Dialer
 	serverName      string
 	serverAddr      M.Socksaddr
+	http3Addr       M.Socksaddr
 	http2Addr       M.Socksaddr
 	tlsOptions      option.OutboundTLSOptions
 	privateKey      *ecdsa.PrivateKey
@@ -235,6 +239,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		outboundDialer:  outboundDialer,
 		serverName:      options.Server,
 		serverAddr:      serverAddr,
+		http3Addr:       serverAddr,
 		http2Addr:       http2Addr,
 		tlsOptions:      tlsOptions,
 		privateKey:      privateKey,
