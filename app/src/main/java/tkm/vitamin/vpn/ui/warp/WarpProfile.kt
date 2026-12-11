@@ -65,12 +65,11 @@ object WarpProfile {
     fun isWarp(profileId: Long): Boolean = profileId != 0L && profileId == DataStore.warpProfileId
 
     /**
-     * Whether the list should offer the row that retries a registration that already failed. A server deleted by
-     * hand is gone for good (only the WARP settings bring it back), and a fresh install shows nothing until the app
-     * has had its own try. Reads the settings only: main-thread safe.
+     * Whether the list should offer the row that brings the WARP server back: the identity is at hand (the row was
+     * deleted by hand, so one tap restores it) or a registration already failed. A fresh install shows nothing until
+     * the app has had its own try. Reads the settings only: main-thread safe.
      */
-    fun needsGenerateRow(): Boolean =
-        id() == 0L && DataStore.warpAutoCreateFailed && !DataStore.warpUserDeleted
+    fun needsGenerateRow(): Boolean = id() == 0L && (generated() || DataStore.warpAutoCreateFailed)
 
     /** Whether the identity the profile is built from is at hand. Reads the settings only: main-thread safe. */
     fun generated(): Boolean =
@@ -208,7 +207,6 @@ object WarpProfile {
             ProfileManager.clearTestResults(listOf(stored.id))
             pin(stored.groupId)
             GroupRepo.postReload(stored.groupId)
-            DataStore.warpUserDeleted = false
             return@withContext true
         }
         val gid = if (groupId > 0) groupId else GroupRepo.currentId()
@@ -223,8 +221,6 @@ object WarpProfile {
         })
         DataStore.warpProfileId = row.id
         GroupRepo.postReload(gid)
-        // Built again by hand: the app keeps it from now on instead of leaving it deleted.
-        DataStore.warpUserDeleted = false
         true
     }
 
@@ -249,13 +245,11 @@ object WarpProfile {
         if (moved) GroupRepo.postReload(gid)
     }
 
-    /** Deletes the row and forgets it: the settings are the only way back, a launch builds nothing. */
+    /** Deletes the row and forgets it; the next launch builds it again from the stored identity. */
     suspend fun remove() = withContext(Dispatchers.IO) {
         val entity = profile()
         clear()
         removed = true
-        // Not rebuilt at the next launch: the settings are the only way back.
-        DataStore.warpUserDeleted = true
         if (entity != null) ProfileManager.deleteProfile(entity.groupId, entity.id)
     }
 
@@ -286,17 +280,16 @@ object WarpProfile {
     }
 
     /**
-     * Every launch: the profile is missing (a fresh install, or the list was never given one) - the stored identity
-     * builds it, and without one a registration fills the gap once the terms are accepted. The terms are the only
-     * dialog: what the switch in the routing settings does by hand, this does on its own. A server deleted by hand
-     * is left alone.
+     * Every launch: the profile is missing (a fresh install, or it was deleted) - the stored identity builds it, and
+     * without one a registration fills the gap once the terms are accepted. The terms are the only dialog: what the
+     * switch in the routing settings does by hand, this does on its own.
      */
     fun ensure(owner: LifecycleOwner, context: Context) {
         if (busy) return
         // Only a group that follows a subscription gets one of its own accord: elsewhere the user adds what he wants.
         if (GroupRepo.get(GroupRepo.currentId())?.isSubscription != true) return
-        // A row deleted by hand stays gone: only the WARP settings bring it back.
-        if (removed || DataStore.warpUserDeleted) return
+        // A row deleted by hand stays gone until the user asks for it again (generate), at most until the next launch.
+        if (removed) return
         busy = true
         owner.lifecycleScope.launch {
             try {

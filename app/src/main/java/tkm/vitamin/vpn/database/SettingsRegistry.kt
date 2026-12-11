@@ -357,8 +357,6 @@ object SettingsRegistry {
      * had its own try.
      */
     @JvmField val WARP_AUTO_CREATE_FAILED = bool("warp_auto_create_failed", false)
-    /** The user deleted the WARP server by hand: it stays gone, and only an explicit create brings it back. */
-    @JvmField val WARP_USER_DELETED = bool("warp_user_deleted", false)
     /**
      * The id of the WARP profile the app keeps in the current group: created from the generated identity, named
      * "WARP", always listed right after the auto selectors and left alone by the subscription diff, the renaming,
