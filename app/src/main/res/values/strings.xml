@@ -3035,5 +3035,5 @@
     <string name="warp_identity_creating">No identity for this mode yet: creating one…</string>
     <string name="warp_identity_missing">No WARP identity for %1$s yet: generate it first</string>
     <string name="activation_hint_title">Copy this code first</string>
-    <string name="activation_hint_body">Send it to the developer in Telegram — the key comes back in the answer. The highlighted button copies the code.</string>
+    <string name="activation_hint_body">Send it to the administrator any way you like — the key comes back in the answer.</string>
 </resources>

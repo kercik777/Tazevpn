@@ -2861,5 +2861,5 @@
     <string name="warp_identity_missing">Для режима %1$s ещё нет идентификатора — создайте его выше</string>
     <string name="activation_device_hint">Отправьте этот код администратору — в ответ придёт ключ активации</string>
     <string name="activation_hint_title">Сначала скопируйте код</string>
-    <string name="activation_hint_body">Отправьте его разработчику в Telegram — ключ придёт в ответ. Подсвеченная кнопка копирует код.</string>
+    <string name="activation_hint_body">Отправьте его администратору любым удобным способом — ключ придёт в ответ.</string>
 </resources>

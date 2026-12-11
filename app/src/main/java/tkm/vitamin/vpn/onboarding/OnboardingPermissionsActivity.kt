@@ -38,6 +38,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -127,7 +128,7 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     private fun buildContent(): View {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(4), dp(14), dp(4))
+            setPadding(dp(14), dp(10), dp(14), dp(14))
         }
 
         // What is done and the way past the screen, one line: nothing above the cards.
@@ -200,9 +201,9 @@ class OnboardingPermissionsActivity : ThemedActivity() {
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(4), dp(14), dp(14))
+            setPadding(dp(14), dp(6), dp(14), dp(14))
         }
-        bottom.addView(primaryView, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)))
+        bottom.addView(primaryView, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)))
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -237,7 +238,7 @@ class OnboardingPermissionsActivity : ThemedActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(18), dp(16), dp(16), dp(16))
             background = RippleDrawable(
                 ColorStateList.valueOf(Color.argb(30, 255, 255, 255)),
                 rounded(MobilePalette.surface, MobilePalette.cardDp),
@@ -245,33 +246,39 @@ class OnboardingPermissionsActivity : ThemedActivity() {
             )
             isClickable = true
             setOnClickListener { step.action() }
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
+            // The three cards split the height that the header and the button leave, so nothing sits in a corner.
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply {
+                bottomMargin = dp(12)
             }
         }
 
         step.icon = ImageView(this).apply {
             setImageResource(iconRes)
             setColorFilter(MobilePalette.text)
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setPadding(dp(11), dp(11), dp(11), dp(11))
         }
-        card.addView(step.icon, LinearLayout.LayoutParams(dp(34), dp(34)))
+        card.addView(step.icon, LinearLayout.LayoutParams(dp(46), dp(46)))
 
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(10), 0)
+            setPadding(dp(16), 0, dp(12), 0)
         }
-        texts.addView(label(title, 15f, MobilePalette.text, true))
-        texts.addView(label(description, 12f, MobilePalette.muted).apply {
-            setLineSpacing(dp(2).toFloat(), 1f)
-            setPadding(0, dp(3), 0, 0)
+        texts.addView(label(title, 18f, MobilePalette.text, true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        texts.addView(label(description, 13f, MobilePalette.muted).apply {
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(0, dp(5), 0, 0)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
         })
         card.addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
-        step.badge = label("", 10f, MobilePalette.muted, true).apply {
+        step.badge = label("", 11f, MobilePalette.muted, true).apply {
             letterSpacing = 0.03f
             gravity = Gravity.CENTER
-            setPadding(dp(9), dp(5), dp(9), dp(5))
+            setPadding(dp(11), dp(6), dp(11), dp(6))
         }
         card.addView(step.badge, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
 
@@ -392,7 +399,7 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     private fun primaryButton(text: String, onClick: () -> Unit) = TextView(this).apply {
         this.text = text
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
         setTextColor(Color.WHITE)
         setTypeface(typeface, Typeface.BOLD)
         background = RippleDrawable(
