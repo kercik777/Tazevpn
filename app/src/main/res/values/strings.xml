@@ -2965,7 +2965,7 @@
     <string name="activation_subtitle_renew">Новый ключ</string>
     <string name="activation_device_id">Код устройства</string>
     <string name="activation_copied">Код скопирован</string>
-    <string name="activation_device_hint">Отправьте этот код администратору — он выдаст вам ключ активации</string>
+    <string name="activation_device_hint">Send this code to the administrator — the activation key comes back in the answer</string>
     <string name="activation_key">Ключ активации</string>
     <string name="activation_key_hint">Вставьте ключ, полученный от администратора</string>
     <string name="activation_paste">Вставить</string>
@@ -3022,11 +3022,11 @@
     <string name="onboarding_state_opened">Opened</string>
     <string name="onboarding_state_not_required">Not needed</string>
     <string name="onboarding_notifications_title">Notifications</string>
-    <string name="onboarding_notifications_text">The VPN state and the disconnect button live in a notification. Without the permission Android keeps it hidden.</string>
+    <string name="onboarding_notifications_text">The VPN status and the disconnect button live in a notification.</string>
     <string name="onboarding_battery_title">Battery saving</string>
-    <string name="onboarding_battery_text">The system puts the app to sleep and the tunnel drops. Allow unrestricted work in the background: it costs almost nothing.</string>
+    <string name="onboarding_battery_text">So the system does not put the tunnel to sleep in the background.</string>
     <string name="onboarding_autostart_title">Auto start</string>
-    <string name="onboarding_autostart_text">On Xiaomi, Samsung, Huawei and similar builds enable auto start and lift the background limits. We will open the right page.</string>
+    <string name="onboarding_autostart_text">On Xiaomi, Samsung and Huawei allow auto start in the system settings.</string>
     <string name="onboarding_grant">Allow</string>
     <string name="onboarding_open_settings">Open settings</string>
     <string name="onboarding_note">Every permission can be changed later in the Android settings.</string>
@@ -3034,4 +3034,6 @@
     <string name="onboarding_skip">Skip</string>
     <string name="warp_identity_creating">No identity for this mode yet: creating one…</string>
     <string name="warp_identity_missing">No WARP identity for %1$s yet: generate it first</string>
+    <string name="activation_hint_title">Copy this code first</string>
+    <string name="activation_hint_body">Send it to the developer in Telegram — the key comes back in the answer. The highlighted button copies the code.</string>
 </resources>

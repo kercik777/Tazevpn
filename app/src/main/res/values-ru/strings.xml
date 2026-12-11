@@ -2847,11 +2847,11 @@
     <string name="onboarding_state_opened">Открыто</string>
     <string name="onboarding_state_not_required">Не требуется</string>
     <string name="onboarding_notifications_title">Уведомления</string>
-    <string name="onboarding_notifications_text">Состояние VPN и кнопка отключения живут в уведомлении. Без разрешения Android его просто скрывает.</string>
+    <string name="onboarding_notifications_text">Статус VPN и кнопка отключения — в уведомлении.</string>
     <string name="onboarding_battery_title">Экономия батареи</string>
-    <string name="onboarding_battery_text">Система «усыпляет» приложение, и туннель обрывается. Разрешите работу в фоне без ограничений — заряд это почти не тратит.</string>
+    <string name="onboarding_battery_text">Чтобы система не усыпляла туннель в фоне.</string>
     <string name="onboarding_autostart_title">Автозапуск</string>
-    <string name="onboarding_autostart_text">На Xiaomi, Samsung, Huawei и похожих прошивках включите автозапуск и снимите фоновые ограничения. Мы откроем нужную страницу.</string>
+    <string name="onboarding_autostart_text">На Xiaomi, Samsung и Huawei разрешите автозапуск в системе.</string>
     <string name="onboarding_grant">Разрешить</string>
     <string name="onboarding_open_settings">Открыть настройки</string>
     <string name="onboarding_note">Любое разрешение можно изменить позже в настройках Android.</string>
@@ -2859,4 +2859,7 @@
     <string name="onboarding_skip">Пропустить</string>
     <string name="warp_identity_creating">Для этого режима ещё нет идентификатора — создаю…</string>
     <string name="warp_identity_missing">Для режима %1$s ещё нет идентификатора — создайте его выше</string>
+    <string name="activation_device_hint">Отправьте этот код администратору — в ответ придёт ключ активации</string>
+    <string name="activation_hint_title">Сначала скопируйте код</string>
+    <string name="activation_hint_body">Отправьте его разработчику в Telegram — ключ придёт в ответ. Подсвеченная кнопка копирует код.</string>
 </resources>

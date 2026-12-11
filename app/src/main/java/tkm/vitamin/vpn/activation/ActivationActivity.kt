@@ -22,8 +22,10 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewTreeObserver
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -47,6 +49,7 @@ import tkm.vitamin.vpn.ui.ThemedActivity
 class ActivationActivity : ThemedActivity() {
 
     private lateinit var deviceIdView: TextView
+    private lateinit var copyButton: ImageView
     private lateinit var keyInput: EditText
     private lateinit var messageView: TextView
 
@@ -256,6 +259,7 @@ class ActivationActivity : ThemedActivity() {
             isClickable = true
             setOnClickListener { copyDeviceCode() }
         }
+        copyButton = copy
         deviceRow.addView(copy, LinearLayout.LayoutParams(dp(40), dp(40)))
         deviceCard.addView(deviceRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
         deviceCard.addView(
@@ -332,7 +336,26 @@ class ActivationActivity : ThemedActivity() {
             view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard))
             insets
         }
-        return scroll
+
+        val root = FrameLayout(this).apply {
+            addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        // The hint points at laid-out views, so it starts on the first layout that has them; a renewal already knows
+        // the way and is left alone.
+        root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                if (root.width == 0 || copyButton.width == 0) return
+                root.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                if (renew) return
+                ActivationHintView.show(
+                    root,
+                    copyButton,
+                    getString(R.string.activation_hint_title),
+                    getString(R.string.activation_hint_body),
+                )
+            }
+        })
+        return root
     }
 
     /** A flat screen colour with one soft glow at the top, behind the cards. */

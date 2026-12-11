@@ -21,6 +21,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -32,8 +33,11 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -48,8 +52,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
-import androidx.core.view.WindowCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
@@ -62,9 +66,10 @@ import tkm.vitamin.vpn.ui.ThemedActivity
 import tkm.vitamin.vpn.utils.BatteryOptimizations
 
 /**
- * The first thing a new install sees: everything the app needs from Android, in the order it is
- * asked, and only after that the key activation screen. Nothing here is mandatory — the screen can
- * be left at any moment — but each row says honestly what the app loses without it.
+ * The first thing a new install sees: everything the app needs from Android, one card per permission, and only after
+ * that the key activation screen. The three cards sit above a single button, which walks the list: it asks for the
+ * first thing that is still missing, and turns into "Continue" once nothing is left. Nothing is mandatory — the
+ * screen can be left at any moment — but each card says what the app loses without it.
  */
 class OnboardingPermissionsActivity : ThemedActivity() {
 
@@ -74,12 +79,22 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     private val warn = 0xFFFFB020.toInt()
 
     private lateinit var progressView: TextView
+    private lateinit var primaryView: TextView
     private val steps = ArrayList<Step>()
+
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { refresh() }
+    ) { granted ->
+        // A form that will not ask again leaves the card unresolved: the system page is the only way left.
+        if (!granted && notificationsRequired() &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            openNotificationSettings()
+        }
+        refresh()
+    }
 
-    /** One card of the list: how it is checked, what it says, and what the action does. */
+    /** One card: how its state is read, how the chip is worded, and what tapping it does. */
     private inner class Step(
         val done: () -> Boolean,
         val chip: () -> String,
@@ -88,7 +103,6 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     ) {
         lateinit var icon: ImageView
         lateinit var badge: TextView
-        lateinit var actionView: TextView
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,38 +127,23 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     private fun buildContent(): View {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(4), dp(18), dp(18))
+            setPadding(dp(14), dp(4), dp(14), dp(4))
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(26), 0, dp(10))
+        // What is done and the way past the screen, one line: nothing above the cards.
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, 0, dp(8))
         }
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_activation_logo)
-            setColorFilter(MobilePalette.text)
-            background = halo(accentA)
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-        }
-        header.addView(logo, LinearLayout.LayoutParams(dp(84), dp(84)))
-        header.addView(label(getString(R.string.onboarding_title), 24f, MobilePalette.text, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, 0)
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        header.addView(label(getString(R.string.onboarding_subtitle), 13f, MobilePalette.muted).apply {
-            gravity = Gravity.CENTER
-            setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(dp(6), dp(8), dp(6), 0)
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        column.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        progressView = label("", 12f, MobilePalette.muted, true).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.06f
-            setPadding(0, dp(4), 0, dp(14))
-        }
-        column.addView(progressView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        progressView = label("", 12f, MobilePalette.muted, true).apply { letterSpacing = 0.04f }
+        top.addView(progressView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        top.addView(label(getString(R.string.onboarding_skip), 13f, MobilePalette.muted, true).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            isClickable = true
+            setOnClickListener { continueToApp() }
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        column.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         column.addView(stepCard(
             R.drawable.ic_onboarding_bell,
@@ -189,41 +188,40 @@ class OnboardingPermissionsActivity : ThemedActivity() {
             action = { openAutostart() },
         ))
 
-        column.addView(label(getString(R.string.onboarding_note), 12f, MobilePalette.muted).apply {
-            gravity = Gravity.CENTER
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(14), dp(14), dp(14), dp(2))
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        column.addView(
-            primaryButton(getString(R.string.onboarding_continue)) { continueToApp() },
-            LinearLayout.LayoutParams(MATCH_PARENT, dp(54)).apply { topMargin = dp(16) }
-        )
-        column.addView(label(getString(R.string.onboarding_skip), 13f, MobilePalette.muted, true).apply {
-            gravity = Gravity.CENTER
-            isClickable = true
-            setPadding(dp(12), dp(14), dp(12), dp(12))
-            setOnClickListener { continueToApp() }
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
+        // The cards fit on a phone screen; the scroll is here for a large font or a small screen, so that nothing is
+        // cut off. The button below stays put either way.
         val scroll = ScrollView(this).apply {
+            isFillViewport = true
             isVerticalScrollBarEnabled = false
+            addView(column, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+
+        primaryView = primaryButton("") { primaryAction() }
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(4), dp(14), dp(14))
+        }
+        bottom.addView(primaryView, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)))
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             background = Glow(
                 MobilePalette.background,
                 ColorUtils.setAlphaComponent(accentA, 52),
                 dp(460).toFloat()
             )
-            // ScrollView is a FrameLayout and declares no LayoutParams of its own.
-            addView(column, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(bottom, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        return scroll
+        return root
     }
 
     private fun stepCard(
@@ -236,43 +234,46 @@ class OnboardingPermissionsActivity : ThemedActivity() {
         action: () -> Unit,
     ): View {
         val step = Step(done, chip, actionText, action)
-        val card = card()
-
-        val top = LinearLayout(this).apply {
+        val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.argb(30, 255, 255, 255)),
+                rounded(MobilePalette.surface, MobilePalette.cardDp),
+                null,
+            )
+            isClickable = true
+            setOnClickListener { step.action() }
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            }
         }
+
         step.icon = ImageView(this).apply {
             setImageResource(iconRes)
             setColorFilter(MobilePalette.text)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(7), dp(7), dp(7), dp(7))
         }
-        top.addView(step.icon, LinearLayout.LayoutParams(dp(40), dp(40)))
-        top.addView(label(title, 16f, MobilePalette.text, true).apply {
-            setPadding(dp(12), 0, dp(8), 0)
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        card.addView(step.icon, LinearLayout.LayoutParams(dp(34), dp(34)))
+
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(10), 0)
+        }
+        texts.addView(label(title, 15f, MobilePalette.text, true))
+        texts.addView(label(description, 12f, MobilePalette.muted).apply {
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(3), 0, 0)
+        })
+        card.addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+
         step.badge = label("", 10f, MobilePalette.muted, true).apply {
-            letterSpacing = 0.05f
+            letterSpacing = 0.03f
             gravity = Gravity.CENTER
             setPadding(dp(9), dp(5), dp(9), dp(5))
         }
-        top.addView(step.badge, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        card.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        card.addView(label(description, 13f, MobilePalette.muted).apply {
-            setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(0, dp(10), 0, 0)
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        step.actionView = label("", 13f, MobilePalette.text, true).apply {
-            gravity = Gravity.CENTER
-            isClickable = true
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setOnClickListener { step.action() }
-        }
-        card.addView(step.actionView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            topMargin = dp(12)
-        })
+        card.addView(step.badge, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
 
         steps.add(step)
         return card
@@ -290,11 +291,19 @@ class OnboardingPermissionsActivity : ThemedActivity() {
             step.badge.text = step.chip()
             step.badge.setTextColor(tone)
             step.badge.background = rounded(ColorUtils.setAlphaComponent(tone, 34), 12)
-            step.actionView.text = step.actionText()
-            step.actionView.visibility = if (done) View.GONE else View.VISIBLE
-            step.actionView.background = rounded(MobilePalette.well, 14)
         }
         progressView.text = getString(R.string.onboarding_progress, ready, steps.size)
+        if (::primaryView.isInitialized) {
+            // One button walks the list: the first thing still missing, and then the way on.
+            val pending = steps.firstOrNull { !it.done() }
+            primaryView.text = pending?.actionText() ?: getString(R.string.onboarding_continue)
+        }
+    }
+
+    /** The button below the cards: the first missing permission, or the way to the key. */
+    private fun primaryAction() {
+        val pending = steps.firstOrNull { !it.done() }
+        if (pending == null) continueToApp() else pending.action()
     }
 
     /** Leaves for the key screen, or straight into the app when the key is already there. */
@@ -327,7 +336,22 @@ class OnboardingPermissionsActivity : ThemedActivity() {
         try {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } catch (_: Exception) {
-            // A form that cannot ask any more: the system settings page is the only way left.
+            openNotificationSettings()
+        }
+    }
+
+    /** Where the switch lives once the system stops asking. */
+    private fun openNotificationSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", packageName, null))
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
             BatteryOptimizations.launch(this, BatteryOptimizations.detailsIntent(this))
         }
     }
@@ -341,8 +365,8 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     }
 
     /**
-     * Auto start is a vendor switch with no public API behind it, so the row warns about it and
-     * takes the user to the system page; it is marked as seen, never as granted.
+     * Auto start is a vendor switch with no public API behind it, so the card says what to look for and takes the
+     * person to the system page; it is marked as seen, never as granted.
      */
     private fun openAutostart() {
         if (BatteryOptimizations.launch(this, BatteryOptimizations.detailsIntent(this))) {
@@ -365,25 +389,20 @@ class OnboardingPermissionsActivity : ThemedActivity() {
         if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        background = rounded(MobilePalette.surface, MobilePalette.cardDp)
-        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            bottomMargin = dp(12)
-        }
-    }
-
     private fun primaryButton(text: String, onClick: () -> Unit) = TextView(this).apply {
         this.text = text
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(if (ColorUtils.calculateLuminance(accentA) > 0.5) Color.BLACK else Color.WHITE)
+        setTextColor(Color.WHITE)
         setTypeface(typeface, Typeface.BOLD)
-        background = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(accentA, accentB)
-        ).apply { cornerRadius = dp(18).toFloat() }
+        background = RippleDrawable(
+            ColorStateList.valueOf(Color.argb(70, 255, 255, 255)),
+            GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(accentA, accentB)
+            ).apply { cornerRadius = dp(18).toFloat() },
+            null,
+        )
         isClickable = true
         setOnClickListener { onClick() }
     }
@@ -446,8 +465,8 @@ object Onboarding {
     fun isDone(context: Context): Boolean = prefs(context).getBoolean(KEY_SHOWN, false)
 
     /**
-     * The screen belongs to a first start only: an install that already has a working key, or one
-     * that has seen this screen, goes straight where it used to go.
+     * The screen belongs to a first start only: an install that already has a working key, or one that has seen this
+     * screen, goes straight where it used to go.
      */
     fun shouldRun(context: Context): Boolean = !isDone(context) && !ActivationManager.isActive(context)
 
