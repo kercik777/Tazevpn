@@ -178,14 +178,12 @@ class MainActivity : KeygenActivity() {
         resultCard.visibility = View.VISIBLE
         when (val check = LicenseKeys.verify(license, KeyState.publicKeyBase64, device)) {
             is VerifyResult.Valid -> {
-                KeyState.history.add(
-                    0,
+                KeyState.addIssued(
                     KeyState.Issued(
                         payload.id, note, device, now, payload.expires, payload.expiresAt, license,
                         category = issueFolder,
                     ),
                 )
-                KeyState.saveHistory()
                 showMessage(
                     statusView,
                     getString(R.string.issued_ok, payload.id, LicenseKeys.deadlineText(payload)),

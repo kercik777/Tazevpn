@@ -25,7 +25,11 @@ class HistoryActivity : KeygenActivity() {
     private lateinit var header: TextView
     private lateinit var emptyView: TextView
     private lateinit var clearButton: TextView
-    private lateinit var list: LinearLayout
+    private lateinit var list: ReorderColumn
+    private lateinit var reorderHint: TextView
+
+    /** The ids of the cards on screen, in the order they are drawn; the drag compares against it. */
+    private var shownIds: List<String> = emptyList()
     private lateinit var searchInput: EditText
     private lateinit var filterHost: LinearLayout
 
@@ -44,17 +48,20 @@ class HistoryActivity : KeygenActivity() {
     }
 
     private fun render() {
-        val all = KeyState.history
+        val all = KeyState.ordered()
         val needle = query.trim()
         renderFilters()
-        var shown = if (needle.isEmpty()) all.toList() else all.filter { matches(it, needle) }
+        var shown = if (needle.isEmpty()) all else all.filter { matches(it, needle) }
         if (folderFilter != null) {
             val folder = folderFilter.orEmpty()
             shown = shown.filter { if (folder.isEmpty()) it.category.isBlank() else it.category == folder }
         }
-        // Pinned keys stay on top; the rest follow by the date they were issued.
-        shown = shown.sortedWith(compareByDescending<KeyState.Issued> { it.pinned }.thenByDescending { it.issuedAt })
         list.removeAllViews()
+        shownIds = shown.map { it.id }
+        // How the order is changed is worth saying once, and only when there is something to move.
+        if (::reorderHint.isInitialized) {
+            reorderHint.visibility = if (shown.size > 1) View.VISIBLE else View.GONE
+        }
         header.text = if (needle.isEmpty()) getString(R.string.history_title, all.size)
         else getString(R.string.history_found, shown.size, all.size)
         if (::searchInput.isInitialized) searchInput.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
@@ -85,7 +92,7 @@ class HistoryActivity : KeygenActivity() {
             render()
         }
         for (name in KeyState.folders) {
-            chips += chip("$name · ${KeyState.countInFolder(name)}", folderFilter == name) {
+            chips += chip(folderLabel(name), folderFilter == name) {
                 folderFilter = name
                 render()
             }
@@ -100,6 +107,10 @@ class HistoryActivity : KeygenActivity() {
         chips += chip("＋", false) { manageFolders() }
         filterHost.addView(chipRow(chips), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
+
+    /** A folder as the chips and the rows show it: a star when it is pinned, and how many keys it holds. */
+    private fun folderLabel(name: String): String =
+        (if (KeyState.isFolderPinned(name)) "★ " else "") + name + " · " + KeyState.countInFolder(name)
 
     /**
      * Whether [item] matches what was typed: the key itself, the note, the device code, the id, or a piece of a date
@@ -124,22 +135,20 @@ class HistoryActivity : KeygenActivity() {
     private fun requestClear() {
         if (KeyState.history.isEmpty()) return
         confirm(getString(R.string.confirm_clear_history_title), getString(R.string.confirm_clear_history)) {
-            KeyState.history.clear()
-            KeyState.saveHistory()
+            KeyState.clearHistory()
             render()
         }
     }
 
     private fun delete(item: KeyState.Issued) {
         confirm(getString(R.string.confirm_delete_key_title), getString(R.string.confirm_delete_key)) {
-            KeyState.history.remove(item)
-            KeyState.saveHistory()
+            KeyState.remove(item.id)
             render()
         }
     }
 
     private fun togglePin(item: KeyState.Issued) {
-        KeyState.update(item.copy(pinned = !item.pinned))
+        KeyState.pinKey(item.id, !item.pinned)
         render()
     }
 
@@ -215,38 +224,66 @@ class HistoryActivity : KeygenActivity() {
         showDialog(dialog)
     }
 
-    /** Every folder in one place: rename one, empty it, or start a new one. */
+    /** Every folder in one place: pin one, rename it, empty it, or drag it into another place. */
     private fun manageFolders() {
         val body = dialogBody(getString(R.string.folders_manage))
-        val scroller = ScrollView(this).apply { addView(body) }
-        val dialog = AlertDialog.Builder(this).setView(scroller).create()
+        val rows = ReorderColumn(this).apply {
+            onReordered = { tags ->
+                KeyState.reorderFolders(tags.map { it.toString() })
+                render()
+            }
+        }
+        var dialog: AlertDialog? = null
         if (KeyState.folders.isEmpty()) {
             body.addView(
                 label(getString(R.string.folders_empty_list), 13f, mutedColor).apply { setPadding(0, dp(12), 0, 0) },
             )
-        }
-        for (name in KeyState.folders.toList()) {
+        } else {
             body.addView(
-                button("$name · ${KeyState.countInFolder(name)}", ButtonStyle.SECONDARY) {
-                    dialog.dismiss()
-                    folderActions(name)
-                },
-                LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(8) },
+                label(getString(R.string.folders_reorder_hint), 12f, mutedColor).apply { setPadding(0, dp(8), 0, 4) },
             )
+            for (name in KeyState.folders.toList()) {
+                val row = button(folderLabel(name), ButtonStyle.SECONDARY) {
+                    dialog?.dismiss()
+                    folderActions(name)
+                }
+                // Holding a row moves it; a tap still opens what can be done with the folder.
+                row.tag = name
+                row.setOnLongClickListener {
+                    rows.beginDrag(row)
+                    true
+                }
+                rows.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(8) })
+            }
+            body.addView(rows, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         body.addView(
             button("＋ " + getString(R.string.folders_new), ButtonStyle.PRIMARY) {
-                dialog.dismiss()
+                dialog?.dismiss()
                 newFolder { }
             },
             LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(12) },
         )
-        showDialog(dialog, tall = KeyState.folders.size + 1 > 7)
+        val scroller = ScrollView(this).apply { addView(body) }
+        val created = AlertDialog.Builder(this).setView(scroller).create()
+        dialog = created
+        // A short list stays a compact dialog; a long one is capped and scrolls inside it.
+        showDialog(created, tall = KeyState.folders.size + 2 > 7)
     }
 
     private fun folderActions(name: String) {
         val body = dialogBody(name)
         val dialog = AlertDialog.Builder(this).setView(body).create()
+        val pinned = KeyState.isFolderPinned(name)
+        body.addView(
+            button(getString(if (pinned) R.string.folders_unpin else R.string.folders_pin), ButtonStyle.SECONDARY) {
+                dialog.dismiss()
+                // A pinned folder goes to the front of the chips and stays there until it is let go.
+                KeyState.setFolderPinned(name, !pinned)
+                render()
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(10) },
+        )
         body.addView(
             button(getString(R.string.folders_rename), ButtonStyle.SECONDARY) {
                 dialog.dismiss()
@@ -404,6 +441,12 @@ class HistoryActivity : KeygenActivity() {
         slot(getString(R.string.history_move), ButtonStyle.SECONDARY, 1.3f, 8) { moveTo(item) }
         slot(getString(R.string.history_delete), ButtonStyle.DANGER, 1f, 0) { delete(item) }
         box.addView(secondRow, LinearLayout.LayoutParams(MATCH_PARENT, dp(38)).apply { topMargin = dp(8) })
+        // Holding the card anywhere but a button picks it up; the list hands back the order it lands in.
+        box.tag = item.id
+        box.setOnLongClickListener {
+            list.beginDrag(box)
+            true
+        }
         return box
     }
 
@@ -497,13 +540,27 @@ class HistoryActivity : KeygenActivity() {
         filterHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(filterHost, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
 
+        reorderHint = label(getString(R.string.history_reorder_hint), 11f, mutedColor).apply {
+            setPadding(0, dp(8), 0, 0)
+        }
+        column.addView(reorderHint)
+
         emptyView = label(getString(R.string.history_empty), 13f, mutedColor).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(18), 0, dp(6))
         }
         column.addView(emptyView)
 
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        list = ReorderColumn(this).apply {
+            onReordered = { tags ->
+                val ids = tags.map { it.toString() }
+                if (ids != shownIds) {
+                    KeyState.reorderKeys(ids)
+                    // The list is rebuilt once the finger is off it, never in the middle of the touch.
+                    post { render() }
+                }
+            }
+        }
         column.addView(list)
         return screenView(column)
     }

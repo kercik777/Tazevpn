@@ -94,6 +94,7 @@
     <string name="history_unpin">Открепить</string>
     <string name="history_move">В категорию</string>
     <string name="history_folder_empty">В этой категории пока пусто</string>
+    <string name="history_reorder_hint">Удерживайте карточку, чтобы поменять порядок</string>
     <string name="save">Сохранить</string>
 
     <string name="folder_label">Категория</string>
@@ -105,6 +106,9 @@
     <string name="folders_empty">Впишите название</string>
     <string name="folders_exists">Такая категория уже есть</string>
     <string name="folders_manage">Категории</string>
+    <string name="folders_pin">Закрепить категорию</string>
+    <string name="folders_unpin">Открепить категорию</string>
+    <string name="folders_reorder_hint">Удерживайте категорию, чтобы поменять порядок</string>
     <string name="folders_empty_list">Пока нет ни одной категории</string>
     <string name="folders_rename">Переименовать</string>
     <string name="folders_remove">Удалить категорию</string>
