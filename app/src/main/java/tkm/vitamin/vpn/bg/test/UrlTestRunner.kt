@@ -28,9 +28,10 @@ internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
     override suspend fun run(profiles:List<ProxyEntity>) = coroutineScope {
         val (native,regular)=profiles.partition { it.type in NATIVE_TYPES }
         launch {
-            runIndependentProbes(regular, MAX_PARALLEL_PROBES, { session.cancelled }) { profile ->
-                super.run(listOf(profile))
-            }
+            // Ordinary profiles share a test build of up to TEST_BATCH_SIZE and the core probes them
+            // `test_concurrent` at a time, as the desktop's kTestBatchSize does (TestRunner.cpp:21). A build
+            // per profile made a large subscription a core start per server, hours long and one lane wide.
+            super.run(regular)
         }
         // Each carrier gets its own HTTP probe: one slow start cannot stall a batch,
         // and one unreachable carrier cannot fail the shared box of its neighbours.
