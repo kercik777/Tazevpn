@@ -2110,9 +2110,15 @@ class MobileHomeFragment : ToolbarFragment() {
                     if(DataStore.warpMode!=value) {
                         DataStore.warpMode=value
                         viewLifecycleOwner.lifecycleScope.launch {
-                            val done=withContext(Dispatchers.IO) { WarpProfile.regenerate(profile.groupId) }
-                            if(!done) snackbar(R.string.warp_identity_failed).show()
-                            else { snackbar(R.string.warp_regenerated).show(); refresh() }
+                            // The row is built from the keys already at hand, so a mode that was used before switches
+                            // over at once and with no network. Only one that was never used here is registered.
+                            val identity=withContext(Dispatchers.IO) { WarpClient.isGenerated() }
+                            if(!identity) snackbar(R.string.warp_identity_creating).show()
+                            val done=withContext(Dispatchers.IO) {
+                                if(identity) WarpProfile.create(profile.groupId)
+                                else WarpProfile.regenerate(profile.groupId)
+                            }
+                            if(!done) snackbar(R.string.warp_identity_failed).show() else refresh()
                         }
                     }
                     true

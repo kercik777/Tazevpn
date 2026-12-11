@@ -2857,4 +2857,6 @@
     <string name="onboarding_note">Любое разрешение можно изменить позже в настройках Android.</string>
     <string name="onboarding_continue">Продолжить</string>
     <string name="onboarding_skip">Пропустить</string>
+    <string name="warp_identity_creating">Для этого режима ещё нет идентификатора — создаю…</string>
+    <string name="warp_identity_missing">Для режима %1$s ещё нет идентификатора — создайте его выше</string>
 </resources>

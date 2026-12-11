@@ -3032,4 +3032,6 @@
     <string name="onboarding_note">Every permission can be changed later in the Android settings.</string>
     <string name="onboarding_continue">Continue</string>
     <string name="onboarding_skip">Skip</string>
+    <string name="warp_identity_creating">No identity for this mode yet: creating one…</string>
+    <string name="warp_identity_missing">No WARP identity for %1$s yet: generate it first</string>
 </resources>

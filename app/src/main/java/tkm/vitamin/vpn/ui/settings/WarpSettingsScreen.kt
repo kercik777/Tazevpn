@@ -66,8 +66,8 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         showMode(mode.value)
         mode.setOnPreferenceChangeListener { _, newValue ->
             showMode(newValue as String)
-            // The row in the list is built for the active mode; with its identity at hand it switches over at once.
-            lifecycleScope.launch { WarpProfile.create(GroupRepo.currentId()) }
+            // The row in the list follows the stored mode: the watcher below rebuilds it once the value is written,
+            // since this listener runs before the preference stores it.
             reloadIfEnabled()
             true
         }
@@ -236,8 +236,48 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         }
     }
 
+    /**
+     * The row in the list carries the transport and the endpoint it was built with. A preference listener runs before
+     * the value is stored, so the rebuild hangs off the store change instead: the row is always built for what is
+     * saved, and changing the mode or an endpoint shows up in the list without a restart.
+     */
+    private val warpWatcher = object : OnPreferenceDataStoreChangeListener {
+        override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
+            if (key !in REBUILD_KEYS) return
+            lifecycleScope.launch {
+                // An endpoint only refreshes a row the list already keeps; the mode switch builds it as it used to.
+                if (key != SettingsRegistry.WARP_MODE.key && !WarpProfile.exists()) return@launch
+                val mode = DataStore.warpMode
+                val done = WarpProfile.create(GroupRepo.currentId())
+                // Only a mode switch can be missing an identity, and only then is there something to say.
+                if (!done && key == SettingsRegistry.WARP_MODE.key) {
+                    toast(R.string.warp_identity_missing, WarpClient.modeName(mode))
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        DataStore.configurationStore.registerChangeListener(warpWatcher)
+    }
+
+    override fun onStop() {
+        DataStore.configurationStore.unregisterChangeListener(warpWatcher)
+        super.onStop()
+    }
+
     private companion object {
         const val KEY_WIREGUARD = "warpWireGuard"
+
+        /** Every setting the WARP row of the list is built from: a change of any of them rebuilds it. */
+        val REBUILD_KEYS = setOf(
+            SettingsRegistry.WARP_MODE.key,
+            SettingsRegistry.WARP_EP.key,
+            SettingsRegistry.WARP_MASQUE_EP.key,
+            SettingsRegistry.WARP_MASQUE_SNI.key,
+            SettingsRegistry.WARP_MASQUE_HTTP_MODE.key,
+        )
         const val KEY_MASQUE = "warpMasque"
         const val KEY_GENERATE = "warpGenerate"
     }
