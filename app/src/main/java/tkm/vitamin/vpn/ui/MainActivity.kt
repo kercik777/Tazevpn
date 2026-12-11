@@ -40,6 +40,8 @@ import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.activation.ActivationActivity
 import tkm.vitamin.vpn.activation.ActivationManager
 import tkm.vitamin.vpn.activation.TimeGuard
+import tkm.vitamin.vpn.onboarding.Onboarding
+import tkm.vitamin.vpn.onboarding.OnboardingPermissionsActivity
 import tkm.vitamin.vpn.group.BuiltInSubscription
 import tkm.vitamin.vpn.aidl.ISagerNetService
 import tkm.vitamin.vpn.aidl.SpeedDisplayData
@@ -150,6 +152,15 @@ class MainActivity : ThemedActivity(),
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The very first start belongs to the permissions screen; the key is asked for after it.
+        if (Onboarding.shouldRun(this)) {
+            startActivity(
+                Intent(this, OnboardingPermissionsActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            finish()
+            return
+        }
         // Without a valid key there is nothing to show: the activation screen is the whole app.
         if (!ActivationManager.isActive(this)) {
             openActivation()

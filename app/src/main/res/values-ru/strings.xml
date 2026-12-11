@@ -2837,4 +2837,24 @@
     <string name="service_status_filter_pattern">Признаки фильтрации трафика (DPI)</string>
     <string name="service_note_repeated_transfer">Контрольный ответ в 1 КиБ получен. Две большие загрузки прервались после %1$s и %2$s байт.</string>
     <string name="service_note_short_transfer">Получено %1$s из %2$s байт.</string>
+    <string name="onboarding_title">Пара быстрых настроек</string>
+    <string name="onboarding_subtitle">Чтобы VPN не отключался в фоне и подписки обновлялись сами — даже когда приложение закрыто.</string>
+    <string name="onboarding_progress">Готово %1$d из %2$d</string>
+    <string name="onboarding_state_granted">Готово</string>
+    <string name="onboarding_state_needed">Не выдано</string>
+    <string name="onboarding_state_restricted">Ограничено</string>
+    <string name="onboarding_state_manual">Вручную</string>
+    <string name="onboarding_state_opened">Открыто</string>
+    <string name="onboarding_state_not_required">Не требуется</string>
+    <string name="onboarding_notifications_title">Уведомления</string>
+    <string name="onboarding_notifications_text">Состояние VPN и кнопка отключения живут в уведомлении. Без разрешения Android его просто скрывает.</string>
+    <string name="onboarding_battery_title">Экономия батареи</string>
+    <string name="onboarding_battery_text">Система «усыпляет» приложение, и туннель обрывается. Разрешите работу в фоне без ограничений — заряд это почти не тратит.</string>
+    <string name="onboarding_autostart_title">Автозапуск</string>
+    <string name="onboarding_autostart_text">На Xiaomi, Samsung, Huawei и похожих прошивках включите автозапуск и снимите фоновые ограничения. Мы откроем нужную страницу.</string>
+    <string name="onboarding_grant">Разрешить</string>
+    <string name="onboarding_open_settings">Открыть настройки</string>
+    <string name="onboarding_note">Любое разрешение можно изменить позже в настройках Android.</string>
+    <string name="onboarding_continue">Продолжить</string>
+    <string name="onboarding_skip">Пропустить</string>
 </resources>

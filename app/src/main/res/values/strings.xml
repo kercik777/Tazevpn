@@ -3012,4 +3012,24 @@
     <string name="builtin_subscription_name">Подписка</string>
     <string name="subscription_from_cache">Сервер подписки недоступен, используется последний сохранённый ответ</string>
     <string name="subscription_locked">Подписка задаётся разработчиком и не может быть изменена</string>
+    <string name="onboarding_title">A few quick settings</string>
+    <string name="onboarding_subtitle">So the VPN is not killed in the background and subscriptions refresh on their own, even when the app is closed.</string>
+    <string name="onboarding_progress">Done %1$d of %2$d</string>
+    <string name="onboarding_state_granted">Done</string>
+    <string name="onboarding_state_needed">Not granted</string>
+    <string name="onboarding_state_restricted">Restricted</string>
+    <string name="onboarding_state_manual">Manual step</string>
+    <string name="onboarding_state_opened">Opened</string>
+    <string name="onboarding_state_not_required">Not needed</string>
+    <string name="onboarding_notifications_title">Notifications</string>
+    <string name="onboarding_notifications_text">The VPN state and the disconnect button live in a notification. Without the permission Android keeps it hidden.</string>
+    <string name="onboarding_battery_title">Battery saving</string>
+    <string name="onboarding_battery_text">The system puts the app to sleep and the tunnel drops. Allow unrestricted work in the background: it costs almost nothing.</string>
+    <string name="onboarding_autostart_title">Auto start</string>
+    <string name="onboarding_autostart_text">On Xiaomi, Samsung, Huawei and similar builds enable auto start and lift the background limits. We will open the right page.</string>
+    <string name="onboarding_grant">Allow</string>
+    <string name="onboarding_open_settings">Open settings</string>
+    <string name="onboarding_note">Every permission can be changed later in the Android settings.</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_skip">Skip</string>
 </resources>
