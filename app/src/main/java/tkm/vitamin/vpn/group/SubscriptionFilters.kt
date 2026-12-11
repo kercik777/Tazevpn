@@ -54,17 +54,15 @@ internal object SubscriptionFilters {
         val doomed = ArrayList<Long>()
         val sections = StringBuilder()
         fun claim(heading: Int, matches: (ProxyEntity) -> Boolean) {
-            val names = ArrayList<String>()
+            var removed = 0
             for (profile in profiles) {
                 if (profile.id in flagged || !matches(profile)) continue
                 flagged.add(profile.id)
                 doomed.add(profile.id)
-                names.add(profile.outbound.displayTypeAndName())
+                removed++
             }
-            if (names.isNotEmpty()) {
-                sections.append('\n').append(app.getString(heading, names.size)).append('\n')
-                    .append(SubscriptionRefresh.notice(names, "[-]", "removed"))
-            }
+            // The heading carries the count; the provider's own names are neither listed nor built.
+            if (removed > 0) sections.append('\n').append(app.getString(heading, removed))
         }
 
         if (options.removeDuplicates) {
@@ -101,20 +99,17 @@ internal object SubscriptionFilters {
         val report = StringBuilder()
         if (options.removeUnavailable) {
             val doomed = ArrayList<Long>()
-            val names = ArrayList<String>()
             for (profile in ProfileManager.members(group.id)) {
                 if (profile.type == SubscriptionRefresh.AUTOSELECTOR || WarpProfile.isWarp(profile.id) ||
                     !profile.isUnavailable()
                 ) continue
                 doomed.add(profile.id)
-                names.add(profile.outbound.displayTypeAndName())
             }
             if (doomed.isNotEmpty()) {
                 val outcome = ProfileManager.batchDeleteProfiles(doomed)
                 if (!outcome.ok) SubscriptionRefresh.dbError(group.id)
                 deleted = outcome.deleted
-                report.append('\n').append(app.getString(R.string.subs_removed_unavailable, names.size)).append('\n')
-                    .append(SubscriptionRefresh.notice(names, "[-]", "removed"))
+                report.append('\n').append(app.getString(R.string.subs_removed_unavailable, doomed.size))
                 if (outcome.kept.isNotEmpty()) report.append('\n').append(app.getString(R.string.subs_running_kept))
             }
         }
@@ -139,9 +134,7 @@ internal object SubscriptionFilters {
         if (invalid.isEmpty()) return app.getString(R.string.subs_no_invalid)
         val outcome = ProfileManager.batchDeleteProfiles(invalid.map { it.id })
         if (!outcome.ok) SubscriptionRefresh.dbError(gid)
-        val names = invalid.map { it.outbound.displayTypeAndName() }
-        var report = app.getString(R.string.subs_removed_invalid, names.size) + "\n" +
-            SubscriptionRefresh.notice(names, "[-]", "removed")
+        var report = app.getString(R.string.subs_removed_invalid, invalid.size)
         if (outcome.kept.isNotEmpty()) report += "\n" + app.getString(R.string.subs_running_kept)
         Logs.i(report)
         return report.trim()

@@ -1087,10 +1087,10 @@
     <string name="subs_source_answered">%1$s: %2$d servers</string>
     <string name="subs_source_failed">%1$s — no answer: %2$s</string>
     <string name="subs_change_of">Change of %1$s</string>
-    <string name="subs_removed_duplicates">Removed %1$d duplicate profiles:</string>
-    <string name="subs_removed_insecure">Removed %1$d insecure profiles:</string>
-    <string name="subs_removed_invalid">Removed %1$d invalid profiles:</string>
-    <string name="subs_removed_unavailable">Removed %1$d unavailable profiles:</string>
+    <string name="subs_removed_duplicates">Removed %1$d duplicate profiles</string>
+    <string name="subs_removed_insecure">Removed %1$d insecure profiles</string>
+    <string name="subs_removed_invalid">Removed %1$d invalid profiles</string>
+    <string name="subs_removed_unavailable">Removed %1$d unavailable profiles</string>
     <string name="subs_invalid_core_unreachable">Skipped removing invalid profiles: the core is unreachable.</string>
     <string name="subs_running_kept">The running profile was kept.</string>
     <string name="subs_sort_skipped">Skipped sorting %1$s: another sort is in progress.</string>
