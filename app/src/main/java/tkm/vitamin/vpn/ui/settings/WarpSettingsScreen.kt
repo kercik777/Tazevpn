@@ -52,6 +52,18 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             true
         }
 
+        // A server deleted from the list is brought back here: the app no longer re-adds it on its own.
+        val restore = pref<Preference>("warp_restore")
+        restore.isVisible = WarpProfile.id() == 0L
+        restore.setOnPreferenceClickListener {
+            lifecycleScope.launch {
+                val done = WarpProfile.create(GroupRepo.currentId())
+                toast(if (done) R.string.warp_regenerated else R.string.warp_generate_failed)
+                restore.isVisible = WarpProfile.id() == 0L
+            }
+            true
+        }
+
         val wireGuard = pref<PreferenceCategory>(KEY_WIREGUARD)
         val masque = pref<PreferenceCategory>(KEY_MASQUE)
         val mode = pref<SimpleMenuPreference>(SettingsRegistry.WARP_MODE.key)
