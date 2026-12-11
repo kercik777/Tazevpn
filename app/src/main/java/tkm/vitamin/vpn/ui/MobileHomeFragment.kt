@@ -1521,8 +1521,9 @@ class MobileHomeFragment : ToolbarFragment() {
                     })
                 }
                 // Where the WARP server stands while it is missing: the row that brings it back.
-                // Offered only once there is something to restore or a try failed - not on a fresh install.
-                var warpRowAdded = !(group.isSubscription && WarpProfile.needsGenerateRow())
+                // Offered once there is something to restore or a try failed - not on a fresh install - and in
+                // every group, so a list that lost its WARP server says the same wherever it is shown.
+                var warpRowAdded = !WarpProfile.needsGenerateRow()
                 for ((profileIndex,profile) in visibleProfiles.withIndex()) {
                     if(!warpRowAdded && profile.type!="autoselector") {
                         warpRowAdded=true
