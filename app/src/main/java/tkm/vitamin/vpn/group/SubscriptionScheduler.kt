@@ -25,8 +25,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -55,6 +57,16 @@ object SubscriptionScheduler {
     private const val LEGACY_WORK_NAME = "SubscriptionUpdater"
 
     private const val KEY_PERIOD = "period"
+
+    /** The one-time job the alarm queues as a safety net, and the window a wake-up uses for the download itself. */
+    private const val ALARM_WORK_NAME = "RawlineSubscriptionAlarmRun"
+    private const val ALARM_WINDOW_MS = 8_000L
+
+    /**
+     * One automatic pass at a time. The alarm, the periodic poll and the watch while a profile runs all come here, so
+     * a subscription is updated once: whichever comes second finds the due time already moved.
+     */
+    private val autoUpdateLock = Mutex()
 
     /** autoAttempts (GroupUpdater.hpp): in :bg memory, so a new :bg process retries a failing group once. */
     private val attempts = ConcurrentHashMap<Long, Long>()
@@ -134,11 +146,8 @@ object SubscriptionScheduler {
 
     private class Plan(val period: Long, val initialDelay: Long)
 
-    /**
-     * The poll period is fixed at [POLL_MINUTES]; the first run waits for the earliest due time, at most one period
-     * away. null = nothing is updated automatically.
-     */
-    private fun plan(now: Long): Plan? {
+    /** The earliest due time across the groups, epoch seconds; null while nothing is updated automatically. */
+    private fun earliestDue(): Long? {
         val global = DataStore.subAutoUpdate
         if (global < MIN_INTERVAL_MINUTES) return null
         val respectServer = DataStore.subRespectServerInterval
@@ -148,7 +157,21 @@ object SubscriptionScheduler {
             if (interval <= 0) continue
             next = minOf(next, due(group, interval))
         }
-        if (next == Long.MAX_VALUE) return null
+        return if (next == Long.MAX_VALUE) null else next
+    }
+
+    /**
+     * The moment the soonest group is due, epoch seconds, never in the past; null while nothing is updated
+     * automatically. This is the time the alarm is set for - the poll below only ever adds its own cap on top.
+     */
+    fun nextDueAt(now: Long = nowSeconds()): Long? = earliestDue()?.let { maxOf(it, now) }
+
+    /**
+     * The poll period is fixed at [POLL_MINUTES]; the first run waits for the earliest due time, at most one period
+     * away. null = nothing is updated automatically.
+     */
+    private fun plan(now: Long): Plan? {
+        val next = earliestDue() ?: return null
         return Plan(POLL_SECONDS, (next - now).coerceIn(0L, POLL_SECONDS))
     }
 
@@ -167,6 +190,7 @@ object SubscriptionScheduler {
                 val plan = plan(nowSeconds())
                 if (plan == null) {
                     workManager.cancelUniqueWork(WORK_NAME).await()
+                    SubscriptionAlarm.armNow()
                     return@runOnDefaultDispatcher
                 }
                 val request = PeriodicWorkRequest.Builder(UpdateTask::class.java, plan.period, TimeUnit.SECONDS)
@@ -182,6 +206,8 @@ object SubscriptionScheduler {
                     )
                     .build()
                 workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request).await()
+                // The poll is the safety net; the alarm is the one that lands on the due time itself.
+                SubscriptionAlarm.armNow()
             } catch (e: Throwable) {
                 Logs.w("SubscriptionScheduler: scheduling failed", e)
             }
@@ -239,28 +265,78 @@ object SubscriptionScheduler {
         }, { it.run() })
     }
 
+    /**
+     * One automatic pass, serialized with the other two paths and with the next wake-up re-armed whatever it did: a
+     * pass that failed must still be followed by the next one.
+     */
+    private suspend fun runAutoUpdate(): Int = autoUpdateLock.withLock {
+        try {
+            checkAutoUpdate()
+        } finally {
+            SubscriptionAlarm.armNow()
+        }
+    }
+
+    /**
+     * The pass the alarm asked for: queued as a one-time job first, so a process taken away mid-download is picked up
+     * by WorkManager, then run here, in the window the wake-up gave us. KEEP makes the queued copy a no-op when this
+     * path got there first.
+     */
+    suspend fun runFromAlarm() {
+        runNow()
+        if (runAutoUpdate() > 0) {
+            withTimeoutOrNull(ALARM_WINDOW_MS) { SubscriptionQueue.awaitIdle() }
+        }
+    }
+
+    /** Queues one pass as a one-time remote job; the same class the poll uses, so both share one code path. */
+    private suspend fun runNow() {
+        try {
+            val request = OneTimeWorkRequest.Builder(UpdateTask::class.java)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInputData(
+                    Data.Builder()
+                        .putString(RemoteListenableWorker.ARGUMENT_PACKAGE_NAME, app.packageName)
+                        .putString(RemoteListenableWorker.ARGUMENT_CLASS_NAME, RemoteWorkerService::class.java.name)
+                        // No period: this run only does the pass, it never re-plans the periodic job.
+                        .putLong(KEY_PERIOD, 0L)
+                        .build()
+                )
+                .build()
+            RemoteWorkManager.getInstance(app).enqueueUniqueWork(ALARM_WORK_NAME, ExistingWorkPolicy.KEEP, listOf(request)).await()
+        } catch (e: Throwable) {
+            Logs.w("SubscriptionScheduler: the alarm's pass could not be queued", e)
+        }
+    }
+
     class UpdateTask(appContext: Context, params: WorkerParameters) : RemoteCoroutineWorker(appContext, params) {
         override suspend fun doRemoteWork(): Result {
             val period = inputData.getLong(KEY_PERIOD, 0L)
-            if (checkAutoUpdate() > 0) SubscriptionQueue.awaitIdle()
+            runAutoUpdate()
+            // Whatever this pass queued - or what the alarm started a moment ago - has to finish before the process
+            // is allowed to fall asleep again.
+            SubscriptionQueue.awaitIdle()
             // The plan moved without a reschedule (a restored backup, a server interval, a removed group): follow it.
-            if (plan(nowSeconds())?.period != period) schedule()
+            if (period > 0 && plan(nowSeconds())?.period != period) schedule()
             return Result.success()
         }
     }
 
-    /** Refreshes the subscriptions whose period has passed; the periodic worker and [watch] share it. */
-    private val refreshing = kotlinx.coroutines.sync.Mutex()
-    suspend fun refreshDue() = refreshing.withLock {
-        val now = System.currentTimeMillis() / 1000
-        val groups = GroupRepo.all().filter { group -> intervalOf(group)?.let { due(group, it, now) } == true }
-        if (groups.isEmpty()) return@withLock
-        // The same order as the worker's: the list of links first, then the servers it names.
-        askForTheList()
-        DataStore.subAutoUpdateLast = now
-        Logs.i(app.getString(R.string.subs_auto_update_running, app.getString(R.string.subs_auto_update_task)))
-        for (group in groups) SubscriptionQueue.refreshGroup(group.id, false, foreground = false)
-        SubscriptionQueue.awaitIdle()
+    /** Refreshes the subscriptions whose period has passed; the worker, the alarm and [watch] share the lock. */
+    suspend fun refreshDue() = autoUpdateLock.withLock {
+        try {
+            val now = System.currentTimeMillis() / 1000
+            val groups = GroupRepo.all().filter { group -> intervalOf(group)?.let { due(group, it, now) } == true }
+            if (groups.isEmpty()) return@withLock
+            // The same order as the worker's: the list of links first, then the servers it names.
+            askForTheList()
+            DataStore.subAutoUpdateLast = now
+            Logs.i(app.getString(R.string.subs_auto_update_running, app.getString(R.string.subs_auto_update_task)))
+            for (group in groups) SubscriptionQueue.refreshGroup(group.id, false, foreground = false)
+            SubscriptionQueue.awaitIdle()
+        } finally {
+            SubscriptionAlarm.armNow()
+        }
     }
 
     /**

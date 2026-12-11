@@ -470,6 +470,23 @@
             </intent-filter>
         </receiver>
 
+        <!-- The subscription wake-up: fires at the due time of the soonest group and queues the same pass the poll
+             runs. Sent as an explicit intent, so it has no filter; :bg is where the queue lives. -->
+        <receiver
+            android:name="tkm.vitamin.vpn.group.SubscriptionAlarmReceiver"
+            android:exported="false"
+            android:process=":bg" />
+
+        <!-- An alarm does not survive a reboot: this one puts the wake-up back and starts nothing else. -->
+        <receiver
+            android:name="tkm.vitamin.vpn.group.SubscriptionAlarmBootReceiver"
+            android:exported="true"
+            android:process=":bg">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Widgets live in :bg, the only process that knows the service state. -->
         <receiver
             android:name="tkm.vitamin.vpn.appwidget.ToggleWidgetProvider"

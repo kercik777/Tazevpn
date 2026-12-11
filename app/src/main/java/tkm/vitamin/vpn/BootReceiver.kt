@@ -42,6 +42,9 @@ class BootReceiver : BroadcastReceiver() {
 class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // An update can clear what the system had queued for us: the subscription wake-up is put back here, since the
+        // app may not be opened for days after one.
+        tkm.vitamin.vpn.group.SubscriptionAlarm.arm()
         if (DataStore.rememberEnable && DataStore.selectedProxy > 0 && (Build.VERSION.SDK_INT < 24 || SagerNet.user.isUserUnlocked)) {
             SagerNet.startService()
         }
