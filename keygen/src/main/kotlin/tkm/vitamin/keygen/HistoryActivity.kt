@@ -187,7 +187,8 @@ class HistoryActivity : KeygenActivity() {
         row("＋ " + getString(R.string.folders_new), false) {
             newFolder { name -> KeyState.update(item.copy(category = name)) }
         }
-        showDialog(dialog, tall = true)
+        // A short list stays a compact dialog; a long one is capped and scrolls inside it.
+        showDialog(dialog, tall = KeyState.folders.size + 2 > 7)
     }
 
     private fun newFolder(after: (String) -> Unit) {
@@ -240,7 +241,7 @@ class HistoryActivity : KeygenActivity() {
             },
             LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(12) },
         )
-        showDialog(dialog, tall = true)
+        showDialog(dialog, tall = KeyState.folders.size + 1 > 7)
     }
 
     private fun folderActions(name: String) {
