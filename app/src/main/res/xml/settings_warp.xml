@@ -11,10 +11,6 @@
         app:icon="@drawable/ic_baseline_compare_arrows_24"
         app:key="warp_mode"
         app:title="@string/warp_mode" />
-    <Preference
-        app:icon="@drawable/ic_mobile_add"
-        app:key="warp_restore"
-        app:title="@string/warp_restore" />
 
     <PreferenceCategory
         app:key="warpWireGuard"

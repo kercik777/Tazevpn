@@ -1558,7 +1558,6 @@
     <string name="warp_generate_success">Success!</string>
     <string name="warp_regenerate">Generate WARP again</string>
     <string name="warp_regenerated">New WARP created</string>
-    <string name="warp_restore">Put the WARP server back into the list</string>
     <string name="warp_removed">WARP removed</string>
     <string name="warp_row_generate">Generate WARP</string>
     <string name="warp_diagnostics">WARP diagnostics</string>

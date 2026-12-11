@@ -1411,7 +1411,6 @@
     <string name="warp_generate_success">Успешно!</string>
     <string name="warp_regenerate">Сгенерировать WARP заново</string>
     <string name="warp_regenerated">Создан новый WARP</string>
-    <string name="warp_restore">Вернуть сервер WARP в список</string>
     <string name="warp_removed">WARP удалён</string>
     <string name="warp_row_generate">Сгенерировать WARP</string>
     <string name="warp_diagnostics">Диагностика WARP</string>
