@@ -162,7 +162,11 @@ object WarpProfile {
         }
         masque.address = DataStore.warpMasqueIfcAddrs.toMutableList()
         masque.mtu = 1280
-        if (DataStore.warpMasqueSni.isNotEmpty()) masque.tls.server_name = DataStore.warpMasqueSni
+        // Same as WarpHop: usque's name, never the service's own one DPI filters by.
+        masque.tls.server_name = DataStore.warpMasqueSni.ifEmpty { WarpHop.DEFAULT_MASQUE_SNI }
+        // Same as WarpHop: the handshake is Chrome's, the one usque presents to the same edge.
+        masque.tls.utls.enabled = true
+        masque.tls.utls.fingerPrint = "chrome"
         when (DataStore.warpMasqueHttpMode) {
             1 -> {
                 masque.http_version = 3
@@ -222,6 +226,16 @@ object WarpProfile {
         DataStore.warpProfileId = row.id
         GroupRepo.postReload(gid)
         true
+    }
+
+    /**
+     * Whether the stored row no longer matches the settings: a build that adds something to the transport (a uTLS
+     * fingerprint, a new fallback) leaves a row behind that still carries the old one, and the settings win here.
+     */
+    private suspend fun outdated(): Boolean = withContext(Dispatchers.IO) {
+        val existing = profile() ?: return@withContext false
+        val outbound = outbound() ?: return@withContext false
+        existing.copy().putOutbound(outbound).outboundJson != existing.outboundJson
     }
 
     /**
@@ -296,7 +310,9 @@ object WarpProfile {
                 val ready = withContext(Dispatchers.IO) {
                     if (profile() != null) {
                         pin(0)
-                        true
+                        // A row written by an older build keeps the transport it was built with; this is what
+                        // carries a change of the settings (the handshake, the fallback) into it.
+                        if (outdated()) create(0) else true
                     } else if (generated()) {
                         create(GroupRepo.currentId())
                     } else {

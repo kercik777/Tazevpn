@@ -14,6 +14,9 @@ import tkm.vitamin.vpn.outbound.types.WireGuardPeer
 object WarpHop {
     const val PROFILE_ID = -2408L
 
+    /** The name usque dials the MASQUE edge under when nothing else is set: a name DPI has no reason to look for. */
+    const val DEFAULT_MASQUE_SNI = "speed.cloudflare.com"
+
     const val MISSING_ERROR =
         "Warp is enabled but its config has not been generated. Please generate the Warp config first in Routing Settings."
 
@@ -59,7 +62,12 @@ object WarpHop {
             }
             masque.address = settings.warpMasqueIfcAddrs.toMutableList()
             masque.mtu = 1280
-            if (settings.warpMasqueSni.isNotEmpty()) masque.tls.server_name = settings.warpMasqueSni
+            // The service's own name (`consumer-masque.…`) is what DPI filters by, so an empty setting never means it.
+            masque.tls.server_name = settings.warpMasqueSni.ifEmpty { DEFAULT_MASQUE_SNI }
+            // Usque greets the edge with a Chrome handshake by default, and DPI reads that handshake far more readily
+            // than the name: the TCP carrier of the tunnel takes the same fingerprint here.
+            masque.tls.utls.enabled = true
+            masque.tls.utls.fingerPrint = "chrome"
             when (settings.warpMasqueHttpMode) {
                 1 -> {
                     masque.http_version = 3

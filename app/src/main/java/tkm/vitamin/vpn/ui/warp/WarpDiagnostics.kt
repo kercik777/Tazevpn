@@ -25,6 +25,12 @@ object WarpDiagnostics {
     /** Milliseconds a socket probe may spend before its port counts as unreachable. */
     private const val PROBE_TIMEOUT_MS = 4000
 
+    /** Milliseconds one candidate address may take before the next one is counted instead. */
+    private const val CANDIDATE_TIMEOUT_MS = 900
+
+    /** The anycast addresses the core tries the tunnel on, in its own order (warpmasque/connection.go). */
+    private val CANDIDATES = listOf("162.159.198.2:443", "162.159.199.2:443")
+
     /** The report as the dialog shows it; every line also goes to the log, so an exported log carries it too. */
     suspend fun report(profileId: Long): String = withContext(Dispatchers.IO) {
         val masque = DataStore.warpMode == WarpClient.TUNNEL_MASQUE
@@ -43,6 +49,7 @@ object WarpDiagnostics {
             val byName = "cloudflareclient.com" in DataStore.warpMasqueSni
             lines.add("verify: ${if (byName) "system CA, by name" else "pinned key from the API"}")
             lines.add("http: ${httpMode(DataStore.warpMasqueHttpMode)}")
+            lines.add("candidates: " + CANDIDATES.joinToString(", ") { it + if (answers(it)) " open" else " no answer" })
         } else {
             lines.add("reserved: ${DataStore.warpReserved.size} byte(s)")
         }
@@ -83,6 +90,15 @@ object WarpDiagnostics {
         lines.add(tcp)
         lines.add("(WireGuard speaks UDP; TCP says nothing about it. MASQUE tries HTTP/3, then HTTP/2 over TCP.)")
         return lines
+    }
+
+    /** A plain TCP connect: on 443 of these addresses it is the port the HTTP/2 carrier of the tunnel uses. */
+    private fun answers(endpoint: String): Boolean = try {
+        val (host, port) = WarpHop.splitEndpoint(endpoint, 443)
+        Socket().use { it.connect(InetSocketAddress(host, port), CANDIDATE_TIMEOUT_MS) }
+        true
+    } catch (e: Exception) {
+        false
     }
 
     /** What the config generator makes of the profile, including the reason it skips it, if it does. */
