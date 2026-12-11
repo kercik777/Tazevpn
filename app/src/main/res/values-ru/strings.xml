@@ -1219,6 +1219,9 @@
     <string name="subs_source_answered">%1$s: серверов %2$d</string>
     <string name="subs_source_failed">%1$s — не ответил: %2$s</string>
     <string name="subs_change_summary">Добавлено профилей: %1$d\n%2$s\nОбновлено профилей: %3$d\n%4$s\nУдалено профилей: %5$d\n%6$s</string>
+    <string name="subs_change_counts">Добавлено профилей: %1$d\nОбновлено профилей: %2$d\nУдалено профилей: %3$d</string>
+    <string name="subs_kept_count">Всё ещё используется, поэтому сохранён вместо удаления: %1$d</string>
+    <string name="subs_working_kept_count">Работает, поэтому сохранён вместо удаления: %1$d</string>
     <string name="subs_clearing">Очистка серверов…</string>
     <string name="subs_db_error_corrupted">Ошибка базы данных при удалении профилей. Данные могут быть повреждены.</string>
     <string name="subs_db_error_retry">Ошибка базы данных при удалении профилей. Повторите попытку.</string>

@@ -1076,6 +1076,9 @@
     <string name="subs_db_error_retry">Database error while deleting profiles. Please try again.</string>
     <string name="subs_db_error_corrupted">Database error while deleting profiles. The data may be corrupted.</string>
     <string name="subs_change_summary">Added %1$d profiles:\n%2$s\nUpdated %3$d profiles:\n%4$s\nDeleted %5$d profiles:\n%6$s</string>
+    <string name="subs_change_counts">Added %1$d profiles\nUpdated %2$d profiles\nDeleted %3$d profiles</string>
+    <string name="subs_kept_count">Still in use, so kept instead of deleted: %1$d</string>
+    <string name="subs_working_kept_count">Working, so kept instead of deleted: %1$d</string>
     <string name="subs_still_in_use">Still in use, so kept instead of deleted:\n%1$s</string>
     <string name="subs_working_kept">Working, so kept instead of deleted:\n%1$s</string>
     <string name="subs_nothing">Nothing</string>

@@ -71,14 +71,6 @@ internal object SubscriptionRefresh {
 
     private fun str(id: Int, vararg args: Any): String = app.getString(id, *args)
 
-    /** notice (GroupUpdater.cpp:166-176): a list of 1000 names or more collapses to one count line. */
-    fun notice(names: List<String>, prefix: String, action: String): String {
-        if (names.size >= 1000) return "$prefix $action ${names.size}\n"
-        val sb = StringBuilder()
-        for (name in names) sb.append(prefix).append(' ').append(name).append('\n')
-        return sb.toString()
-    }
-
     /** reportTitle (GroupUpdater.cpp). */
     private fun reportTitle(surface: Surface, groupName: String): String =
         if (surface == Surface.Report) vtr(R.string.validation_import_title_new, groupName) else vtr(R.string.validation_import_title_update, groupName)
@@ -208,11 +200,8 @@ internal object SubscriptionRefresh {
 
         var changeText: String
         if (cleared) {
-            changeText = if (sink.entries.size >= 1000) {
-                "[+] ${sink.entries.size} profiles\n"
-            } else {
-                sink.entries.joinToString("") { "[+] ${it.display}\n" }
-            }
+            // Names are the provider's: the list of a cleared group says how many, never which.
+            changeText = "[+] ${sink.entries.size} profiles\n"
         } else {
             val plan = SubscriptionReconcile.reconcile(old, sink.entries, index)
             disturbed.addAll(plan.updates)
@@ -257,12 +246,6 @@ internal object SubscriptionRefresh {
             }
             val keptIds = outcome.kept.filter(::restore)
             val workingIds = keptWorking.filter(::restore)
-            val survivors = ProfileManager.getProfiles(keptIds + workingIds).associateBy { it.id }
-            val noticeKept = StringBuilder()
-            for (id in keptIds) {
-                survivors[id]?.let { noticeKept.append("[=] ").append(it.outbound.displayTypeAndName()).append('\n') }
-            }
-            val workingNames = workingIds.mapNotNull { survivors[it]?.outbound?.displayTypeAndName() }
             ProfileManager.setOrder(gid, order)
 
             var deletedNames: List<String> = plan.deleted
@@ -271,16 +254,11 @@ internal object SubscriptionRefresh {
                 deletedNames = old.filter { it.id in doomed }.map { it.display }
             }
 
-            changeText = "\n" + str(
-                R.string.subs_change_summary,
-                plan.added.size, notice(plan.added, "[+]", "added"),
-                plan.updates.size, notice(plan.updated, "[~]", "updated"),
-                deletedNames.size, notice(deletedNames, "[-]", "deleted"),
-            )
-            if (noticeKept.isNotEmpty()) changeText += "\n" + str(R.string.subs_still_in_use, noticeKept.toString())
-            if (workingNames.isNotEmpty()) {
-                changeText += "\n" + str(R.string.subs_working_kept, notice(workingNames, "[=]", "kept"))
-            }
+            // Counts only: the servers' own names are the provider's business and never go on the screen,
+            // not in this summary and not in the log line that repeats it.
+            changeText = "\n" + str(R.string.subs_change_counts, plan.added.size, plan.updates.size, deletedNames.size)
+            if (keptIds.isNotEmpty()) changeText += "\n" + str(R.string.subs_kept_count, keptIds.size)
+            if (workingIds.isNotEmpty()) changeText += "\n" + str(R.string.subs_working_kept_count, workingIds.size)
             if (plan.added.isEmpty() && plan.updates.isEmpty() && deletedNames.isEmpty() && keptWorking.isEmpty()) {
                 changeText = str(R.string.subs_nothing)
             }
