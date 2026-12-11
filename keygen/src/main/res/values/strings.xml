@@ -87,6 +87,29 @@
     <string name="history_left">Осталось: %1$s</string>
     <string name="history_expired">Срок действия истёк</string>
     <string name="history_copy">Скопировать ключ</string>
+    <string name="history_note">Заметка</string>
+    <string name="history_note_title">Кому выдан ключ</string>
+    <string name="history_note_hint">Например: Аня, телефон</string>
+    <string name="history_pin">Закрепить</string>
+    <string name="history_unpin">Открепить</string>
+    <string name="history_move">В категорию</string>
+    <string name="history_folder_empty">В этой категории пока пусто</string>
+    <string name="save">Сохранить</string>
+
+    <string name="folder_label">Категория</string>
+    <string name="folders_all">Все</string>
+    <string name="folders_none">Без категории</string>
+    <string name="folders_new">Новая категория</string>
+    <string name="folders_hint">Например: Друзья</string>
+    <string name="folders_create">Создать</string>
+    <string name="folders_empty">Впишите название</string>
+    <string name="folders_exists">Такая категория уже есть</string>
+    <string name="folders_manage">Категории</string>
+    <string name="folders_empty_list">Пока нет ни одной категории</string>
+    <string name="folders_rename">Переименовать</string>
+    <string name="folders_remove">Удалить категорию</string>
+    <string name="folders_remove_title">Удалить категорию?</string>
+    <string name="folders_remove_body">«%1$s» и все ключи внутри — их %2$d — будут удалены. Вернуть их будет нельзя.</string>
     <string name="history_delete">Удалить</string>
     <string name="clear_history">Очистить историю</string>
 

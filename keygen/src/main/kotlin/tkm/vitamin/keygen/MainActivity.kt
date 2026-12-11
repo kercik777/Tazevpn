@@ -55,6 +55,8 @@ class MainActivity : KeygenActivity() {
     private lateinit var keysStateView: TextView
     private lateinit var deviceInput: EditText
     private lateinit var noteInput: EditText
+    private lateinit var folderHost: LinearLayout
+
     private lateinit var daysInput: EditText
     private lateinit var untilView: TextView
     private lateinit var preciseCard: LinearLayout
@@ -62,6 +64,10 @@ class MainActivity : KeygenActivity() {
 
     /** The moment picked in the calendar, epoch ms; 0 when a preset or the days field decides the term. */
     private var preciseUntil = 0L
+
+    /** The folder the next key is filed into; empty for one that stays unfiled. */
+    private var issueFolder = ""
+
     private lateinit var resultCard: LinearLayout
     private lateinit var resultView: TextView
     private lateinit var issueButton: TextView
@@ -172,7 +178,13 @@ class MainActivity : KeygenActivity() {
         resultCard.visibility = View.VISIBLE
         when (val check = LicenseKeys.verify(license, KeyState.publicKeyBase64, device)) {
             is VerifyResult.Valid -> {
-                KeyState.history.add(0, KeyState.Issued(payload.id, note, device, now, payload.expires, payload.expiresAt, license))
+                KeyState.history.add(
+                    0,
+                    KeyState.Issued(
+                        payload.id, note, device, now, payload.expires, payload.expiresAt, license,
+                        category = issueFolder,
+                    ),
+                )
                 KeyState.saveHistory()
                 showMessage(
                     statusView,
@@ -413,7 +425,60 @@ class MainActivity : KeygenActivity() {
 
     // ------------------------------------------------------------------------------------------------ view
 
+    /** The folders a key can be filed into, and the one that makes a new one in place. */
+    private fun renderFolders() {
+        if (!::folderHost.isInitialized) return
+        // The folder may have been emptied on the history screen since it was picked here.
+        if (issueFolder.isNotEmpty() && issueFolder !in KeyState.folders) issueFolder = ""
+        folderHost.removeAllViews()
+        val chips = mutableListOf<View>()
+        chips += chip(getString(R.string.folders_none), issueFolder.isEmpty()) {
+            issueFolder = ""
+            renderFolders()
+        }
+        for (name in KeyState.folders) {
+            chips += chip(name, issueFolder == name) {
+                issueFolder = name
+                renderFolders()
+            }
+        }
+        chips += chip("＋ " + getString(R.string.folders_new), false) { newFolder() }
+        folderHost.addView(chipRow(chips), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+
+    /** A folder made on the spot: it is chosen at once, so the key that follows is filed into it. */
+    private fun newFolder() {
+        val input = field(getString(R.string.folders_hint), numeric = false)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(16))
+            addView(label(getString(R.string.folders_new), 18f, textColor, bold = true))
+            addView(input, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        }
+        val dialog = AlertDialog.Builder(this).setView(body).create()
+        body.addView(
+            button(getString(R.string.folders_create), ButtonStyle.PRIMARY) {
+                val name = input.text?.toString()?.trim().orEmpty()
+                when {
+                    name.isEmpty() -> toast(R.string.folders_empty)
+                    !KeyState.addFolder(name) -> toast(R.string.folders_exists)
+                    else -> {
+                        // The name may already be in the list in another case: that folder is chosen instead.
+                        issueFolder = KeyState.folders.firstOrNull { it.equals(name, ignoreCase = true) } ?: name
+                        dialog.dismiss()
+                        renderFolders()
+                    }
+                }
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(46)).apply { topMargin = dp(12) },
+        )
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(shape(cardColor, 28))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), WRAP_CONTENT)
+    }
+
     private fun render() {
+        renderFolders()
         val hasKeys = KeyState.privateKey != null
         val stateColor = if (hasKeys) success else warning
         keysStateView.text = getString(if (hasKeys) R.string.keys_state_ready else R.string.keys_state_missing)
@@ -491,6 +556,11 @@ class MainActivity : KeygenActivity() {
         issue.addView(heading(getString(R.string.note_label)).apply { setPadding(0, dp(10), 0, dp(6)) })
         noteInput = field(getString(R.string.note_hint), numeric = false)
         issue.addView(noteInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        // Where the key is filed: one tap, and the same folder stays chosen for the keys that follow.
+        issue.addView(heading(getString(R.string.folder_label)).apply { setPadding(0, dp(10), 0, dp(8)) })
+        folderHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        issue.addView(folderHost, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         issue.addView(heading(getString(R.string.hours_label)).apply { setPadding(0, dp(12), 0, dp(8)) })
         issue.addView(chipRow(listOf(Preset.HOUR_1, Preset.HOUR_3, Preset.HOUR_6, Preset.HOUR_9).map { presetChip(it) }))

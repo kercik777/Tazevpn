@@ -255,6 +255,28 @@ open class KeygenActivity : AppCompatActivity() {
         addView(button(action, ButtonStyle.SMALL, onClick))
     }
 
+    /** A pill that switches something on: the chosen one wears the gradient, the rest sit in the well colour. */
+    protected fun chip(text: String, selected: Boolean, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        isClickable = true
+        setOnClickListener { onClick() }
+        if (selected) {
+            setTextColor(Color.WHITE)
+            background = gradient(16)
+        } else {
+            setTextColor(textColor)
+            background = RippleDrawable(
+                ColorStateList.valueOf(ColorUtils.setAlphaComponent(textColor, 30)),
+                shape(wellColor, 16),
+                null,
+            )
+        }
+    }
+
     /** A row of chips that scrolls sideways when the screen is narrow. */
     protected fun chipRow(items: List<View>): View {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

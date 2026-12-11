@@ -12,7 +12,10 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.graphics.ColorUtils
 import tkm.vitamin.license.LicenseDates
 import java.util.Locale
 
@@ -24,9 +27,13 @@ class HistoryActivity : KeygenActivity() {
     private lateinit var clearButton: TextView
     private lateinit var list: LinearLayout
     private lateinit var searchInput: EditText
+    private lateinit var filterHost: LinearLayout
 
     /** What the search field holds: the key, the note, the device, an id or a date. */
     private var query = ""
+
+    /** Which folder is on show: null for every key, "" for the ones that are not filed anywhere. */
+    private var folderFilter: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,17 +46,59 @@ class HistoryActivity : KeygenActivity() {
     private fun render() {
         val all = KeyState.history
         val needle = query.trim()
-        val shown = if (needle.isEmpty()) all.toList() else all.filter { matches(it, needle) }
+        renderFilters()
+        var shown = if (needle.isEmpty()) all.toList() else all.filter { matches(it, needle) }
+        if (folderFilter != null) {
+            val folder = folderFilter.orEmpty()
+            shown = shown.filter { if (folder.isEmpty()) it.category.isBlank() else it.category == folder }
+        }
+        // Pinned keys stay on top; the rest follow by the date they were issued.
+        shown = shown.sortedWith(compareByDescending<KeyState.Issued> { it.pinned }.thenByDescending { it.issuedAt })
         list.removeAllViews()
         header.text = if (needle.isEmpty()) getString(R.string.history_title, all.size)
         else getString(R.string.history_found, shown.size, all.size)
         if (::searchInput.isInitialized) searchInput.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
-        emptyView.text = getString(if (all.isEmpty()) R.string.history_empty else R.string.history_no_matches)
+        emptyView.text = when {
+            all.isEmpty() -> getString(R.string.history_empty)
+            needle.isEmpty() && folderFilter != null -> getString(R.string.history_folder_empty)
+            else -> getString(R.string.history_no_matches)
+        }
         emptyView.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         clearButton.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
         for (item in shown) {
             list.addView(itemCard(item), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         }
+    }
+
+    /** The folders as chips, each with the number of keys it holds; the chosen one is filled in. */
+    private fun renderFilters() {
+        if (!::filterHost.isInitialized) return
+        val named = folderFilter
+        if (!named.isNullOrEmpty() && named !in KeyState.folders) folderFilter = null
+        filterHost.removeAllViews()
+        val visible = KeyState.history.isNotEmpty()
+        filterHost.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) return
+        val chips = mutableListOf<View>()
+        chips += chip(getString(R.string.folders_all), folderFilter == null) {
+            folderFilter = null
+            render()
+        }
+        for (name in KeyState.folders) {
+            chips += chip("$name · ${KeyState.countInFolder(name)}", folderFilter == name) {
+                folderFilter = name
+                render()
+            }
+        }
+        val plain = KeyState.unfoldedCount()
+        if (plain > 0) {
+            chips += chip(getString(R.string.folders_none) + " · " + plain, folderFilter == "") {
+                folderFilter = ""
+                render()
+            }
+        }
+        chips += chip("＋", false) { manageFolders() }
+        filterHost.addView(chipRow(chips), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
     /**
@@ -59,7 +108,7 @@ class HistoryActivity : KeygenActivity() {
     private fun matches(item: KeyState.Issued, needle: String): Boolean {
         val text = needle.lowercase(Locale.ROOT)
         val fields = arrayOf(
-            item.id, item.note, item.device, item.key, item.expires,
+            item.id, item.note, item.device, item.key, item.expires, item.category,
             LicenseDates.displayDateTime(item.issuedAt), item.untilText(), LicenseDates.display(item.expires),
         )
         if (fields.any { it.lowercase(Locale.ROOT).contains(text) }) return true
@@ -89,6 +138,191 @@ class HistoryActivity : KeygenActivity() {
         }
     }
 
+    private fun togglePin(item: KeyState.Issued) {
+        KeyState.update(item.copy(pinned = !item.pinned))
+        render()
+    }
+
+    /** Rewrites the note of a key: the name of the person it was issued to, or a word to remember it by. */
+    private fun editNote(item: KeyState.Issued) {
+        val input = field(getString(R.string.history_note_hint), numeric = false).apply {
+            setText(item.note)
+            setSelection(item.note.length)
+        }
+        val body = dialogBody(getString(R.string.history_note_title))
+        body.addView(input, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        val dialog = AlertDialog.Builder(this).setView(body).create()
+        body.addView(
+            button(getString(R.string.save), ButtonStyle.PRIMARY) {
+                KeyState.update(item.copy(note = input.text?.toString()?.trim().orEmpty()))
+                dialog.dismiss()
+                render()
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(46)).apply { topMargin = dp(12) },
+        )
+        showDialog(dialog)
+    }
+
+    /** Moves one key into a folder, into a folder made right here, or out of every folder. */
+    private fun moveTo(item: KeyState.Issued) {
+        val body = dialogBody(getString(R.string.history_move))
+        val scroller = ScrollView(this).apply { addView(body) }
+        val dialog = AlertDialog.Builder(this).setView(scroller).create()
+        fun row(text: String, chosen: Boolean, action: () -> Unit) {
+            body.addView(
+                button(text, if (chosen) ButtonStyle.PRIMARY else ButtonStyle.SECONDARY) {
+                    dialog.dismiss()
+                    action()
+                    render()
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(8) },
+            )
+        }
+        row(getString(R.string.folders_none), item.category.isBlank()) {
+            KeyState.update(item.copy(category = ""))
+        }
+        for (name in KeyState.folders) {
+            row(name, item.category == name) { KeyState.update(item.copy(category = name)) }
+        }
+        row("＋ " + getString(R.string.folders_new), false) {
+            newFolder { name -> KeyState.update(item.copy(category = name)) }
+        }
+        showDialog(dialog, tall = true)
+    }
+
+    private fun newFolder(after: (String) -> Unit) {
+        val input = field(getString(R.string.folders_hint), numeric = false)
+        val body = dialogBody(getString(R.string.folders_new))
+        body.addView(input, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        val dialog = AlertDialog.Builder(this).setView(body).create()
+        body.addView(
+            button(getString(R.string.folders_create), ButtonStyle.PRIMARY) {
+                when {
+                    input.text.isNullOrBlank() -> toast(R.string.folders_empty)
+                    !KeyState.addFolder(input.text.toString()) -> toast(R.string.folders_exists)
+                    else -> {
+                        val typed = input.text.toString().trim()
+                        dialog.dismiss()
+                        // The name may already be in the list in another case: that folder is used instead.
+                        after(KeyState.folders.firstOrNull { it.equals(typed, ignoreCase = true) } ?: typed)
+                        render()
+                    }
+                }
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(46)).apply { topMargin = dp(12) },
+        )
+        showDialog(dialog)
+    }
+
+    /** Every folder in one place: rename one, empty it, or start a new one. */
+    private fun manageFolders() {
+        val body = dialogBody(getString(R.string.folders_manage))
+        val scroller = ScrollView(this).apply { addView(body) }
+        val dialog = AlertDialog.Builder(this).setView(scroller).create()
+        if (KeyState.folders.isEmpty()) {
+            body.addView(
+                label(getString(R.string.folders_empty_list), 13f, mutedColor).apply { setPadding(0, dp(12), 0, 0) },
+            )
+        }
+        for (name in KeyState.folders.toList()) {
+            body.addView(
+                button("$name · ${KeyState.countInFolder(name)}", ButtonStyle.SECONDARY) {
+                    dialog.dismiss()
+                    folderActions(name)
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(8) },
+            )
+        }
+        body.addView(
+            button("＋ " + getString(R.string.folders_new), ButtonStyle.PRIMARY) {
+                dialog.dismiss()
+                newFolder { }
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(12) },
+        )
+        showDialog(dialog, tall = true)
+    }
+
+    private fun folderActions(name: String) {
+        val body = dialogBody(name)
+        val dialog = AlertDialog.Builder(this).setView(body).create()
+        body.addView(
+            button(getString(R.string.folders_rename), ButtonStyle.SECONDARY) {
+                dialog.dismiss()
+                renameFolder(name)
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(10) },
+        )
+        body.addView(
+            button(getString(R.string.folders_remove), ButtonStyle.DANGER) {
+                dialog.dismiss()
+                deleteFolder(name)
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = dp(8) },
+        )
+        showDialog(dialog)
+    }
+
+    private fun renameFolder(name: String) {
+        val input = field(getString(R.string.folders_hint), numeric = false).apply {
+            setText(name)
+            setSelection(name.length)
+        }
+        val body = dialogBody(getString(R.string.folders_rename))
+        body.addView(input, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        val dialog = AlertDialog.Builder(this).setView(body).create()
+        body.addView(
+            button(getString(R.string.save), ButtonStyle.PRIMARY) {
+                val clean = input.text?.toString()?.trim().orEmpty()
+                when {
+                    clean.isEmpty() -> toast(R.string.folders_empty)
+                    !KeyState.renameFolder(name, clean) -> toast(R.string.folders_exists)
+                    else -> {
+                        if (folderFilter == name) folderFilter = clean
+                        dialog.dismiss()
+                        render()
+                    }
+                }
+            },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(46)).apply { topMargin = dp(12) },
+        )
+        showDialog(dialog)
+    }
+
+    /** Emptying a folder takes the keys in it with it, so the count is spelled out before anything goes. */
+    private fun deleteFolder(name: String) {
+        val count = KeyState.countInFolder(name)
+        confirm(
+            getString(R.string.folders_remove_title),
+            getString(R.string.folders_remove_body, name, count),
+        ) {
+            KeyState.deleteFolder(name)
+            if (folderFilter == name) folderFilter = null
+            render()
+        }
+    }
+
+    private fun dialogBody(title: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(20), dp(20), dp(16))
+        addView(label(title, 18f, textColor, bold = true))
+    }
+
+    /** [tall] caps the height so a long list of folders scrolls inside the dialog instead of running off screen. */
+    private fun showDialog(dialog: AlertDialog, tall: Boolean = false) {
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(shape(cardColor, 28))
+        val height = if (tall) (resources.displayMetrics.heightPixels * 0.72).toInt() else WRAP_CONTENT
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.9).toInt(), height)
+    }
+
+    /** A card with a thin edge in the accent colour, so a pinned key stands out in the list. */
+    private fun outline(fill: Int, edge: Int, radiusDp: Int) = android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(fill)
+        setStroke(dp(1), ColorUtils.setAlphaComponent(edge, 150))
+    }
+
     private fun detailRow(title: String, value: String) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, dp(6), 0, 0)
@@ -99,12 +333,17 @@ class HistoryActivity : KeygenActivity() {
     private fun itemCard(item: KeyState.Issued): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(wellColor, 18)
+            background = if (item.pinned) outline(wellColor, accentStart, 18) else shape(wellColor, 18)
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         val title = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+        }
+        if (item.pinned) {
+            title.addView(
+                label("★", 15f, accentStart).apply { setPadding(0, 0, dp(6), 0) },
+            )
         }
         title.addView(
             label(item.note.ifEmpty { getString(R.string.history_no_note) }, 16f, textColor, bold = true),
@@ -118,6 +357,9 @@ class HistoryActivity : KeygenActivity() {
             }
         )
         box.addView(title)
+        if (item.category.isNotBlank()) {
+            box.addView(detailRow(getString(R.string.folder_label), item.category))
+        }
         box.addView(detailRow(getString(R.string.history_device_label), item.device))
         box.addView(detailRow(getString(R.string.history_issued_label), LicenseDates.displayDateTime(item.issuedAt)))
         box.addView(detailRow(getString(R.string.history_until_label), item.untilText()))
@@ -130,16 +372,37 @@ class HistoryActivity : KeygenActivity() {
             },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) },
         )
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(
+        // The two things done most often sit side by side; the rest scrolls with the card when the screen is narrow.
+        val firstRow = LinearLayout(this).apply { orientation = HORIZONTAL }
+        firstRow.addView(
             button(getString(R.string.history_copy), ButtonStyle.SECONDARY) { copy(item.key) },
             LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) },
         )
-        actions.addView(
-            button(getString(R.string.history_delete), ButtonStyle.DANGER) { delete(item) },
+        firstRow.addView(
+            button(getString(R.string.history_note), ButtonStyle.SECONDARY) { editNote(item) },
             LinearLayout.LayoutParams(0, dp(40), 1f),
         )
-        box.addView(actions, LinearLayout.LayoutParams(MATCH_PARENT, dp(40)).apply { topMargin = dp(10) })
+        box.addView(firstRow, LinearLayout.LayoutParams(MATCH_PARENT, dp(40)).apply { topMargin = dp(10) })
+
+        // Pinning, filing and deleting share the second row; the middle word is the longest, so it gets more room.
+        val secondRow = LinearLayout(this).apply { orientation = HORIZONTAL }
+        fun slot(text: String, style: ButtonStyle, weight: Float, margin: Int, onClick: () -> Unit) {
+            secondRow.addView(
+                button(text, style, onClick).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(dp(4), 0, dp(4), 0)
+                },
+                LinearLayout.LayoutParams(0, dp(38), weight).apply { marginEnd = dp(margin) },
+            )
+        }
+        slot(
+            getString(if (item.pinned) R.string.history_unpin else R.string.history_pin),
+            ButtonStyle.SECONDARY, 1f, 8,
+        ) { togglePin(item) }
+        slot(getString(R.string.history_move), ButtonStyle.SECONDARY, 1.3f, 8) { moveTo(item) }
+        slot(getString(R.string.history_delete), ButtonStyle.DANGER, 1f, 0) { delete(item) }
+        box.addView(secondRow, LinearLayout.LayoutParams(MATCH_PARENT, dp(38)).apply { topMargin = dp(8) })
         return box
     }
 
@@ -229,6 +492,9 @@ class HistoryActivity : KeygenActivity() {
             topMargin = dp(6)
             bottomMargin = dp(2)
         })
+
+        filterHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(filterHost, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
 
         emptyView = label(getString(R.string.history_empty), 13f, mutedColor).apply {
             gravity = Gravity.CENTER_HORIZONTAL

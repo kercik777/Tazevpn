@@ -34,6 +34,10 @@ object KeyState {
         /** An hour key's deadline, epoch seconds; 0 for a key that works through the whole [expires] day. */
         val expiresAt: Long,
         val key: String,
+        /** The folder this key is filed into; empty for one that is not filed yet. */
+        val category: String = "",
+        /** Pinned keys are listed above the others and are never sorted away. */
+        val pinned: Boolean = false,
     ) {
         fun untilText(): String =
             if (expiresAt > 0) LicenseDates.displayDateTime(expiresAt * 1000) else LicenseDates.display(expires)
@@ -46,6 +50,8 @@ object KeyState {
             .put("expires", expires)
             .put("expiresAt", expiresAt)
             .put("key", key)
+            .put("category", category)
+            .put("pinned", pinned)
 
         companion object {
             fun fromJson(json: JSONObject): Issued? = try {
@@ -57,6 +63,8 @@ object KeyState {
                     expires = json.getString("expires"),
                     expiresAt = json.optLong("expiresAt", 0L),
                     key = json.getString("key"),
+                    category = json.optString("category", ""),
+                    pinned = json.optBoolean("pinned", false),
                 )
                 if (item.id.isNotEmpty() && item.key.isNotEmpty()) item else null
             } catch (_: Exception) {
@@ -76,6 +84,7 @@ object KeyState {
     private const val KEY_PRIVATE = "private_key"
     private const val KEY_PUBLIC = "public_key"
     private const val KEY_HISTORY = "history"
+    private const val KEY_FOLDERS = "folders"
 
     var privateKey: PrivateKey? = null
         private set
@@ -84,6 +93,9 @@ object KeyState {
 
     /** Newest first. */
     val history = mutableListOf<Issued>()
+
+    /** The folders the keys are filed into, in the order they were made; never an empty name. */
+    val folders = mutableListOf<String>()
 
     private var loaded = false
     private var store: SharedPreferences? = null
@@ -104,11 +116,29 @@ object KeyState {
                 publicKeyBase64 = publicBase64
             }
         }
-        val items = runCatching { JSONArray(saved.getString(KEY_HISTORY, "[]").orEmpty()) }.getOrNull() ?: return
+        val items = runCatching { JSONArray(saved.getString(KEY_HISTORY, "[]").orEmpty()) }.getOrNull() ?: JSONArray()
         for (index in 0 until items.length()) {
             runCatching { Issued.fromJson(items.getJSONObject(index)) }.getOrNull()?.let { history += it }
         }
         history.sortByDescending { it.issuedAt }
+        val savedFolders = runCatching { JSONArray(saved.getString(KEY_FOLDERS, "[]").orEmpty()) }.getOrNull()
+        if (savedFolders != null) {
+            for (index in 0 until savedFolders.length()) {
+                addFolder(folders, savedFolders.optString(index, ""))
+            }
+        }
+        // A key can name a folder this list has not kept - a file from another device, or one renamed by hand. The
+        // folder is taken as the key spells it, so no key ever loses its place.
+        for (item in history) addFolder(folders, item.category)
+    }
+
+    /** Adds a folder once, trimmed and without differing only in case; false when it was already there. */
+    private fun addFolder(list: MutableList<String>, raw: String): Boolean {
+        val name = raw.trim()
+        if (name.isEmpty()) return false
+        if (list.any { it.equals(name, ignoreCase = true) }) return false
+        list += name
+        return true
     }
 
     private fun openStore(context: Context): SharedPreferences? = try {
@@ -131,7 +161,52 @@ object KeyState {
     fun saveHistory() {
         val array = JSONArray()
         history.forEach { array.put(it.toJson()) }
-        store?.edit()?.putString(KEY_HISTORY, array.toString())?.apply()
+        val names = JSONArray()
+        folders.forEach { names.put(it) }
+        store?.edit()?.putString(KEY_HISTORY, array.toString())?.putString(KEY_FOLDERS, names.toString())?.apply()
+    }
+
+    // ------------------------------------------------------------------------------------------------ folders
+
+    /** A new folder; false when the name is empty or already taken (in any case). */
+    fun addFolder(raw: String): Boolean = addFolder(folders, raw).also { if (it) saveHistory() }
+
+    /** Renames a folder and every key inside it; false when the name is empty, taken, or the folder is gone. */
+    fun renameFolder(from: String, to: String): Boolean {
+        val clean = to.trim()
+        if (clean.isEmpty() || from !in folders) return false
+        if (clean != from && folders.any { it.equals(clean, ignoreCase = true) }) return false
+        val index = folders.indexOf(from)
+        folders[index] = clean
+        for (position in history.indices) {
+            if (history[position].category == from) history[position] = history[position].copy(category = clean)
+        }
+        saveHistory()
+        return true
+    }
+
+    /** Removes the folder and every key filed into it; returns how many keys went with it. */
+    fun deleteFolder(name: String): Int {
+        if (name !in folders) return 0
+        folders.remove(name)
+        val doomed = history.filter { it.category == name }
+        history.removeAll(doomed)
+        saveHistory()
+        return doomed.size
+    }
+
+    fun countInFolder(name: String): Int = history.count { it.category == name }
+
+    /** How many keys are not filed into any folder. */
+    fun unfoldedCount(): Int = history.count { it.category.isBlank() }
+
+    /** Rewrites one key (its note, folder or pin) in place and keeps the list as it was. */
+    fun update(item: Issued): Boolean {
+        val index = history.indexOfFirst { it.id == item.id }
+        if (index < 0) return false
+        history[index] = item
+        saveHistory()
+        return true
     }
 
     /** A new pair; every key issued with the old one stops working, so the app has to be rebuilt with the new public key. */
@@ -159,6 +234,8 @@ object KeyState {
         appendLine(publicKeyBase64)
         appendLine("[private]")
         appendLine(privateKeyBase64())
+        appendLine("[folders]")
+        for (name in folders) appendLine(name)
         appendLine("[history]")
         for (item in history) appendLine(item.toJson())
     }
@@ -169,6 +246,7 @@ object KeyState {
         var public = ""
         var private = ""
         val items = mutableListOf<Issued>()
+        val importedFolders = mutableListOf<String>()
         for (raw in text.lineSequence()) {
             val line = raw.trim()
             if (line.isEmpty()) continue
@@ -178,6 +256,7 @@ object KeyState {
             }
             if (section == "[public]" && public.isEmpty()) public = line
             else if (section == "[private]" && private.isEmpty()) private = line
+            else if (section == "[folders]") addFolder(importedFolders, line)
             else if (section == "[history]" && line.startsWith("{")) {
                 runCatching { Issued.fromJson(JSONObject(line)) }.getOrNull()?.let { items += it }
             }
@@ -194,6 +273,8 @@ object KeyState {
         privateKey = key
         publicKeyBase64 = public
         saveKeys(private, public)
+        for (name in importedFolders) addFolder(folders, name)
+        for (item in items) addFolder(folders, item.category)
         val known = history.mapTo(mutableSetOf()) { it.id }
         val added = items.filter { it.id !in known }
         history.addAll(added)
