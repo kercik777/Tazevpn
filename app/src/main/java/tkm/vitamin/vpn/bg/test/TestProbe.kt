@@ -30,6 +30,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** kTestBatchSize (TestRunner.cpp:21): profiles per test build. */
 internal const val TEST_BATCH_SIZE = 100
+/** The desktop's limit for test_concurrent (dialog_basic_settings.cpp: 0..499). */
+const val MAX_TEST_CONCURRENCY = 499
 
 /**
  * Probes per lane running at once. Every probe is a whole sing-box, plus Xray when
@@ -76,6 +78,11 @@ internal class TestProbe private constructor(
     fun tagsOf(ids: Set<Long>): List<String> = tagToProfileId.filterValues { it in ids }.keys.toList()
 
     /** The tags its core test reports: the shared box's candidates, or the full config's default outbound. */
+    /** One plain outbound: no carrier, Xray or full config of its own, so many can run at once. */
+    val light: Boolean
+        get() = fullConfigProfileId <= 0 && carrierPlans.isEmpty() && tagToProfileId.size == 1 &&
+            !core.needXray && core.xrayConfig.isNullOrEmpty() && core.xrayFullConfigs.isEmpty()
+
     fun reportedTags(): List<String> =
         if (fullConfigProfileId > 0) listOf(TestTags.defaultOutbound(core.coreConfig)) else tagToProfileId.keys.toList()
 
@@ -203,7 +210,7 @@ private const val CHECK_PARALLELISM = 4
  * wake-up.
  */
 internal abstract class LatencySweep(protected val session: TestSession) {
-    private val probeLanes = ProbeLanes(MAX_PARALLEL_PROBES)
+    private val probeLanes = ProbeLanes(MAX_PARALLEL_PROBES, lightParallelProbes())
 
     protected open val batchSize: Int get() = TEST_BATCH_SIZE
 
@@ -268,7 +275,8 @@ internal abstract class LatencySweep(protected val session: TestSession) {
         ids: List<Long>,
         batch: List<ProxyEntity>,
         results: Channel<ProbeResult>,
-    ) {
+        parentError: String? = null,
+    ): Boolean {
         // The probe boxes bind the bridge ports late; leased until they and the halves' builds are over.
         val ports = PortLease()
         try {
@@ -286,8 +294,17 @@ internal abstract class LatencySweep(protected val session: TestSession) {
             if (!generated.ok) {
                 val error = generated.error ?: "config generation failed"
                 Logs.w("Failed to build test config for batch: $error")
-                ids.forEach { results.trySend(ProbeResult(it, error = error, measured = false)) }
-                return
+                // The halves lease their own ports.
+                ports.close()
+                if (ids.size > 1 && !session.cancelled) {
+                    // The parent splits on its own; this half only says it failed the same way.
+                    if (error == parentError) return true
+                    splitFailedBuild(ids, batch, results, error)
+                    return false
+                }
+                val reported = if (session.cancelled) ERROR_ABORTED else error
+                ids.forEach { results.trySend(ProbeResult(it, error = reported, measured = false)) }
+                return false
             }
             for ((id, reason) in generated.skipped) {
                 // A skipped profile shows as "n/a" in the list, so the reason belongs in the log next to it.
@@ -300,7 +317,7 @@ internal abstract class LatencySweep(protected val session: TestSession) {
                 for (probe in TestProbe.plan(generated)) launch {
                     // Scoped URL callbacks belong to one request, even when two boxes use the same tag.
                     suspend fun measureProbe(): String? =
-                        probeLanes.run(probe.carrierPlans.isNotEmpty()) { runProbe(probe, batch, results) }
+                        probeLanes.run(probe.carrierPlans.isNotEmpty(), probe.light) { runProbe(probe, batch, results) }
                     val failure = (if (session.kind == TestSpec.KIND_URL) measureProbe()
                         else TestTags.holding(probe.reportedTags()) { measureProbe() }) ?: return@launch
                     val profileIds = probe.profileIds
@@ -321,6 +338,26 @@ internal abstract class LatencySweep(protected val session: TestSession) {
             }
         } finally {
             ports.close()
+        }
+        return false
+    }
+
+    /**
+     * One profile that cannot be built (a relay without a linked account, a broken config) must not fail the whole
+     * batch: the halves are built one after the other, down to the profile at fault. When both halves fail with the
+     * batch's own error the failure is not any one profile's (a missing asset, a stopped core), and the whole batch
+     * gets it at once instead of 2N-1 builds. Two faulty profiles with the very same error in both halves also end here.
+     */
+    private suspend fun splitFailedBuild(ids: List<Long>, batch: List<ProxyEntity>, results: Channel<ProbeResult>, error: String) {
+        val half = ids.size / 2
+        val first = ids.subList(0, half)
+        val second = ids.subList(half, ids.size)
+        val firstSame = runBuild(first, batch, results, error)
+        val secondSame = runBuild(second, batch, results, error)
+        when {
+            firstSame && secondSame -> ids.forEach { results.trySend(ProbeResult(it, error = error, measured = false)) }
+            firstSame -> splitFailedBuild(first, batch, results, error)
+            secondSame -> splitFailedBuild(second, batch, results, error)
         }
     }
 

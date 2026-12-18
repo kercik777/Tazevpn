@@ -13,6 +13,7 @@ import app.rawline.core.mobile.TestRequest
 import app.rawline.core.mobile.URLTestHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -45,6 +46,9 @@ internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
     /** What a MASQUE endpoint needs on top of the URL timeout: the QUIC or TCP handshake, the CONNECT-IP stream and the first request. */
     private val ENDPOINT_START_ALLOWANCE_MS = 12_000
 
+    /** A batch is at least as wide as the user's concurrency, so a setting of 300 runs 300 profiles at once. */
+    override val batchSize: Int get() = session.options.concurrency.coerceIn(TEST_BATCH_SIZE, MAX_TEST_CONCURRENCY)
+
     private suspend fun runRelay(profile: ProxyEntity) {
         val completed = withTimeoutOrNull(relayTimeoutMs) {
             super.run(listOf(profile))
@@ -54,6 +58,23 @@ internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
     }
 
     override suspend fun measure(probe: TestProbe, batch: List<ProxyEntity>, emit: (ProbeResult) -> Unit) {
+        // One plain profile gets a second, independent HTTP try after a transient DNS or connection failure. Account
+        // negotiation is never repeated, and a successful dial is never turned into a latency result by the retry.
+        if (probe.profileIds.size == 1 && probe.carrierPlans.isEmpty() && batch.none { it.isVpnProfile() }) {
+            val first = AtomicReference<ProbeResult?>(null)
+            measureOnce(probe, batch) { first.set(it) }
+            val result = first.get() ?: return
+            if (!session.cancelled && retryUrlFailure(result.error)) {
+                delay(250)
+                if (!session.cancelled) measureOnce(probe, batch) { first.set(it) }
+            }
+            if (!session.cancelled) emit(first.get() ?: result)
+            return
+        }
+        measureOnce(probe, batch, emit)
+    }
+
+    private suspend fun measureOnce(probe: TestProbe, batch: List<ProxyEntity>, emit: (ProbeResult) -> Unit) {
         val accepting = AtomicBoolean(true)
         val timeout = session.options.timeoutMs
         try {
