@@ -771,16 +771,7 @@ class MobileHomeFragment : ToolbarFragment() {
     private var focusConnectOnRender = true
     override fun onResume() {
         super.onResume(); focusConnectOnRender = true; refresh()
-        // Announced once per process: Android cannot turn another app's VPN off, so the app says so and opens the
-        // settings page where it is switched off - otherwise a hand-made ping measures the other tunnel.
-        if (!foreignVpnAnnounced && ForeignVpn.active(requireContext())) {
-            foreignVpnAnnounced = true
-            warnForeignVpn(R.string.vpn_other_sum)
-        }
     }
-
-    /** Whether another app's VPN was already pointed out in this process. */
-    private var foreignVpnAnnounced = false
 
     /**
      * Tells that another app's VPN holds the slot and offers the settings page where it is switched off; [onProceed]

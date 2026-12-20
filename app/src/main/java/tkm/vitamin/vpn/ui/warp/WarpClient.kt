@@ -133,7 +133,14 @@ object WarpClient {
         val result = raw?.let { JsonInput.parseObjectOrNull(it) }
             ?: error(app.getString(R.string.warp_core_unreachable))
         val coreError = result.string("error")
-        if (coreError.isNotEmpty()) error(coreError)
+        if (coreError.isNotEmpty()) {
+            // Some filtered DNS resolvers sinkhole Cloudflare API names to loopback; retrying another API
+            // hostname cannot help when both resolve to this device, so explain the actual failure plainly.
+            if (LOOPBACK_API_FAILURE.containsMatchIn(coreError)) {
+                error(app.getString(R.string.warp_api_dns_loopback))
+            }
+            error(coreError)
+        }
         Identity(
             deviceId = result.string("device_id"),
             token = result.string("token"),
@@ -174,4 +181,5 @@ object WarpClient {
     }
 
     private const val CAMOUFLAGE_DOMAIN = "www.cloudflare.com"
+    private val LOOPBACK_API_FAILURE = Regex("""(?i)dial tcp (?:127(?:\.\d{1,3}){3}|\[::1\]):443""")
 }

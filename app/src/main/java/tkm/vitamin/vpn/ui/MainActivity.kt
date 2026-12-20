@@ -281,6 +281,9 @@ class MainActivity : ThemedActivity(),
         if (savedInstanceState == null) intent?.let(::handleImportIntent)
         SubscriptionReportDialog.observe(this)
         SubscriptionStartup.run(this)
+        // Start WARP registration independently from subscription loading: either network request may fail or be slow.
+        // The WARP row is created in whichever group is current when registration finishes.
+        if (savedInstanceState == null) tkm.vitamin.vpn.ui.warp.WarpProfile.ensure(this, this)
         // A fresh start downloads the built-in subscription.
         if (savedInstanceState == null) lifecycleScope.launch { BuiltInSubscription.start() }
 

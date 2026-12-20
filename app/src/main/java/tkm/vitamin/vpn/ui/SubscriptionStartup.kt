@@ -16,7 +16,9 @@ import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.database.ProxyGroup
 import tkm.vitamin.vpn.database.ServerSortRule
 import tkm.vitamin.vpn.ktx.Logs
+import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.ui.test.TestSessionClient
+import tkm.vitamin.vpn.utils.ForeignVpn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -66,7 +68,9 @@ class SubscriptionStartupViewModel : ViewModel() {
                 // The subscription itself is not refreshed here: BuiltInSubscription.start() decides that from the
                 // period in the settings, so opening the app never overrides it. Only the ping and the connection
                 // below act on the "on open" switches.
-                if (DataStore.subPingOnOpen && !TestSessionClient.state.value.running) {
+                // Opening the app must not displace an external VPN with an automatic measurement session.
+                val foreignVpnActive = ForeignVpn.active(app)
+                if (DataStore.subPingOnOpen && !foreignVpnActive && !TestSessionClient.state.value.running) {
                     val ids = withContext(Dispatchers.IO) { groups.flatMap { ProfileManager.memberIds(it.id) } }
                     if (ids.isNotEmpty() && TestSessionClient.start(TestSpec(TestSpec.KIND_URL, ids.toLongArray()))) {
                         val result = TestSessionClient.state.first { !it.running }
@@ -78,7 +82,8 @@ class SubscriptionStartupViewModel : ViewModel() {
                         }
                     }
                 }
-                if (DataStore.subConnectOnOpen && !DataStore.serviceState.canStop) {
+                // Do not take Android's single VPN slot automatically on app launch; connecting remains a user action.
+                if (DataStore.subConnectOnOpen && !foreignVpnActive && !DataStore.serviceState.canStop) {
                     val target = withContext(Dispatchers.IO) {
                         val requested = if (DataStore.subConnectTarget == "last") DataStore.currentProfile else DataStore.selectedProxy
                         ProfileManager.getProfile(requested) ?: ProfileManager.getProfile(DataStore.selectedProxy)

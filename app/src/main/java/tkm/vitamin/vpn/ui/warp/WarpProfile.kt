@@ -300,8 +300,7 @@ object WarpProfile {
      */
     fun ensure(owner: LifecycleOwner, context: Context) {
         if (busy) return
-        // Only a group that follows a subscription gets one of its own accord: elsewhere the user adds what he wants.
-        if (GroupRepo.get(GroupRepo.currentId())?.isSubscription != true) return
+        // Registration is independent of a subscription: a failed/slow subscription update must not suppress WARP.
         // A row deleted by hand stays gone until the user asks for it again (generate), at most until the next launch.
         if (removed) return
         busy = true
@@ -323,7 +322,7 @@ object WarpProfile {
                 // device is what the terms consent to, and the row asks by hand only when that failed.
                 if (!ready) {
                     DataStore.warpTosAccepted = true
-                    register(owner, context)
+                    register(context)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -346,8 +345,13 @@ object WarpProfile {
             try {
                 val ready = withContext(Dispatchers.IO) { create(if (groupId > 0) groupId else GroupRepo.currentId()) }
                 // The caller says the row is back: a tap on the row must not end in a screen that says nothing.
-                if (ready) onReady?.invoke()
-                else WarpGenerate.confirmTerms(context) { register(owner, context, announce = true) }
+                if (ready) {
+                    onReady?.invoke()
+                } else {
+                    // The confirmation is asynchronous: release this operation's lock while it is on screen.
+                    busy = false
+                    WarpGenerate.confirmTerms(context) { startRegistration(owner, context, announce = true) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -358,39 +362,51 @@ object WarpProfile {
         }
     }
 
-    /**
-     * Registers the identity off the main thread, then stores the profile; a failure stays in the log and says so on
-     * the screen, where the list otherwise just stays without the row.
-     */
-    private fun register(owner: LifecycleOwner, context: Context, announce: Boolean = false) {
-        val tunnel = if (DataStore.warpMode == WarpClient.TUNNEL_MASQUE) {
-            WarpClient.TUNNEL_MASQUE
-        } else {
-            WarpClient.TUNNEL_WIREGUARD
-        }
+    /** Starts a user-confirmed registration without letting another generation race it. */
+    private fun startRegistration(owner: LifecycleOwner, context: Context, announce: Boolean) {
+        if (busy) return
         busy = true
         owner.lifecycleScope.launch {
             try {
-                val identity = WarpClient.register(tunnel)
-                storeIdentity(identity)
-                if (DataStore.warpMode == WarpClient.MODE_AMNEZIA) generateAmneziaPackets()
-                val created = create(GroupRepo.currentId())
-                DataStore.warpAutoCreateFailed = !created
-                if (created && announce) {
-                    android.widget.Toast.makeText(context.applicationContext, R.string.warp_regenerated,
-                        android.widget.Toast.LENGTH_SHORT).show()
-                }
+                register(context, announce)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Logs.w(e)
-                // The list then offers the row that retries it; until a try fails there is nothing to offer.
-                DataStore.warpAutoCreateFailed = true
-                android.widget.Toast.makeText(context.applicationContext, R.string.warp_identity_failed,
-                    android.widget.Toast.LENGTH_LONG).show()
             } finally {
                 busy = false
             }
         }
     }
+
+    /** Performs registration in the caller's coroutine, keeping the generation lock until it really finishes. */
+    private suspend fun register(context: Context, announce: Boolean = false) {
+        val tunnel = if (DataStore.warpMode == WarpClient.TUNNEL_MASQUE) {
+            WarpClient.TUNNEL_MASQUE
+        } else {
+            WarpClient.TUNNEL_WIREGUARD
+        }
+        try {
+            Logs.i("WARP auto-generation: registration started, transport=$tunnel")
+            val identity = WarpClient.register(tunnel)
+            storeIdentity(identity)
+            if (DataStore.warpMode == WarpClient.MODE_AMNEZIA) generateAmneziaPackets()
+            val created = create(GroupRepo.currentId())
+            DataStore.warpAutoCreateFailed = !created
+            if (created && announce) {
+                android.widget.Toast.makeText(context.applicationContext, R.string.warp_regenerated,
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+            Logs.i("WARP auto-generation: finished, profileCreated=$created")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w("WARP auto-generation failed", e)
+            DataStore.warpAutoCreateFailed = true
+            runCatching { GroupRepo.postReload(GroupRepo.currentId()) }
+            android.widget.Toast.makeText(context.applicationContext, R.string.warp_identity_failed,
+                android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
 }

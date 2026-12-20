@@ -8,6 +8,8 @@ import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.ktx.snackbar
 import tkm.vitamin.vpn.ui.ConfigurationFragment
 import tkm.vitamin.vpn.ui.test.TestSessionClient
+import tkm.vitamin.vpn.utils.AlwaysOnVpn
+import tkm.vitamin.vpn.utils.ForeignVpn
 
 /**
  * The test entry points of the profiles screen (desktop TestRunner scopes: group, selection, one profile); the
@@ -17,13 +19,30 @@ internal object ProfileTests {
 
     /** Url Test / Speedtest / Resolve out IP for the group, in list order. */
     fun startGroup(host: ConfigurationFragment, kind: Int, groupId: Long) {
-        confirmSpeed(host, kind, many = true) { TestSessionClient.startGroup(kind, groupId) }
+        val start = { confirmSpeed(host, kind, many = true) { TestSessionClient.startGroup(kind, groupId) } }
+        if (confirmForeignVpn(host, kind, start)) return
+        start()
     }
 
     /** Selected profiles (or one); [groupId] lets the panel offer "Sort" afterwards. */
     fun startProfiles(host: ConfigurationFragment, kind: Int, ids: List<Long>, groupId: Long) {
         if (ids.isEmpty()) return
-        confirmSpeed(host, kind, many = ids.size > 1) { TestSessionClient.startProfiles(kind, ids, groupId) }
+        val start = { confirmSpeed(host, kind, many = ids.size > 1) { TestSessionClient.startProfiles(kind, ids, groupId) } }
+        if (confirmForeignVpn(host, kind, start)) return
+        start()
+    }
+
+    /** Only a user-started URL/ping test asks about a VPN owned by another app. */
+    private fun confirmForeignVpn(host: ConfigurationFragment, kind: Int, start: () -> Unit): Boolean {
+        val context = host.requireContext()
+        if (kind != TestSpec.KIND_URL || !ForeignVpn.active(context)) return false
+        MobileAlertDialogBuilder(context)
+            .setTitle(R.string.vpn_other_title)
+            .setMessage(R.string.vpn_other_ping)
+            .setPositiveButton(R.string.vpn_other_open) { _, _ -> AlwaysOnVpn.openSettings(context) }
+            .setNegativeButton(R.string.vpn_other_continue) { _, _ -> start() }
+            .show()
+        return true
     }
 
     /** Speed tests of more than one profile ask first: they move a lot of data. */

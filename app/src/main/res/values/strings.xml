@@ -1593,6 +1593,7 @@
     <!-- Registration -->
     <string name="warp_tos_message"><![CDATA[Generating a WARP identity registers a new device with Cloudflare.<br><br>Do you accept the <a href="%1$s">Cloudflare WARP terms of service</a>?]]></string>
     <string name="warp_proxy_not_started">Request with proxy but no profile started.</string>
+    <string name="warp_api_dns_loopback">The network DNS sent Cloudflare's registration address to this device (127.0.0.1), so registration cannot connect. Check Private DNS or the network's DNS/filtering settings, then try again.</string>
     <string name="warp_core_unreachable">Failed to reach the core.</string>
 
     <!-- Routing quick switch -->
