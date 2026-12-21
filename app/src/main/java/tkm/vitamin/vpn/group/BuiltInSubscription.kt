@@ -11,6 +11,7 @@ import tkm.vitamin.vpn.database.SagerDatabase
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.outbound.types.AutoSelector
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -101,45 +102,52 @@ object BuiltInSubscription {
     suspend fun start(force: Boolean = false) {
         failedState.value = false
         movedToNewLink = false
-        // The group as the last known list makes it, so that the screen has its subscription at once...
-        ensure()
-        // ...and then the list itself: it decides which links the subscription is made of, and a group that is known
-        // by another link now follows it. The app is on the screen here, so a Yandex challenge may be put to the user.
-        SubscriptionLinks.refresh(force = force, interactive = true)
-        val id = ensure()
-        if (id <= 0) {
-            Logs.w("[Subscription] there is no subscription yet: no list of links has been fetched")
+        try {
+            // The group as the last known list makes it, so that the screen has its subscription at once...
+            ensure()
+            // ...and then the list itself: it decides which links the subscription is made of, and a group that is known
+            // by another link now follows it. The app is on the screen here, so a Yandex challenge may be put to the user.
+            SubscriptionLinks.refresh(force = force, interactive = true)
+            val id = ensure()
+            if (id <= 0) {
+                Logs.w("[Subscription] there is no subscription yet: no list of links has been fetched")
+                failedState.value = true
+                return
+            }
+            val group = withContext(Dispatchers.IO) { GroupRepo.get(id) }
+            if (group == null) {
+                failedState.value = true
+                return
+            }
+            // The period from the settings is the only reason to fetch again: opening the app does not override it, and
+            // neither does a link list that merely looks different - the merge waits for the period like everything else.
+            // A subscription without servers is fetched at once, and with no period at all the "update on open" switch
+            // is the gate.
+            val interval = SubscriptionScheduler.interval(group)
+            // The row's own stamp, plus a second one in the cache in case the row was rewritten by an older build.
+            val last = maxOf(group.subLastUpdate, DataStore.profileCacheStore.getLong(KEY_LAST_REFRESH, 0L))
+            val due = if (interval > 0L) last <= 0L || System.currentTimeMillis() / 1000 - last >= interval
+            else DataStore.subUpdateOnOpen
+            // A subscription that has just moved to another link is fetched at once: its servers came from the links the
+            // provider has replaced, and the period was counted for those.
+            if (!hasServers(id) || due || movedToNewLink) {
+                refresh()
+            } else {
+                val selectorId = ensureAutoSelector(id)
+                applySelectorDefaults(selectorId)
+                applySelectorBalanceMode(selectorId)
+                selectFirstProfile(id, selectorId)
+            }
+            // Vitamin 1, 2, 3...: a list stored before the renaming, or one an interrupted update left behind, is named here.
+            SubscriptionRenamer.rename(id)
+            // A subscription without servers is one that did not come in; the screen offers another try.
+            failedState.value = !hasServers(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w("[Subscription] the first update failed", e)
             failedState.value = true
-            return
         }
-        val group = withContext(Dispatchers.IO) { GroupRepo.get(id) }
-        if (group == null) {
-            failedState.value = true
-            return
-        }
-        // The period from the settings is the only reason to fetch again: opening the app does not override it, and
-        // neither does a link list that merely looks different - the merge waits for the period like everything else.
-        // A subscription without servers is fetched at once, and with no period at all the "update on open" switch
-        // is the gate.
-        val interval = SubscriptionScheduler.interval(group)
-        // The row's own stamp, plus a second one in the cache in case the row was rewritten by an older build.
-        val last = maxOf(group.subLastUpdate, DataStore.profileCacheStore.getLong(KEY_LAST_REFRESH, 0L))
-        val due = if (interval > 0L) last <= 0L || System.currentTimeMillis() / 1000 - last >= interval
-        else DataStore.subUpdateOnOpen
-        // A subscription that has just moved to another link is fetched at once: its servers came from the links the
-        // provider has replaced, and the period was counted for those.
-        if (!hasServers(id) || due || movedToNewLink) {
-            refresh()
-        } else {
-            val selectorId = ensureAutoSelector(id)
-            applySelectorDefaults(selectorId)
-            applySelectorBalanceMode(selectorId)
-            selectFirstProfile(id, selectorId)
-        }
-        // Vitamin 1, 2, 3...: a list stored before the renaming, or one an interrupted update left behind, is named here.
-        SubscriptionRenamer.rename(id)
-        // A subscription without servers is one that did not come in; the screen offers another try.
-        failedState.value = !hasServers(id)
     }
 
     /** Downloads and parses the subscription again; false when it is already being refreshed. */

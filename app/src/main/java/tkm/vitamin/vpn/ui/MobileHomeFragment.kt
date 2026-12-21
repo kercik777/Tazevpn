@@ -920,8 +920,11 @@ class MobileHomeFragment : ToolbarFragment() {
             val groupHeaderJoined = MobileHomeLayout.groupHeaderJoined(landscape)
             val tilesBottom=tilesAtBottom()
             val tilesNear = MobileHomeLayout.tilesNearList && tilesBottom == (controlAtBottom() && !landscape)
+            // Failure flags change empty-state actions without changing the profile rows; include them in the render key
+            // so an unsuccessful first subscription/WARP attempt replaces its spinner immediately with retry actions.
+            val emptyStateKey = "${tkm.vitamin.vpn.group.BuiltInSubscription.failed.value}:${WarpProfile.needsGenerateRow()}"
             val tilesKey="$tilesBottom:$tilesNear:${homeSwitchesOn()}:${controlAtBottom()}:${chipAtBottom()}:${chipNearList()}:"+
-                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined"
+                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined:$emptyStateKey"
             // A moved tile bar rebuilds the screen even when the server list is the same.
             val unchanged=withContext(Dispatchers.Default) { previousStructure == structure } && renderedGroupId==focusedGroup && chromeKey?.endsWith(":$tilesKey")!=false
             if (unchanged) {
