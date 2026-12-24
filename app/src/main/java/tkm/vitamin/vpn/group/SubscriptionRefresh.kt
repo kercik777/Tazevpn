@@ -113,7 +113,9 @@ internal object SubscriptionRefresh {
                 val ownTask = async(Dispatchers.IO) {
                     var answer: Fetched? = null
                     try {
-                        answer = fetchAndParse(group, url, surface, notifyErrors)
+                        // The built-in subscription has fallback sources. Do not report the primary source's failure
+                        // yet: a later source may successfully supply the whole subscription in this same refresh.
+                        answer = fetchAndParse(group, url, Surface.Log, notifyErrors = false)
                         answer
                     } finally {
                         // The merge waits for this and nothing else of the link: it is finished by now either way.
@@ -132,6 +134,16 @@ internal object SubscriptionRefresh {
                     fetched = fetchAndParse(group, stand, Surface.Log, notifyErrors = false, alternate = true)
                     if (fetched != null) {
                         Logs.w("${group.name}: ${SubscriptionLinks.labelOf(url)} did not answer, the update continues on ${SubscriptionLinks.labelOf(stand)}")
+                    }
+                }
+                if (fetched == null) {
+                    // Only report the built-in subscription as failed after every possible stand-in was tried.
+                    val failure = str(R.string.subs_builtin_sources_failed)
+                    val details = listOf(failure, merged?.summary.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
+                    if (surface == Surface.Report || surface == Surface.Diff) {
+                        SubscriptionQueue.report(gid, reportTitle(surface, group.name), details, true)
+                    } else if (notifyErrors) {
+                        SubscriptionQueue.error(gid, details)
                     }
                 }
             }

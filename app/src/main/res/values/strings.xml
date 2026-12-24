@@ -1102,6 +1102,7 @@
     <string name="subs_auto_update_running">Auto-update: running %1$s</string>
     <string name="subs_auto_update_task">subscriptions</string>
     <string name="subs_empty_aborted">No profiles found in the subscription; it was left unchanged.</string>
+    <string name="subs_builtin_sources_failed">No usable profiles were received from the built-in subscription or its fallback sources. Nothing was changed.</string>
 
     <!-- Group actions (mainwindow_profiles.cpp) -->
     <string name="subs_no_invalid">No invalid profiles found.</string>
