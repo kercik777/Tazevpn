@@ -3,8 +3,10 @@ package warp
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -100,11 +102,169 @@ type client struct {
 	httpClient *http.Client
 }
 
+type dohProvider struct {
+	name string
+	ip   string
+	path string
+}
+
+type dohJSONResponse struct {
+	Status int `json:"Status"`
+	Answer []struct {
+		Type int    `json:"type"`
+		Data string `json:"data"`
+	} `json:"Answer"`
+}
+
+var warpDoHProviders = []dohProvider{
+	// Fixed resolver IPs avoid asking the system resolver to find the resolver itself. TLS still verifies
+	// the public DNS service's certificate against its hostname; no validation is disabled.
+	{name: "dns.google", ip: "8.8.8.8", path: "/resolve"},
+	{name: "cloudflare-dns.com", ip: "1.1.1.1", path: "/dns-query"},
+}
+
+func lookupWarpAPIHost(ctx context.Context, host string) ([]net.IP, error) {
+	var failures []error
+	for _, provider := range warpDoHProviders {
+		ips, err := queryWarpDoH(ctx, provider, host)
+		if err == nil && len(ips) > 0 {
+			return ips, nil
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", provider.name, err))
+		}
+	}
+	if len(failures) == 0 {
+		return nil, fmt.Errorf("no public address returned for %s", host)
+	}
+	return nil, errors.Join(failures...)
+}
+
+func queryWarpDoH(ctx context.Context, provider dohProvider, host string) ([]net.IP, error) {
+	// Use a clean context so the registration request's httptrace callback does not mistake the DNS
+	// resolver connection for a connection to Cloudflare's registration API. Still cancel with the caller.
+	dohCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	stop := context.AfterFunc(ctx, cancel)
+	defer func() {
+		stop()
+		cancel()
+	}()
+	query := url.Values{}
+	query.Set("name", host)
+	query.Set("type", "A")
+	request, err := http.NewRequestWithContext(dohCtx, http.MethodGet,
+		"https://"+provider.name+provider.path+"?"+query.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Accept", "application/dns-json")
+	resolverDialer := &net.Dialer{Timeout: 3 * time.Second, KeepAlive: 10 * time.Second}
+	resolverTransport := &http.Transport{
+		Proxy: nil,
+		TLSClientConfig: &tls.Config{ServerName: provider.name, MinVersion: tls.VersionTLS12},
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			_, port, splitErr := net.SplitHostPort(address)
+			if splitErr != nil || port != "443" {
+				return nil, fmt.Errorf("unexpected DNS resolver address %q", address)
+			}
+			conn, err := resolverDialer.DialContext(ctx, network, net.JoinHostPort(provider.ip, port))
+			if err != nil {
+				return nil, err
+			}
+			return tf.NewConn(conn, ctx, true, true, C.TLSFragmentFallbackDelay), nil
+		},
+	}
+	defer resolverTransport.CloseIdleConnections()
+	response, err := (&http.Client{Transport: resolverTransport, Timeout: 3 * time.Second}).Do(request)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %s", response.Status)
+	}
+	return parseWarpDoHResponse(io.LimitReader(response.Body, 64<<10))
+}
+
+func isUsablePublicIP(ip net.IP) bool {
+	return ip != nil && ip.IsGlobalUnicast() && !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast()
+}
+
+func parseWarpDoHResponse(reader io.Reader) ([]net.IP, error) {
+	var answer dohJSONResponse
+	if err := json.NewDecoder(reader).Decode(&answer); err != nil {
+		return nil, err
+	}
+	if answer.Status != 0 {
+		return nil, fmt.Errorf("DNS response status %d", answer.Status)
+	}
+	var ips []net.IP
+	for _, record := range answer.Answer {
+		if record.Type != 1 && record.Type != 28 {
+			continue
+		}
+		ip := net.ParseIP(record.Data)
+		if !isUsablePublicIP(ip) {
+			continue
+		}
+		ips = append(ips, ip)
+	}
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("DNS response contained no usable public addresses")
+	}
+	return ips, nil
+}
+
+func warpAPIDialContext(dialer *net.Dialer, autoFragmentFallback bool) func(context.Context, string, string) (net.Conn, error) {
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		conn, directErr := dialer.DialContext(ctx, network, address)
+		if directErr == nil {
+			remote, ok := conn.RemoteAddr().(*net.TCPAddr)
+			if ok && isUsablePublicIP(remote.IP) {
+				return conn, nil
+			}
+			_ = conn.Close()
+			directErr = fmt.Errorf("system resolver returned a non-public registration address %s", conn.RemoteAddr())
+		}
+		host, port, err := net.SplitHostPort(address)
+		if err != nil || port != "443" {
+			return nil, directErr
+		}
+		if ip := net.ParseIP(host); ip != nil {
+			if !isUsablePublicIP(ip) {
+				return nil, fmt.Errorf("refusing non-public WARP API address %s", ip)
+			}
+			return nil, directErr
+		}
+		ips, dohErr := lookupWarpAPIHost(ctx, host)
+		if dohErr != nil {
+			return nil, fmt.Errorf("direct API dial failed: %v; independent DNS-over-HTTPS lookup failed: %w", directErr, dohErr)
+		}
+		var lastErr error
+		for _, ip := range ips {
+			conn, lastErr = dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if lastErr == nil {
+				// A DoH-resolved route is the recovery path for networks that sinkhole or filter the API name.
+				// When the user did not already configure fragmentation, split the TLS hello on this path too.
+				if autoFragmentFallback {
+					conn = tf.NewConn(conn, ctx, true, true, C.TLSFragmentFallbackDelay)
+				}
+				return conn, nil
+			}
+		}
+		return nil, fmt.Errorf("direct API dial failed: %v; DoH-resolved endpoints could not be reached: %w", directErr, lastErr)
+	}
+}
+
 func newClient(proxy string, fragment TLSFragmentOptions) (*client, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	dialer := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
-	transport.DialContext = dialer.DialContext
+	dialContext := dialer.DialContext
+	if proxy == "" {
+		dialContext = warpAPIDialContext(dialer, !fragment.Fragment && !fragment.RecordFragment)
+	}
+	transport.DialContext = dialContext
 	transport.TLSHandshakeTimeout = tlsHandshakeTimeout
 	if proxy != "" {
 		proxyURL, err := url.Parse(proxy)
@@ -127,7 +287,7 @@ func newClient(proxy string, fragment TLSFragmentOptions) (*client, error) {
 			fallbackDelay = delay.Build()
 		}
 		transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-			conn, err := dialer.DialContext(ctx, network, address)
+			conn, err := dialContext(ctx, network, address)
 			if err != nil {
 				return nil, err
 			}
