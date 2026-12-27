@@ -27,7 +27,8 @@ Android-клиент VPN на ядрах sing-box и Xray. Производна�
 | Поле | Что это |
 |---|---|
 | `SUBSCRIPTION_LINKS_URL` | онлайн-список ссылок подписки |
-| `GITLAB_SUBSCRIPTION_URL` | предварительно объединённая резервная подписка из GitLab Raw; добавляется через KeyGen → «Секреты» |
+| `GITLAB_SUBSCRIPTION_URL` | предварительно объединённая резервная подписка из GitLab Raw |
+| `UPDATE_URL_GITLAB` | зеркало JSON-описания обновлений из GitLab Raw; используется после GitHub и Яндекса |
 | `PUBLIC_KEY_BASE64` | публичный ключ из KeyGen |
 | `TELEGRAM_URL`, `IMO_URL`, `WHATSAPP_URL`, `EMAIL` | контакты на экране активации; пока ссылка пустая, кнопка показывает «Ссылка появится позже» |
 

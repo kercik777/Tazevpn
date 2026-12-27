@@ -1,5 +1,6 @@
 package tkm.vitamin.vpn.update
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -16,9 +17,9 @@ import java.util.concurrent.TimeUnit
  * What the provider says about the newest build: a small document with the version it offers and one address per place
  * the file lives, so the same build is downloaded from wherever it is convenient.
  *
- * The document is asked for the way the subscription's list is: its own address first, then Yandex Translate, which
- * fetches the page from its own network. The keys are what the screen shows, so a provider who renames a place, or adds
- * one this build never heard of, is followed without a new build; a key with an empty value is left out entirely.
+ * The document is asked directly first, then through Yandex Translate. If both fail, the configured GitLab document is
+ * tried as the third source. The keys are what the screen shows, so a provider who renames a place, or adds one this
+ * build never heard of, is followed without a new build; a key with an empty value is left out entirely.
  *
  * `version` is what the screen compares: the version the installed APK carries is read from the package itself, and a
  * larger number in the document means there is a newer build to download.
@@ -63,7 +64,14 @@ object AppUpdates {
             }
             Logs.w("[Update] the provider's answer is not an update document")
         }
-        val translated = viaYandex(address)
+        val translated = try {
+            viaYandex(address)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w("[Update] Yandex failed: " + e.readableMessage)
+            null
+        }
         if (translated != null) {
             val release = parse(translated)
             if (release != null) {
@@ -71,6 +79,18 @@ object AppUpdates {
                 return@withContext Answer(release, true, null)
             }
             Logs.w("[Update] Yandex's answer is not an update document")
+        }
+        val gitLabUrl = AppConfig.UPDATE_URL_GITLAB.trim()
+        if (gitLabUrl.isNotEmpty() && gitLabUrl != address) {
+            val mirrored = direct(gitLabUrl)
+            if (mirrored != null) {
+                val release = parse(mirrored)
+                if (release != null) {
+                    Logs.i("[Update] the document came from the GitLab fallback: version ${release.version}, ${release.sources.size} places")
+                    return@withContext Answer(release, false, null)
+                }
+                Logs.w("[Update] the GitLab fallback is not an update document")
+            }
         }
         Answer(null, translated != null, app.getString(R.string.qmobile_updates_failed))
     }

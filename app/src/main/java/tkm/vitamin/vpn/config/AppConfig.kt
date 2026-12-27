@@ -37,11 +37,14 @@ object AppConfig {
     /**
      * Where "Обновления" asks what the newest build is and where to get it: the provider's own document, a version and
      * one address per place the file lives (see [tkm.vitamin.vpn.update.AppUpdates]). It is asked directly first and
-     * through Yandex Translate when that address does not answer, the way the subscription's list is. Kept the same
+     * through Yandex Translate when that address does not answer. The GitLab mirror is the final fallback. Kept the same
      * way as the list's address ([SecretStrings]); an empty one hides the check, and the screen only shows the
      * installed version.
      */
     val UPDATE_JSON_URL: String by lazy(LazyThreadSafetyMode.NONE) { secret(UPDATE_SECRET) }
+
+    /** GitLab mirror of the update metadata, used only after the primary document and Yandex fallback fail. */
+    val UPDATE_URL_GITLAB: String by lazy(LazyThreadSafetyMode.NONE) { secret(UPDATE_GITLAB_SECRET) }
 
     /**
      * The address [name] stands for: its key and the pieces of its text, as the KeyGen screen «Секреты» wrote them.
@@ -58,19 +61,22 @@ object AppConfig {
     private const val LINKS_SECRET = "LINKS_URL"
     private const val UPDATE_SECRET = "UPDATE_URL"
     private const val GITLAB_SECRET = "GITLAB_SUBSCRIPTION_URL"
+    private const val UPDATE_GITLAB_SECRET = "UPDATE_URL_GITLAB"
 
     // The block KeyGen writes: one entry per address, a random key of its own, the text cut into pieces. Replacing
     // these maps replaces every address the app carries, and nothing else has to change.
     private val SECRET_KEYS: Map<String, ByteArray> = mapOf(
         "LINKS_URL" to byteArrayOf(-54, -73, 28, 120, -98, 79, 59, -82, 63, -10, 105, -38, -25, -54, 93, -95),
         "UPDATE_URL" to byteArrayOf(27, -40, -25, -97, 31, 103, 104, 14, 40, 51, -66, 16, -78, -21, 17, 122),
-        "GITLAB_SUBSCRIPTION_URL" to byteArrayOf(12, 80, -33, 7, -54, -127, -7, 5, 116, -47, 84, -96, 121, -124, -46, -109)
+        "GITLAB_SUBSCRIPTION_URL" to byteArrayOf(12, 80, -33, 7, -54, -127, -7, 5, 116, -47, 84, -96, 121, -124, -46, -109),
+        "UPDATE_URL_GITLAB" to byteArrayOf(8, 60, -42, -86, 80, 30, 92, 9, 27, -70, 31, -70, -70, -27, -77, -108)
     )
 
     private val SECRET_PARTS: Map<String, Array<String>> = mapOf(
         "LINKS_URL" to arrayOf("osNoCO11FIFdl", "xCohqdklvOAMh", "/3O1PbXdgAtci", "pMs+s3ntX/SBV", "yFaRR7CUpTM="),
         "UPDATE_URL" to arrayOf("c6yT72xdRyFKU", "sdi04YoTSLvyf", "h2EwB7Sh3Xf52", "IfhR9sYCwahcM", "b1xWkHrBhH8="),
-        "GITLAB_SUBSCRIPTION_URL" to arrayOf("ZCSrd7m71ioTuCDMGOb", "88GM98GWr+ItkGaI1zh", "j+s+FjJ7Rmoe6KPEP+", "N88X4rv0I33wdav21m", "gVuDqPD/S8vXgoqw==")
+        "GITLAB_SUBSCRIPTION_URL" to arrayOf("ZCSrd7m71ioTuCDMGOb", "88GM98GWr+ItkGaI1zh", "j+s+FjJ7Rmoe6KPEP+", "N88X4rv0I33wdav21m", "gVuDqPD/S8vXgoqw=="),
+        "UPDATE_URL_GITLAB" to arrayOf("YEii2iMkcyZ802vW24ed", "92dR+cgxZy5odsl+1Nu", "f0uZnS73LO3EvMCyVfN", "XUg9rzJxH52DFpc2R60", "3GVz5XX9XxZ+MAjcTI=")
     )
 
     /**
