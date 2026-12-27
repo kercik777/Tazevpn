@@ -20,8 +20,9 @@ object AppConfig {
      * reordered there reaches every installation without a new build, and a build never carries a subscription of its
      * own. The fetched list is kept with its version (see [tkm.vitamin.vpn.group.SubscriptionLinks]).
      *
-     * The document lives on GitHub Pages, which the phone reaches directly and Yandex Translate can open too; the
-     * Cloudflare host it was on before is closed in Russia for both of them.
+     * The document lives on GitHub Pages and is fetched directly first, then through Yandex Translate. If both routes
+     * fail, SubscriptionLinks uses the pre-aggregated GitLab Raw feed as a single-source fallback for networks where
+     * GitLab remains reachable (for example, the configured mirror for Turkmenistan).
      *
      * The address itself is kept as a secret: Base64 of the text XORed with a key of its own and cut into pieces (see
      * [SecretStrings]), so neither a `strings` of the APK nor a search through the sources shows it. This is not

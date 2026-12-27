@@ -34,9 +34,9 @@ import java.io.File
  * reordered by the provider reaches the app without a new build.
  *
  * A page is asked for at the provider's own address first. When that one fails or answers with something else, the
- * same page is fetched through Yandex Translate ([YandexTranslate]), whose network is not the one the app is on, and
- * the document is taken from its answer as it was written. A challenge of Yandex is answered in a WebView
- * ([YandexCaptchaSolver]).
+ * same page is fetched through Yandex Translate ([YandexTranslate]). If neither returns a usable link list, the app
+ * switches to its pre-aggregated subscription on GitLab Raw as one source. A challenge of Yandex is answered in a
+ * WebView ([YandexCaptchaSolver]).
  *
  * A list that cannot be fetched changes nothing: the last one that was fetched is used, and while there is none the
  * link of the subscription the app already has is used, so the app never shows a subscription of its own that the
@@ -70,6 +70,11 @@ object SubscriptionLinks {
 
     /** The list is a few hundred bytes and the app is starting while it is asked for, so the request is a short one. */
     private const val TIMEOUT_SECONDS = 8L
+
+    /** Pre-aggregated subscription used only when both the link-list origin and its Yandex fallback fail. */
+    private const val GITLAB_AGGREGATE_URL =
+        "https://gitlab.com/bayramsanazarowkakos97/config/-/raw/main/vpn.txt"
+    private const val GITLAB_AGGREGATE_ID = "gitlab-aggregate"
 
     /** What the logs and the change sheet call the online list itself, instead of writing its address. */
     const val MAIN_LABEL = "global_link"
@@ -184,12 +189,12 @@ object SubscriptionLinks {
     }
 
     /**
-     * The list from the provider's own address, or, when that one does not answer with a list, from Yandex Translate,
-     * which fetches the page from its own network. Null when neither has it.
+     * The provider's link list, tried directly and then through Yandex. If both fail, use the pre-aggregated GitLab
+     * subscription as a single source; the normal subscription fetch will validate the actual feed.
      */
     private suspend fun fetch(interactive: Boolean): Snapshot? {
         val url = AppConfig.SUBSCRIPTION_LINKS_URL.trim()
-        if (url.isEmpty()) return null
+        if (url.isEmpty()) return gitLabAggregateFallback()
         val body = direct(url)
         if (body != null) {
             parse(body)?.let {
@@ -198,7 +203,30 @@ object SubscriptionLinks {
             }
             Logs.w("[Subscription] the provider's answer is not a list this build reads")
         }
-        return viaYandex(url, interactive)
+        val translated = try {
+            viaYandex(url, interactive)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w("[Subscription] Yandex could not provide the link list: " + redact(e.readableMessage))
+            null
+        }
+        if (translated != null) return translated
+        return gitLabAggregateFallback()
+    }
+
+    /**
+     * The third-stage fallback is not a link-list document: GitLab already hosts the merged server subscription.
+     * Keep its raw URL as the built-in group's single source. Do not download the feed here; the regular subscription
+     * refresh will fetch it once, avoiding a duplicate full download on every app start.
+     */
+    private fun gitLabAggregateFallback(): Snapshot {
+        Logs.i("[Subscription] using the pre-aggregated GitLab subscription as the fallback source")
+        return Snapshot(
+            SUPPORTED_VERSION,
+            listOf(GITLAB_AGGREGATE_URL),
+            mapOf(GITLAB_AGGREGATE_URL to GITLAB_AGGREGATE_ID),
+        )
     }
 
     /** The provider's own address: the way the list is meant to be fetched. */
