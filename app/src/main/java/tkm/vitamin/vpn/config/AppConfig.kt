@@ -64,13 +64,13 @@ object AppConfig {
     private val SECRET_KEYS: Map<String, ByteArray> = mapOf(
         "LINKS_URL" to byteArrayOf(-54, -73, 28, 120, -98, 79, 59, -82, 63, -10, 105, -38, -25, -54, 93, -95),
         "UPDATE_URL" to byteArrayOf(27, -40, -25, -97, 31, 103, 104, 14, 40, 51, -66, 16, -78, -21, 17, 122),
-        "GITLAB_SUBSCRIPTION_URL" to byteArrayOf(43, -53, 78, 5, 49, -122, -79, -56, 110, -6, 81, -53, -13, 71, -72, 64)
+        "GITLAB_SUBSCRIPTION_URL" to byteArrayOf(12, 80, -33, 7, -54, -127, -7, 5, 116, -47, 84, -96, 121, -124, -46, -109)
     )
 
     private val SECRET_PARTS: Map<String, Array<String>> = mapOf(
         "LINKS_URL" to arrayOf("osNoCO11FIFdl", "xCohqdklvOAMh", "/3O1PbXdgAtci", "pMs+s3ntX/SBV", "yFaRR7CUpTM="),
         "UPDATE_URL" to arrayOf("c6yT72xdRyFKU", "sdi04YoTSLvyf", "h2EwB7Sh3Xf52", "IfhR9sYCwahcM", "b1xWkHrBhH8="),
-        "GITLAB_SUBSCRIPTION_URL" to arrayOf("Q786dUK8nucJkyWnkiW", "WI0SmYWdQ/8OpA4kwpZ", "I92TJEvCVkWunC8VnV", "MqSdIdEnBOZhd1Dxnq", "UPkz/khTfWbl+zOg==")
+        "GITLAB_SUBSCRIPTION_URL" to arrayOf("ZCSrd7m71ioTuCDMGOb", "88GM98GWr+ItkGaI1zh", "j+s+FjJ7Rmoe6KPEP+", "N88X4rv0I33wdav21m", "gVuDqPD/S8vXgoqw==")
     )
 
     /**
