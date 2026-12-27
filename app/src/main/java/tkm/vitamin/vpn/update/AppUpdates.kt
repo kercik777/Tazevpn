@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.config.AppConfig
 import tkm.vitamin.vpn.group.YandexTranslate
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
