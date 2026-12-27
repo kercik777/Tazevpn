@@ -72,8 +72,7 @@ object SubscriptionLinks {
     private const val TIMEOUT_SECONDS = 8L
 
     /** Pre-aggregated subscription used only when both the link-list origin and its Yandex fallback fail. */
-    private const val GITLAB_AGGREGATE_URL =
-        "https://gitlab.com/bayramsanazarowkakos97/config/-/raw/main/vpn.txt"
+    private val gitLabAggregateUrl: String get() = AppConfig.GITLAB_SUBSCRIPTION_URL.trim()
     private const val GITLAB_AGGREGATE_ID = "gitlab-aggregate"
 
     /** What the logs and the change sheet call the online list itself, instead of writing its address. */
@@ -220,12 +219,17 @@ object SubscriptionLinks {
      * Keep its raw URL as the built-in group's single source. Do not download the feed here; the regular subscription
      * refresh will fetch it once, avoiding a duplicate full download on every app start.
      */
-    private fun gitLabAggregateFallback(): Snapshot {
+    private fun gitLabAggregateFallback(): Snapshot? {
+        val url = gitLabAggregateUrl
+        if (url.isEmpty()) {
+            Logs.w("[Subscription] the GitLab fallback URL is not configured")
+            return null
+        }
         Logs.i("[Subscription] using the pre-aggregated GitLab subscription as the fallback source")
         return Snapshot(
             SUPPORTED_VERSION,
-            listOf(GITLAB_AGGREGATE_URL),
-            mapOf(GITLAB_AGGREGATE_URL to GITLAB_AGGREGATE_ID),
+            listOf(url),
+            mapOf(url to GITLAB_AGGREGATE_ID),
         )
     }
 

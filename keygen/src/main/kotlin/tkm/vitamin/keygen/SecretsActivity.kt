@@ -17,7 +17,7 @@ import java.util.Locale
  * of its own for every address, the text cut into pieces. The block belongs in `AppConfig.kt`, in place of the one
  * standing there, and the app is rebuilt afterwards.
  *
- * The app asks for `LINKS_URL` and `UPDATE_URL` by name; any other entry is carried along untouched and costs nothing.
+ * The app asks for `LINKS_URL`, `UPDATE_URL` and `GITLAB_SUBSCRIPTION_URL` by name; any other entry is carried along untouched and costs nothing.
  * The check under the button decodes every address back with the app's own code, so a block that does not come back is
  * never offered for copying.
  */
@@ -79,7 +79,7 @@ class SecretsActivity : KeygenActivity() {
         )
 
         form.addView(heading(getString(R.string.secret_name_label)).apply { setPadding(0, dp(14), 0, dp(6)) })
-        // The two names the app itself asks for: one tap puts the right one in, and the address is all that is left.
+        // The names the app itself asks for: one tap puts the right one in, and the address is all that is left.
         val ready = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         ready.addView(
             button(getString(R.string.secret_name_links), ButtonStyle.SMALL) { nameInput.setText(R.string.secret_name_links) },
@@ -89,7 +89,13 @@ class SecretsActivity : KeygenActivity() {
             button(getString(R.string.secret_name_update), ButtonStyle.SMALL) { nameInput.setText(R.string.secret_name_update) },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT),
         )
-        form.addView(ready, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) })
+        form.addView(ready, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(4) })
+        form.addView(
+            button(getString(R.string.secret_name_gitlab), ButtonStyle.SMALL) {
+                nameInput.setText(R.string.secret_name_gitlab_value)
+            },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { bottomMargin = dp(8) },
+        )
         nameInput = field(getString(R.string.secret_name_hint), numeric = false)
         form.addView(nameInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 

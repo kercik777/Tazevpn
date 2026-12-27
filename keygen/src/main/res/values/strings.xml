@@ -135,6 +135,8 @@
     <string name="secret_name_hint">Например: LINKS_URL</string>
     <string name="secret_name_links">LINKS_URL</string>
     <string name="secret_name_update">UPDATE_URL</string>
+    <string name="secret_name_gitlab">Резервный GitLab Raw</string>
+    <string name="secret_name_gitlab_value">GITLAB_SUBSCRIPTION_URL</string>
     <string name="secret_value_label">Адрес целиком</string>
     <string name="secret_value_hint">https://…</string>
     <string name="secret_add">Добавить в список</string>

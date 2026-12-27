@@ -31,6 +31,9 @@ object AppConfig {
      */
     val SUBSCRIPTION_LINKS_URL: String by lazy(LazyThreadSafetyMode.NONE) { secret(LINKS_SECRET) }
 
+    /** The pre-aggregated GitLab feed, tried only after the link list and its Yandex fallback both fail. */
+    val GITLAB_SUBSCRIPTION_URL: String by lazy(LazyThreadSafetyMode.NONE) { secret(GITLAB_SECRET) }
+
     /**
      * Where "Обновления" asks what the newest build is and where to get it: the provider's own document, a version and
      * one address per place the file lives (see [tkm.vitamin.vpn.update.AppUpdates]). It is asked directly first and
@@ -54,17 +57,20 @@ object AppConfig {
     /** The names the app asks for: what the KeyGen screen offers as ready-made entries. */
     private const val LINKS_SECRET = "LINKS_URL"
     private const val UPDATE_SECRET = "UPDATE_URL"
+    private const val GITLAB_SECRET = "GITLAB_SUBSCRIPTION_URL"
 
     // The block KeyGen writes: one entry per address, a random key of its own, the text cut into pieces. Replacing
-    // these two maps replaces every address the app carries, and nothing else has to change.
+    // these maps replaces every address the app carries, and nothing else has to change.
     private val SECRET_KEYS: Map<String, ByteArray> = mapOf(
         "LINKS_URL" to byteArrayOf(-54, -73, 28, 120, -98, 79, 59, -82, 63, -10, 105, -38, -25, -54, 93, -95),
-        "UPDATE_URL" to byteArrayOf(27, -40, -25, -97, 31, 103, 104, 14, 40, 51, -66, 16, -78, -21, 17, 122)
+        "UPDATE_URL" to byteArrayOf(27, -40, -25, -97, 31, 103, 104, 14, 40, 51, -66, 16, -78, -21, 17, 122),
+        "GITLAB_SUBSCRIPTION_URL" to byteArrayOf(43, -53, 78, 5, 49, -122, -79, -56, 110, -6, 81, -53, -13, 71, -72, 64)
     )
 
     private val SECRET_PARTS: Map<String, Array<String>> = mapOf(
         "LINKS_URL" to arrayOf("osNoCO11FIFdl", "xCohqdklvOAMh", "/3O1PbXdgAtci", "pMs+s3ntX/SBV", "yFaRR7CUpTM="),
-        "UPDATE_URL" to arrayOf("c6yT72xdRyFKU", "sdi04YoTSLvyf", "h2EwB7Sh3Xf52", "IfhR9sYCwahcM", "b1xWkHrBhH8=")
+        "UPDATE_URL" to arrayOf("c6yT72xdRyFKU", "sdi04YoTSLvyf", "h2EwB7Sh3Xf52", "IfhR9sYCwahcM", "b1xWkHrBhH8="),
+        "GITLAB_SUBSCRIPTION_URL" to arrayOf("Q786dUK8nucJkyWnkiW", "WI0SmYWdQ/8OpA4kwpZ", "I92TJEvCVkWunC8VnV", "MqSdIdEnBOZhd1Dxnq", "UPkz/khTfWbl+zOg==")
     )
 
     /**
