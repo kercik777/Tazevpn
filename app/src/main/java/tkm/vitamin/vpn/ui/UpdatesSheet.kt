@@ -35,8 +35,9 @@ import tkm.vitamin.vpn.update.AppUpdates
  * installed version, what the provider's document says on demand, and the places the new build can be taken from, one
  * row per place under the label the document gave it.
  *
- * The prompt is that same answer at the moment the app is opened, once per launch: «Обновить» shows the places to
- * choose from, «Пропустить» closes it for this launch only, so the next one asks again.
+ * The prompt is shown once per launch from the saved update document, so it can appear offline. Network refreshes are
+ * throttled to once per three hours; the explicit check button on the updates screen can request one immediately.
+ * «Пропустить» closes the prompt for this launch only, so a cached offer appears again on the next launch.
  */
 object UpdatesSheet {
 
@@ -48,8 +49,8 @@ object UpdatesSheet {
      * the task closed — and never when the app merely goes to the background: coming back from there is the same
      * launch, and the prompt that was dismissed has no business returning by itself.
      *
-     * «Пропустить» writes nothing anywhere: it closes the window for this launch only, so no build of the app can
-     * postpone the reminder by a day, a week or until the next version. The next launch simply asks again.
+     * «Пропустить» writes no dismissal state: it closes the window for this launch only. A cached newer release is
+     * offered again on the next launch; a network request is made only when the three-hour interval has elapsed.
      */
     fun endLaunch() {
         offered = false
@@ -127,7 +128,7 @@ object UpdatesSheet {
         body.addView(answers)
 
         var checking = false
-        fun ask() {
+        fun ask(force: Boolean) {
             if (checking) return
             checking = true
             answers.removeAllViews()
@@ -135,7 +136,9 @@ object UpdatesSheet {
             status.setTextColor(muted)
             status.text = context.getString(R.string.qmobile_updates_checking)
             owner.lifecycleScope.launch {
-                val answer = withContext(Dispatchers.IO) { AppUpdates.fetch(AppConfig.UPDATE_JSON_URL) }
+                val answer = withContext(Dispatchers.IO) {
+                    AppUpdates.check(AppConfig.UPDATE_JSON_URL, installed.first, force)
+                }
                 checking = false
                 val release = answer.release
                 when {
@@ -172,9 +175,9 @@ object UpdatesSheet {
             }
         }
 
-        rowInto(body, context.getString(R.string.qmobile_updates_check), R.drawable.ic_mobile_refresh, MobilePalette.rowShape(context)) { ask() }
-        // The answer is on the screen as it opens: the row above asks again.
-        if (AppConfig.UPDATE_JSON_URL.isNotBlank()) ask()
+        rowInto(body, context.getString(R.string.qmobile_updates_check), R.drawable.ic_mobile_refresh, MobilePalette.rowShape(context)) { ask(force = true) }
+        // Opening the screen respects the three-hour automatic interval; the explicit button above forces a fresh check.
+        if (AppConfig.UPDATE_JSON_URL.isNotBlank()) ask(force = false)
 
         dialog.setContentView(androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(context)).apply {
             isHorizontalScrollBarEnabled = false
@@ -189,9 +192,8 @@ object UpdatesSheet {
     }
 
     /**
-     * Once per launch, at the first screen: asks the document and, when it names a newer build, shows the prompt —
-     * with the places to get it, or, while the provider has not published any, with the note that says so. Silent
-     * when there is nothing new or no answer at all: the launch is not a place for errors.
+     * Once per launch, at the first screen: reads the cached document and refreshes it only when the three-hour
+     * interval is due. A cached newer build is still offered offline. Silent when there is nothing new or no answer.
      */
     fun offerOnLaunch(activity: FragmentActivity) {
         if (offered) return
@@ -199,7 +201,9 @@ object UpdatesSheet {
         val installed = installedVersion(activity).first
         if (installed.isEmpty() || AppConfig.UPDATE_JSON_URL.isBlank()) return
         activity.lifecycleScope.launch {
-            val answer = withContext(Dispatchers.IO) { AppUpdates.fetch(AppConfig.UPDATE_JSON_URL) }
+            val answer = withContext(Dispatchers.IO) {
+                AppUpdates.check(AppConfig.UPDATE_JSON_URL, installed, force = false)
+            }
             val release = answer.release ?: return@launch
             if (!AppUpdates.isNewer(release.version, installed)) return@launch
             if (!awaitFront(activity)) return@launch

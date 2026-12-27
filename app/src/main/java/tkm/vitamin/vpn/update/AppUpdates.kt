@@ -1,7 +1,10 @@
 package tkm.vitamin.vpn.update
 
+import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import tkm.vitamin.vpn.R
@@ -37,10 +40,20 @@ object AppUpdates {
     class Release(@JvmField val version: String, @JvmField val sources: List<Source>)
 
     /** How the answer came, for the log; [release] is null when neither road had a document. */
-    class Answer(@JvmField val release: Release?, @JvmField val throughYandex: Boolean, @JvmField val error: String?)
+    class Answer(
+        @JvmField val release: Release?,
+        @JvmField val throughYandex: Boolean,
+        @JvmField val error: String?,
+        @JvmField val fromCache: Boolean = false,
+    )
 
     /** A few hundred bytes cannot need more; a blocked host would otherwise sit here for half a minute. */
     private const val TIMEOUT_SECONDS = 8L
+    private const val CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000L
+    private const val PREFS_NAME = "app_update_check_cache"
+    private const val KEY_LAST_CHECK_MS = "last_check_ms"
+    private const val KEY_RELEASE_JSON = "release_json"
+    private val checkLock = Mutex()
 
     /** Yandex translates to Russian by default; the pair only names the page it renders. */
     private val LANGUAGES = listOf("en-ru", "en-en")
@@ -50,6 +63,63 @@ object AppUpdates {
 
     /** `"key": "value"` as a hand-written document has it, the value quoted or a bare token like a version number. */
     private val MEMBER = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^,}\\s]+)")
+
+    /**
+     * Automatic check: consults the saved release first and contacts the network at most once per three hours.
+     * A newer cached release is returned even when the app is offline, until the installed version catches up.
+     */
+    suspend fun check(url: String, installedVersion: String, force: Boolean = false): Answer =
+        withContext(Dispatchers.IO) {
+            checkLock.withLock {
+                val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val cached = readCachedRelease(prefs)
+                val lastCheck = prefs.getLong(KEY_LAST_CHECK_MS, 0L)
+                if (!force && !checkDue(System.currentTimeMillis(), lastCheck)) {
+                    return@withLock Answer(cached, false, null, fromCache = true)
+                }
+
+                val answer = fetch(url)
+                val editor = prefs.edit().putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis())
+                if (answer.release != null) {
+                    editor.putString(KEY_RELEASE_JSON, serialize(answer.release))
+                }
+                editor.apply()
+
+                if (answer.release != null) return@withLock answer
+                if (cached != null && isNewer(cached.version, installedVersion)) {
+                    Logs.i("[Update] network check failed; keeping cached version ${cached.version}")
+                    return@withLock Answer(cached, false, answer.error, fromCache = true)
+                }
+                answer
+            }
+        }
+
+    internal fun checkDue(nowMillis: Long, lastCheckMillis: Long): Boolean =
+        lastCheckMillis <= 0L || nowMillis < lastCheckMillis || nowMillis - lastCheckMillis >= CHECK_INTERVAL_MS
+
+    private fun readCachedRelease(prefs: android.content.SharedPreferences): Release? = runCatching {
+        val encoded = prefs.getString(KEY_RELEASE_JSON, null)
+        if (encoded.isNullOrBlank()) return@runCatching null
+        val json = org.json.JSONObject(encoded)
+        val version = json.optString("version").trim()
+        if (version.isEmpty()) return@runCatching null
+        val sourcesJson = json.optJSONArray("sources") ?: org.json.JSONArray()
+        val sources = (0 until sourcesJson.length()).mapNotNull { index ->
+            val source = sourcesJson.optJSONObject(index) ?: return@mapNotNull null
+            val label = source.optString("label").trim()
+            val url = source.optString("url").trim()
+            if (label.isEmpty() || url.isEmpty()) null else Source(label, url)
+        }
+        Release(version, sources)
+    }.onFailure { Logs.w("[Update] cached release could not be read: " + it.readableMessage) }.getOrNull()
+
+    private fun serialize(release: Release): String {
+        val sources = org.json.JSONArray()
+        release.sources.forEach { source ->
+            sources.put(org.json.JSONObject().put("label", source.label).put("url", source.url))
+        }
+        return org.json.JSONObject().put("version", release.version).put("sources", sources).toString()
+    }
 
     /** Asks the document from [url]: the provider's own address first, then Yandex Translate. Blocking: IO thread. */
     suspend fun fetch(url: String): Answer = withContext(Dispatchers.IO) {
