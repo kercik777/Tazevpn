@@ -3020,15 +3020,11 @@
     <string name="onboarding_state_granted">Done</string>
     <string name="onboarding_state_needed">Not granted</string>
     <string name="onboarding_state_restricted">Restricted</string>
-    <string name="onboarding_state_manual">Manual step</string>
-    <string name="onboarding_state_opened">Opened</string>
     <string name="onboarding_state_not_required">Not needed</string>
     <string name="onboarding_notifications_title">Notifications</string>
     <string name="onboarding_notifications_text">The VPN status and the disconnect button live in a notification.</string>
     <string name="onboarding_battery_title">Battery saving</string>
     <string name="onboarding_battery_text">So the system does not put the tunnel to sleep in the background.</string>
-    <string name="onboarding_autostart_title">Auto start</string>
-    <string name="onboarding_autostart_text">On Xiaomi, Samsung and Huawei allow auto start in the system settings.</string>
     <string name="onboarding_grant">Allow</string>
     <string name="onboarding_open_settings">Open settings</string>
     <string name="onboarding_note">Every permission can be changed later in the Android settings.</string>

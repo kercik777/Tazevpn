@@ -2845,15 +2845,11 @@
     <string name="onboarding_state_granted">Готово</string>
     <string name="onboarding_state_needed">Не выдано</string>
     <string name="onboarding_state_restricted">Ограничено</string>
-    <string name="onboarding_state_manual">Вручную</string>
-    <string name="onboarding_state_opened">Открыто</string>
     <string name="onboarding_state_not_required">Не требуется</string>
     <string name="onboarding_notifications_title">Уведомления</string>
     <string name="onboarding_notifications_text">Статус VPN и кнопка отключения — в уведомлении.</string>
     <string name="onboarding_battery_title">Экономия батареи</string>
     <string name="onboarding_battery_text">Чтобы система не усыпляла туннель в фоне.</string>
-    <string name="onboarding_autostart_title">Автозапуск</string>
-    <string name="onboarding_autostart_text">На Xiaomi, Samsung и Huawei разрешите автозапуск в системе.</string>
     <string name="onboarding_grant">Разрешить</string>
     <string name="onboarding_open_settings">Открыть настройки</string>
     <string name="onboarding_note">Любое разрешение можно изменить позже в настройках Android.</string>

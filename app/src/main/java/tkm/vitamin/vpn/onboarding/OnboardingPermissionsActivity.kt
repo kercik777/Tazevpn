@@ -176,18 +176,6 @@ class OnboardingPermissionsActivity : ThemedActivity() {
             actionText = { getString(R.string.onboarding_grant) },
             action = { openBattery() },
         ))
-        column.addView(stepCard(
-            R.drawable.ic_onboarding_autostart,
-            getString(R.string.onboarding_autostart_title),
-            getString(R.string.onboarding_autostart_text),
-            done = { Onboarding.autostartOpened(this) },
-            chip = {
-                if (Onboarding.autostartOpened(this)) getString(R.string.onboarding_state_opened)
-                else getString(R.string.onboarding_state_manual)
-            },
-            actionText = { getString(R.string.onboarding_open_settings) },
-            action = { openAutostart() },
-        ))
 
         // The cards fit on a phone screen; the scroll is here for a large font or a small screen, so that nothing is
         // cut off. The button below stays put either way.
@@ -371,17 +359,6 @@ class OnboardingPermissionsActivity : ThemedActivity() {
         refresh()
     }
 
-    /**
-     * Auto start is a vendor switch with no public API behind it, so the card says what to look for and takes the
-     * person to the system page; it is marked as seen, never as granted.
-     */
-    private fun openAutostart() {
-        if (BatteryOptimizations.launch(this, BatteryOptimizations.detailsIntent(this))) {
-            Onboarding.markAutostartOpened(this)
-        }
-        refresh()
-    }
-
     // endregion
 
     // region views
@@ -463,7 +440,6 @@ object Onboarding {
 
     private const val PREFS = "first_start"
     private const val KEY_SHOWN = "prompts_shown"
-    private const val KEY_AUTOSTART = "onboarding_autostart_opened"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -476,12 +452,6 @@ object Onboarding {
      * screen, goes straight where it used to go.
      */
     fun shouldRun(context: Context): Boolean = !isDone(context) && !ActivationManager.isActive(context)
-
-    fun autostartOpened(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTOSTART, false)
-
-    fun markAutostartOpened(context: Context) {
-        prefs(context).edit().putBoolean(KEY_AUTOSTART, true).apply()
-    }
 
     /** Called when the screen is left, either way: it must not come back. */
     fun markDone(context: Context) {

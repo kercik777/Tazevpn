@@ -346,7 +346,8 @@ class ActivationActivity : ThemedActivity() {
             override fun onGlobalLayout() {
                 if (root.width == 0 || copyButton.width == 0) return
                 root.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                if (renew) return
+                if (renew || ActivationHintPreference.wasShown(this@ActivationActivity)) return
+                ActivationHintPreference.markShown(this@ActivationActivity)
                 ActivationHintView.show(
                     root,
                     copyButton,
