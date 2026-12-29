@@ -37,19 +37,24 @@ internal class TestNotification(private val session: TestSession) {
 
     private var receiver: BroadcastReceiver? = null
     private val silent = session.interactive && session.kind == TestSpec.KIND_URL
+    private val showProgress = session.spec.showProgressNotification
 
     fun start() {
         if (silent) return
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = TestEngine.stop()
+        if (showProgress) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = TestEngine.stop()
+            }
+            try {
+                ContextCompat.registerReceiver(app, receiver, IntentFilter(ACTION_STOP), ContextCompat.RECEIVER_NOT_EXPORTED)
+                this.receiver = receiver
+            } catch (e: Exception) {
+                Logs.w(e)
+            }
         }
-        try {
-            ContextCompat.registerReceiver(app, receiver, IntentFilter(ACTION_STOP), ContextCompat.RECEIVER_NOT_EXPORTED)
-            this.receiver = receiver
-        } catch (e: Exception) {
-            Logs.w(e)
-        }
-        CoreForeground.acquire(REASON, build())
+        // Keep the required foreground-service lifetime even when the detailed progress card is disabled. In that
+        // case CoreForeground shows its generic, quiet foreground-task notice instead of server counts and Stop.
+        CoreForeground.acquire(REASON, if (showProgress) build() else null)
         runCatching { NotificationManagerCompat.from(app).cancel(WARNING_TAG, WARNING_ID) }
     }
 
@@ -72,7 +77,7 @@ internal class TestNotification(private val session: TestSession) {
 
     /** Posts the latest state at most once per [REFRESH_MS] until cancelled. */
     suspend fun refreshLoop() {
-        if (silent) return
+        if (silent || !showProgress) return
         while (true) {
             delay(REFRESH_MS)
             if (!dirty) continue

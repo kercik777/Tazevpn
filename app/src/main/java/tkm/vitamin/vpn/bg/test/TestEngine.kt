@@ -109,10 +109,19 @@ object TestEngine {
      * cancelling the caller stops the tests. [onResult] gets each stored result on a test thread, a profile possibly
      * twice (a failure, then its Connect OK verdict).
      */
-    suspend fun queueUrlTests(ids: List<Long>, onResult: ((ProxyEntity) -> Unit)? = null) {
+    suspend fun queueUrlTests(
+        ids: List<Long>,
+        onResult: ((ProxyEntity) -> Unit)? = null,
+        showProgressNotification: Boolean = true,
+    ) {
         if (ids.isEmpty()) return
         session.lock()
-        val test = TestSession(sessionIds.incrementAndGet(), TestSpec(TestSpec.KIND_URL, ids.toLongArray()), null, onResult)
+        val spec = TestSpec(
+            kind = TestSpec.KIND_URL,
+            profileIds = ids.toLongArray(),
+            showProgressNotification = showProgressNotification,
+        )
+        val test = TestSession(sessionIds.incrementAndGet(), spec, null, onResult)
         try {
             coroutineScope {
                 // Publish the session only once stopAndJoin can cancel its worker.

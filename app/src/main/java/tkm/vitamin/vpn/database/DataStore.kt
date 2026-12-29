@@ -344,6 +344,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var subConnectOnOpen by SettingsRegistry.SUB_CONNECT_ON_OPEN
     var subConnectTarget by SettingsRegistry.SUB_CONNECT_TARGET
     var subNotifyUpdate by SettingsRegistry.SUB_NOTIFY_UPDATE
+    var subTestProgressNotification by SettingsRegistry.SUB_TEST_PROGRESS_NOTIFICATION
     var subCustomHwidParams by SettingsRegistry.SUB_CUSTOM_HWID_PARAMS
     var allowStoppingActiveProfile by SettingsRegistry.ALLOW_STOPPING_ACTIVE_PROFILE
     var subTlsVersion by SettingsRegistry.SUB_TLS_VERSION

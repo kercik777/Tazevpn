@@ -11,6 +11,8 @@
     <string name="sub_settings_selected">Selected server</string>
     <string name="sub_settings_notify">Notify about subscription updates</string>
     <string name="sub_settings_notify_summary">Notify when the server list changes after a background update.</string>
+    <string name="sub_settings_test_notification">Show server test progress</string>
+    <string name="sub_settings_test_notification_summary">When off, servers are still tested in the background, but per-server progress is hidden. Android may still show a quiet generic notice while the background task runs.</string>
     <string name="sub_settings_request">Subscription request</string>
     <string name="sub_settings_timeout">Subscription request timeout (seconds)</string>
     <string name="sub_settings_timeout_summary">%1$d seconds; applies to connecting and waiting for data</string>

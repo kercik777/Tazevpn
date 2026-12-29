@@ -322,7 +322,10 @@ object SubscriptionQueue {
         scope.launch {
             try {
                 try {
-                    TestEngine.queueUrlTests(profileIds)
+                    TestEngine.queueUrlTests(
+                        profileIds,
+                        showProgressNotification = DataStore.subTestProgressNotification,
+                    )
                 } catch (e: Exception) {
                     if (e is CancellationException) ensureActive() else Logs.w(e)
                 }

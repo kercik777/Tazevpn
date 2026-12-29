@@ -326,6 +326,8 @@ object SettingsRegistry {
     @JvmField val SUB_CONNECT_ON_OPEN = bool("sub_connect_on_open", false)
     @JvmField val SUB_CONNECT_TARGET = oneOf("sub_connect_target", "last", listOf("last", "selected"))
     @JvmField val SUB_NOTIFY_UPDATE = bool("sub_notify_update", false)
+    /** Whether background subscription URL tests show their per-profile foreground progress notification. */
+    @JvmField val SUB_TEST_PROGRESS_NOTIFICATION = bool("sub_test_progress_notification", false)
     /** `key=value` pairs separated by commas. */
     @JvmField val SUB_CUSTOM_HWID_PARAMS = string("sub_custom_hwid_params", "")
     @JvmField val ALLOW_STOPPING_ACTIVE_PROFILE = bool("allow_stopping_active_profile", false)
