@@ -3014,8 +3014,11 @@
     <string name="builtin_subscription_name">Подписка</string>
     <string name="subscription_from_cache">Сервер подписки недоступен, используется последний сохранённый ответ</string>
     <string name="subscription_locked">Подписка задаётся разработчиком и не может быть изменена</string>
-    <string name="onboarding_title">A few quick settings</string>
-    <string name="onboarding_subtitle">So the VPN is not killed in the background and subscriptions refresh on their own, even when the app is closed.</string>
+    <string name="onboarding_kicker">VITAMIN VPN</string>
+    <string name="onboarding_title">Make your VPN\nready to go</string>
+    <string name="onboarding_subtitle">Two quick Android settings help keep your connection alive and put VPN controls right where you need them.</string>
+    <string name="onboarding_steps_title">A smoother start</string>
+    <string name="onboarding_steps_summary">Choose what works for you — both steps are optional</string>
     <string name="onboarding_progress">Done %1$d of %2$d</string>
     <string name="onboarding_state_granted">Done</string>
     <string name="onboarding_state_needed">Not granted</string>
