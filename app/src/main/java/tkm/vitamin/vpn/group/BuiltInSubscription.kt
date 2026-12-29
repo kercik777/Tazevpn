@@ -27,8 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The subscription the app keeps: the provider's, not one of the build's own. It is one subscription, created on the
  * first start after activation as soon as the provider's list of links is known, and
  * it carries the servers of every link the provider publishes ([SubscriptionLinks]): the screen and the settings show
- * one subscription, while its list is the list of them all. It is updated when the app's own settings say so (the
- * common period, or the one its server asks for), not on every start.
+ * one subscription, while its list is the list of them all. It follows the app's configured interval, regardless of
+ * which source was primary during the previous successful refresh.
  */
 object BuiltInSubscription {
 
@@ -39,25 +39,12 @@ object BuiltInSubscription {
     private val failedState = MutableStateFlow(false)
     val failed: StateFlow<Boolean> = failedState.asStateFlow()
 
-    /** The links the last update merged; a link added since is merged at the next start rather than at the next period. */
-    private const val KEY_LINKS = "builtinSubscriptionLinks"
-
     /** When the built-in subscription last came in, in epoch seconds. */
     private const val KEY_LAST_REFRESH = "builtin_last_refresh"
-    /**
-     * Whether the last [ensure] moved the subscription to a link the list names first now: the provider has replaced
-     * the links, so the servers the app holds were taken from links that may be gone. Read by [start] to fetch at once
-     * instead of waiting for the period - a person whose provider has just moved is not asked to sit on dead servers.
-     */
-    @Volatile
-    private var movedToNewLink = false
-
     /** Set once the shipped selector defaults were applied to a selector made by an earlier version. */
     private const val KEY_SELECTOR_DEFAULTS = "builtin_selector_defaults_v2"
     /** Set once a selector made before the per-connection default was switched to it. */
     private const val KEY_SELECTOR_BALANCE_MODE = "builtin_selector_balance_mode_v1"
-
-    private fun linksSignature(): String = SubscriptionLinks.current().joinToString("\n")
 
     /**
      * The group of the app's subscription, created on first use; 0 when there is none. The group is known by the first
@@ -86,7 +73,6 @@ object BuiltInSubscription {
                 Logs.i("[Subscription] the list starts with another link, the subscription follows it")
                 own.url = url
                 GroupRepo.save(own)
-                movedToNewLink = true
             }
             return@withContext own.id
         }
@@ -101,7 +87,6 @@ object BuiltInSubscription {
      */
     suspend fun start(force: Boolean = false) {
         failedState.value = false
-        movedToNewLink = false
         try {
             // The group as the last known list makes it, so that the screen has its subscription at once...
             ensure()
@@ -124,13 +109,15 @@ object BuiltInSubscription {
             // A subscription without servers is fetched at once, and with no period at all the "update on open" switch
             // is the gate.
             val interval = SubscriptionScheduler.interval(group)
-            // The row's own stamp, plus a second one in the cache in case the row was rewritten by an older build.
-            val last = maxOf(group.subLastUpdate, DataStore.profileCacheStore.getLong(KEY_LAST_REFRESH, 0L))
+            // The group row is authoritative. The sidecar stamp is used only for a legacy row whose timestamp is
+            // absent; it must never extend the interval past a real successful update recorded on the group.
+            val last = group.subLastUpdate.takeIf { it > 0L }
+                ?: DataStore.profileCacheStore.getLong(KEY_LAST_REFRESH, 0L)
             val due = if (interval > 0L) last <= 0L || System.currentTimeMillis() / 1000 - last >= interval
             else DataStore.subUpdateOnOpen
-            // A subscription that has just moved to another link is fetched at once: its servers came from the links the
-            // provider has replaced, and the period was counted for those.
-            if (!hasServers(id) || due || movedToNewLink) {
+            // The shared last-success timestamp governs every source, even when the primary URL changed. Only an
+            // empty subscription bypasses the configured period so a first install can obtain its initial servers.
+            if (!hasServers(id) || due) {
                 refresh()
             } else {
                 val selectorId = ensureAutoSelector(id)
@@ -161,8 +148,7 @@ object BuiltInSubscription {
             }
             val updated = refreshAndWait(id)
             if (updated) {
-                // The links of the list are all in it now, and the period counts from this fetch.
-                DataStore.profileCacheStore.putString(KEY_LINKS, linksSignature())
+                // Keep a fallback only after a successful import, for legacy rows that may lack their own stamp.
                 DataStore.profileCacheStore.putLong(KEY_LAST_REFRESH, System.currentTimeMillis() / 1000)
             }
             // After the import, never before it: the import must not meet a selector it did not load.
@@ -185,9 +171,11 @@ object BuiltInSubscription {
     /**
      * The :bg queue's update of [gid], awaited: the list is touched only after the import has finished. The queue
      * answers a registration with the state of what is already waiting, so the end of a refresh is the first idle
-     * state after a busy one. False when the request failed or the queue stayed silent.
+     * state after a busy one. Completion counts as success only if the group's persisted successful-update stamp moved.
      */
     private suspend fun refreshAndWait(gid: Long): Boolean = withContext(Dispatchers.IO) {
+        val previousSuccessfulUpdate = GroupRepo.get(gid)?.subLastUpdate ?: 0L
+        val attemptStartedAt = System.currentTimeMillis() / 1000
         val done = CompletableDeferred<Unit>()
         val lock = Any()
         var busy = false
@@ -218,7 +206,8 @@ object BuiltInSubscription {
                     }
                 }
             }
-            true
+            val lastSuccessfulUpdate = GroupRepo.get(gid)?.subLastUpdate ?: 0L
+            lastSuccessfulUpdate > previousSuccessfulUpdate && lastSuccessfulUpdate >= attemptStartedAt
         } catch (e: Exception) {
             Logs.w("The built-in subscription was not updated", e)
             false
