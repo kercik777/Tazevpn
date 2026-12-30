@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T20:04:24Z",
-  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), начат перенос будущей 1.3.2 из dev (10 коммитов, 22 файла). Перенесены MASQUE без SNI, порты MASQUE, «+» в DNS WireGuard, экспорт AmneziaWG в .conf, отступы настроек (U061–U065). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U070. Отклонено 14 пунктов (включая update/).",
+  "updated_at": "2026-12-30T20:08:24Z",
+  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070. Отклонено 15 пунктов.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -937,13 +937,13 @@
       "area": "app",
       "verdict": "useful",
       "difficulty": "high",
-      "status": "pending",
+      "status": "migrated",
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt",
         "app/src/main/java/tkm/vitamin/vpn/outbound/config/ChainBuilder.kt",
         "app/src/main/java/tkm/vitamin/vpn/ui/profile/ChainSettingsActivity.kt"
       ],
-      "note": "1.3.2 заменяет одиночный AutoSelectorPlan на selectorPlans по всем хопам, вводит useSegmentedChain/buildSegmentedChain, группировку по Collection<AutoSelectorPlan> и poolPrefix у SelectorGroupRequest; в ChainBuilder — allowEmbed у ChainRequest, buildIsolatedXrayFullConfig для одиночного full-Xray с tailDetour, tcpOnly-наследование от tailDetour, xrayToSing для full-config в хвосте; в редакторе цепочки снимается запрет «селектор дважды» и допускается несколько full-Xray. Разбивается на отдельные шаги: сначала ConfigGenerator/ChainBuilder, потом редактор."
+      "note": "Перенесено: selectorPlans по всем авто-селекторам хопа, useSegmentedChain и buildSegmentedChain (сегменты «обычные хопы / селектор / одиночный full-Xray» строятся от входа к выходу), groupProxyIds по коллекции планов, SelectorGroupRequest.poolPrefix (`pool-<i>` / `pool<idx>-<i>`), `upstream` в JSON группы, xrayFullConfigs не «сливаются» у member-цепочек с upstream; в ChainBuilder — injectXrayUpstream и buildIsolatedXrayFullConfig (собственный инстанс Xray на сегмент, loopback-мост входа и socks `rawline-upstream` для диалога вниз), xrayToSing-мост для full-config в хвосте, fitsBeforeUpstream без бюджета для одиночного full-config; редактор цепочки больше не запрещает несколько селекторов/full-config, а проверяет каждый сегмент (editChainSegmentError с embedded). Тесты dev перенесены в SelectorChainTest (несколько селекторов, два full-config подряд, full-config + селектор). Ядро поддерживает `upstream` группы и несколько Xray full-config инстансов — проверено по rawline-core."
     },
     "U070": {
       "title": "Регион рукопожатия Psiphon в профиле MASQUE",
@@ -955,7 +955,7 @@
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/ui/profile/MasqueSettingsActivity.kt"
       ],
-      "note": "1.3.2 добавляет в редактор MASQUE поле handshake_region (пусто = выкл., 24 страны) и пробрасывает регион в WarpClient/WarpSettingsScreen. Само поле в outbound уже есть (U057), но ядро не умеет warpRegisterThrough и handshake_region — перенос ждёт пересборки ядра."
+      "note": "1.3.2 добавляет в редактор MASQUE поле handshake_region (пусто = выкл., 24 страны) и пробрасывает регион в WarpClient/WarpSettingsScreen. У нас ни поля в outbound, ни Psiphon-библиотеки нет: ядро не умеет warpRegisterThrough, поэтому перенос ждёт пересборки ядра (как U057/U048/U049)."
     },
     "U071": {
       "title": "Разметка метаданных релиза: пробелы в маркере обновлений",
@@ -968,6 +968,18 @@
         "app/src/main/java/tkm/vitamin/vpn/update/UpdateReleaseNotes.kt"
       ],
       "note": "1.3.2 делает маркер `<!--rawline-update` терпимым к пробелам (START_REGEX/END_MARKER). У нас центра обновлений нет (отклонён в 1.1.9-проходе вместе с update/), переносить некуда."
+    },
+    "U072": {
+      "title": "sniff_route_only: снять условие «есть endpoints»",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "verdict": "rejected",
+      "difficulty": "low",
+      "status": "rejected",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt"
+      ],
+      "note": "1.3.2 перестал отключать TCP-сниффинг при непустых endpoints: причина — qWDTT/relays, которые у нас отклонены, а endpoints у нас только WireGuard/WARP, где прежнее поведение избегает двойного TCP-терминирования. Осознанно оставляем как есть."
     }
   },
   "parity_sweep": {

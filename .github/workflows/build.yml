@@ -302,7 +302,20 @@ jobs:
           esac
           TASK="assemble$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}$(tr '[:lower:]' '[:upper:]' <<< "${TYPE:0:1}")${TYPE:1}"
           # The app ships arm64-v8a only: one APK, no universal one.
-          ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a $MINIFY
+          ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a $MINIFY 2>&1 | tee gradle.log
+
+      # The workflow log of a run is not readable from outside, so a compile error is echoed as annotations.
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG="$GITHUB_WORKSPACE/gradle.log"
+          [ -f "$LOG" ] || exit 0
+          grep -E "^(e|w): |error:|^FAILURE:|What went wrong|A problem occurred" -A2 "$LOG" | head -60 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          exit 0
 
       - name: Upload APKs
         uses: actions/upload-artifact@v7
@@ -354,7 +367,20 @@ jobs:
           case "$BUILD_TYPE" in
             release|release-r8) ./gradlew --stacktrace :keygen:assembleRelease ;;
             *)                  ./gradlew --stacktrace :keygen:assembleDebug ;;
-          esac
+          esac 2>&1 | tee gradle.log
+
+      # The workflow log of a run is not readable from outside, so a compile error is echoed as annotations.
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG="$GITHUB_WORKSPACE/gradle.log"
+          [ -f "$LOG" ] || exit 0
+          grep -E "^(e|w): |error:|^FAILURE:|What went wrong|A problem occurred" -A2 "$LOG" | head -60 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          exit 0
 
       - name: Upload APKs
         uses: actions/upload-artifact@v7

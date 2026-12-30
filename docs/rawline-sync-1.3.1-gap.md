@@ -2,7 +2,7 @@
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
 (`f8fa9464`, 10 коммитов и 22 файла после тега). Реестр — `.sync/rawline-sync-state.json`
-(71 пункт: 47 перенесено, 14 отклонено, 10 в ожидании).
+(72 пункта: 48 перенесено, 15 отклонено, 9 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -56,6 +56,7 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 | `+` в DNS WireGuard (ссылка и INI) читается как разделитель резолверов | `outbound/types/WireGuard.kt` |
 | Экспорт AmneziaWG в `.conf` (Jc…I5, HeaderProtectionKey, Rekey*, RandomTrailers, DisableCookies), `# Reserved`, отдельное имя пункта и файла `amneziawg.conf` | `outbound/types/WireGuard.kt`, `ui/MainActivity.kt`, `ui/profiles/ProfileItemMenu.kt`, `res/values*/strings.xml`, тест `WireGuardConfExportTest` |
 | Плотнее отступы настроек: категория 8 dp, заметки 2 dp, обнулён topMargin категории | `ui/MobileSettingsStyle.kt` |
+| Сегментные цепочки: несколько авто-селекторов и/или full-Xray сегментов, собственный инстанс Xray на сегмент с `rawline-upstream` | `outbound/config/ConfigGenerator.kt`, `outbound/config/ChainBuilder.kt`, `ui/profile/ChainSettingsActivity.kt`, тест `SelectorChainTest` |
 
 `MASQUE_PRIMARY_PORTS` пока никем не читается: быстрый проход — часть Warp Finder (U066).
 
@@ -66,9 +67,7 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
    (проверка WARP через сервер) в наше ядро переносится вместе с ними.
 2. **U066** «Extended ports» в Warp Finder — весь `bg/scan/*` и `ui/scan/*` у нас отсутствует (нет `Mobile.scanURLTest`);
    **U067** автоподбор маскировки AWG и **U068** SNI-фолбэк/регион в проверке WARP — нужен `WarpClient.check` поверх ядра.
-3. **U069** сегментные цепочки (несколько авто-селекторов и full-Xray сегментов) — крупная правка `ConfigGenerator`
-   и `ChainBuilder`; у нас `ConfigGenerator` расходится с 1.3.1 на 437 строк, поэтому переносится отдельными шагами.
-4. **U011** обновление пинов транспортов и **U032** (NetBird/Sudoku) — тоже ждут ядро/вендоринг.
+3. **U011** обновление пинов транспортов и **U032** (NetBird/Sudoku) — тоже ждут ядро/вендоринг.
 
 Отклонено осознанно (14): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
 окна VK OAuth, деплой серверов (SSH/панель), CSQTT, десктопная часть ядра, переход на `throneproj/*`,
