@@ -74,17 +74,20 @@ object MobileSelector {
         body.addView(TextView(context).apply { text=title;textSize=19f;setTextColor(MobilePalette.text);setPadding(dp(8),dp(8),dp(8),dp(12)) })
         val choices=LinearLayout(context).apply { orientation=LinearLayout.VERTICAL }
         labels.forEachIndexed { index,label ->
+            val lp = LinearLayout.LayoutParams(-1, dp(48)).apply {
+                if (index > 0) topMargin = dp(6)
+            }
             choices.addView(TextView(context).apply {
                 text=if(index==selected) "✓  $label" else label;textSize=16f;gravity=Gravity.CENTER_VERTICAL
                 setTextColor(if(index==selected) MobilePalette.accent(context) else MobilePalette.text)
                 setPadding(dp(16),0,dp(16),0);minimumHeight=dp(48)
                 background=android.graphics.drawable.GradientDrawable().apply { setColor(MobilePalette.solid);cornerRadius=dp(MobilePalette.rowDp).toFloat();setStroke(1,MobilePalette.outline) }
                 MobileFeedback.apply(this);setOnClickListener { dialog.dismiss();onSelect(index) }
-            },LinearLayout.LayoutParams(-1,dp(48)))
+            }, lp)
         }
         body.addView(ScrollView(MobilePalette.scrollContext(context)).apply {
             addView(choices)
-        }, LinearLayout.LayoutParams(-1, minOf(labels.size * dp(48), (context.resources.displayMetrics.heightPixels * .55).toInt())))
+        }, LinearLayout.LayoutParams(-1, minOf(labels.size * dp(54), (context.resources.displayMetrics.heightPixels * .55).toInt())))
         dialog.setContentView(body);dialog.show()
     }
 }

@@ -165,6 +165,15 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
         if (MobilePalette.light) {
             toolbar.navigationIcon?.setTint(ContextCompat.getColor(requireContext(), R.color.black))
         }
+        toolbar.post {
+            for (i in 0 until toolbar.childCount) {
+                val tv = toolbar.getChildAt(i) as? android.widget.TextView ?: continue
+                tv.maxLines = 1
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    tv, 13, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP,
+                )
+            }
+        }
         // Only the root screen's own title carries the hidden gesture.
         if (!nested) installSecretGesture(toolbar) else cancelSecret()
     }

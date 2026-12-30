@@ -1399,7 +1399,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 val profileDrag=MobileReorder(rows,serverScroll,{ reorderActive(it) },{ reordered ->
                     val full=if(selectorId!=null && selectorId in visibleIds) listOf(selectorId)+reordered else reordered
                     saveReorder(group.id,MobileProfilePaging.reorder(profiles.map { p -> p.id },visibleIds,full))
-                })
+                }, onHoldMenu = { id -> openProfileMenu(id, group) })
                 profileDrag.movable=true
                 val receiveProfile: (Long,Long?) -> Unit = { id,before ->
                     moveProfile(id,group.id,before ?: profiles.getOrNull(window.end)?.id)
@@ -1865,18 +1865,36 @@ class MobileHomeFragment : ToolbarFragment() {
             val result=state.rows[id].takeUnless { state.testCurrent }
             val busy=id in TestSessionClient.queuedProfiles.value || (state.running && result != null && result.phase != tkm.vitamin.vpn.ui.test.RowPhase.DONE)
             val serviceCheck = busy && state.kind == TestSpec.KIND_SERVICE
+            // An IP test marks the row with the exit address, a speed test with the measured rates.
+            val ipText = if (state.kind == TestSpec.KIND_IP && result?.ok == true) {
+                listOf(tkm.vitamin.vpn.ui.test.TestFormat.flag(result.country), result.ip)
+                    .filter { it.isNotEmpty() }.joinToString(" ")
+            } else ""
+            val speedText = if (state.kind == TestSpec.KIND_SPEED && result?.ok == true) {
+                listOfNotNull(
+                    result.dlSpeed.takeIf { it.isNotEmpty() }?.let { "\u2193$it" },
+                    result.ulSpeed.takeIf { it.isNotEmpty() }?.let { "\u2191$it" },
+                ).joinToString(" ")
+            } else ""
             val pingResult = result.takeUnless { state.kind == TestSpec.KIND_SERVICE }
             val latency=pingResult?.takeIf { it.ok }?.latency ?: (holder.tag as? Int ?: 0)
             // A failed test is stored as -1: the mark stays after the session that made it is gone.
             val unavailable=pingResult?.failed==true || (pingResult?.error?.isNotEmpty()==true && !ProxyEntity.isTestAborted(pingResult.error)) ||
                 (pingResult==null && !busy && holder.tag as? Int == -1)
-            val label=if(unavailable) getString(R.string.qmobile_unavailable) else if(latency>0) "$latency ms" else ""
+            val label=when {
+                unavailable -> getString(R.string.qmobile_unavailable)
+                ipText.isNotEmpty() -> ipText
+                speedText.isNotEmpty() -> speedText
+                latency > 0 -> "$latency ms"
+                else -> ""
+            }
             val marker = if (serviceCheck) "service:$label" else if (busy) "busy" else label
             val previous=holder.contentDescription?.toString()
             if(previous==marker) return@forEach
             holder.contentDescription=marker
+            val maxLabelDp = if (ipText.isNotEmpty() || speedText.isNotEmpty()) 156 else 90
             val labelWidth = if (label.isEmpty()) 0 else
-                (android.text.TextPaint().apply { textSize=12f*resources.displayMetrics.scaledDensity }.measureText(label)+dp(8)).toInt().coerceAtMost(dp(90))
+                (android.text.TextPaint().apply { textSize=12f*resources.displayMetrics.scaledDensity }.measureText(label)+dp(10)).toInt().coerceAtMost(dp(maxLabelDp))
             holder.layoutParams=holder.layoutParams.apply {
                 width = if (serviceCheck) dp(24) + labelWidth else if (busy) dp(28) else labelWidth
             }
@@ -1893,12 +1911,108 @@ class MobileHomeFragment : ToolbarFragment() {
             else if(busy) holder.addView(ProgressBar(requireContext()).apply {
                 indeterminateTintList=android.content.res.ColorStateList.valueOf(blue)
             },FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER))
-            else holder.addView(text(label,12f,if(unavailable) muted else ProxyEntity.latencyColor(latency)).apply {
-                gravity=Gravity.CENTER;setPadding(0,0,0,0);includeFontPadding=false
+            else holder.addView(text(label,12f,when {
+                unavailable -> muted
+                ipText.isNotEmpty() || speedText.isNotEmpty() -> ProxyEntity.latencyColor(50)
+                else -> ProxyEntity.latencyColor(latency)
+            }).apply {
+                gravity=Gravity.CENTER;setPadding(0,0,0,0);includeFontPadding=false;maxLines=1
+                ellipsize=android.text.TextUtils.TruncateAt.END
                 if(previous=="busy") { alpha=0f;animate().alpha(1f).setDuration(120).start() }
             },FrameLayout.LayoutParams(-1,-1))
         }
     }
+    /**
+     * Holding a server without dragging it opens its actions: the tests that used to hide in the swipe, its
+     * settings, pinning and removal. A swipe still does the two most common ones in one move.
+     */
+    private fun openProfileMenu(profileId: Long, group: ProxyGroup) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val profile = withContext(Dispatchers.IO) { ProfileManager.getProfile(profileId) } ?: return@launch
+            if (!isAdded) return@launch
+            val dialog = MobileSheetDialog(requireContext())
+            val body = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), 0, dp(16), dp(24))
+            }
+            val handle = FrameLayout(requireContext()).apply {
+                addView(View(requireContext()).apply {
+                    background = GradientDrawable().apply { setColor(muted); cornerRadius = dp(2).toFloat() }
+                }, FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER))
+            }
+            body.addView(handle, LinearLayout.LayoutParams(-1, dp(48)))
+            body.addView(text(profile.displayName(), 18f).apply {
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(0, 0, 0, dp(4))
+            })
+            fun entry(label: CharSequence, icon: Int, action: () -> Unit) {
+                val row = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(56)
+                    background = tile()
+                    isFocusable = true
+                    contentDescription = label
+                    setOnClickListener { dialog.dismiss(); action() }
+                    MobileFeedback.apply(this)
+                }
+                row.addView(ImageView(requireContext()).apply {
+                    setImageResource(icon)
+                    imageTintList = android.content.res.ColorStateList.valueOf(blue)
+                }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(14) })
+                row.addView(text(label.toString(), 16f).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setTypeface(typeface, Typeface.BOLD)
+                    setPadding(dp(12), 0, dp(12), 0)
+                }, LinearLayout.LayoutParams(-1, -2))
+                body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
+            entry(getString(R.string.qmobile_ping), R.drawable.ic_mobile_test) {
+                testMenu(longArrayOf(profile.id), profile.displayName(), group.id)
+            }
+            entry(getString(R.string.test_panel_kind_ip), R.drawable.ic_mobile_globe) {
+                if (!TestSessionClient.startProfiles(TestSpec.KIND_IP, listOf(profile.id), group.id)) {
+                    Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+                }
+            }
+            entry(getString(R.string.test_panel_kind_speed), R.drawable.ic_baseline_speed_24) {
+                if (!TestSessionClient.startProfiles(TestSpec.KIND_SPEED, listOf(profile.id), group.id)) {
+                    Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+                }
+            }
+            entry(getString(R.string.service_check), R.drawable.ic_baseline_check_circle_24) {
+                startServiceCheck(listOf(profile.id), group.id)
+            }
+            val pinned = profile.id in pinnedProfiles()
+            entry(getString(if (pinned) R.string.qmobile_unpin else R.string.qmobile_pin), R.drawable.ic_mobile_pin) {
+                PinnedServers.toggle(profile.id)
+                pinnedProfileIds = PinnedServers.ids()
+                refresh()
+            }
+            entry(getString(R.string.qmobile_edit), R.drawable.ic_mobile_settings) {
+                startActivity(profile.profileSettingsIntent(requireContext(), group.isSubscription))
+            }
+            entry(getString(R.string.qmobile_delete), R.drawable.ic_mobile_delete) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        ProfileManager.batchDeleteProfiles(listOf(profile.id), stopRunning = true)
+                    }
+                    if (!result.ok) {
+                        Toast.makeText(requireContext(), R.string.qmobile_delete_failed, Toast.LENGTH_LONG).show()
+                    } else refresh()
+                }
+            }
+            dialog.setContentView(
+                androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply {
+                    isHorizontalScrollBarEnabled = false
+                    clipToPadding = false
+                    addView(body, FrameLayout.LayoutParams(-1, -2))
+                },
+            )
+            dialog.show()
+        }
+    }
+
     /** The latency test of every server in a subscription (the home screen's button and the menu's entry). */
     private fun pingGroup(group: ProxyGroup) {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -2373,37 +2487,48 @@ class MobileHomeFragment : ToolbarFragment() {
      * for half a minute per profile so a ping does not turn into a request storm. Runs off the main thread.
      */
     private fun lookupCurrentExitIp(): String? {
+        // Nothing to look up while the tunnel is down: the answer would be the carrier's own address.
+        if (!DataStore.serviceState.connected) return null
         val now = System.currentTimeMillis()
         val profileId = DataStore.currentProfile
         if (profileId == cachedExitProfileId && now - cachedExitIpAt < 30_000L && !cachedExitIp.isNullOrEmpty()) {
             return cachedExitIp
         }
+        val client = tkm.vitamin.vpn.ktx.newHttpClient(viaProxy = true, timeoutSeconds = 4)
         for (url in listOf("https://ipwho.is/", "https://ipinfo.io/json")) {
             try {
-                val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 3000
-                    readTimeout = 3000
-                    requestMethod = "GET"
-                    setRequestProperty("Accept", "application/json")
-                }
-                try {
-                    if (connection.responseCode in 200..299) {
-                        val text = connection.inputStream.bufferedReader().use { it.readText() }
-                        val ip = JsonInput.parseObject(text).string("ip").trim()
+                val request = okhttp3.Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val json = JsonInput.parseObject(response.body?.string().orEmpty())
+                        val ip = json.string("ip").trim()
                         if (ip.isNotEmpty()) {
-                            cachedExitIp = ip
+                            val code = json.string("country_code").ifBlank { json.string("country") }.trim().uppercase()
+                            val flag = countryCodeToFlag(code)
+                            val formatted = if (flag.isNotEmpty()) "$flag $ip" else ip
+                            cachedExitIp = formatted
                             cachedExitIpAt = now
                             cachedExitProfileId = profileId
-                            return ip
+                            return formatted
                         }
                     }
-                } finally {
-                    connection.disconnect()
                 }
             } catch (_: Throwable) {
                 // A blocked probe is not an error of the tunnel: try the next service, else show nothing.
             }
         }
         return null
+    }
+
+    /** A two-letter country code as its flag, empty when the code is not one. */
+    private fun countryCodeToFlag(code: String): String {
+        if (code.length != 2 || !code[0].isLetter() || !code[1].isLetter()) return ""
+        val upper = code.uppercase()
+        val first = Character.toChars(0x1F1E6 + (upper[0] - 'A'))
+        val second = Character.toChars(0x1F1E6 + (upper[1] - 'A'))
+        return String(first) + String(second)
     }
 }

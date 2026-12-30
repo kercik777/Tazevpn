@@ -18,6 +18,7 @@ internal class MobileReorder(
     // Lets the owner shrink tall items (expanded subscriptions) for the gesture and restore them afterwards.
     private val prepare: (View) -> Unit = {},
     private val release: (View) -> Unit = {},
+    private val onHoldMenu: ((Long) -> Unit)? = null,
 ) {
     private val ids=linkedMapOf<View,Long>()
     /** Profile rows: another group's [acceptFrom] zone may take the dragged item. */
@@ -27,6 +28,8 @@ internal class MobileReorder(
     private var original=emptyList<View>()
     private var accepted=false
     private var transferred=false
+    private var startPointer=0f
+    private var dragged=false
     val draggedId: Long? get() = source?.let(ids::get)
     private var insertionMarker: View?=null
     private var incomingSource: MobileReorder?=null
@@ -84,6 +87,9 @@ internal class MobileReorder(
                     DragEvent.ACTION_DRAG_LOCATION -> {
                         clearInsertion()
                         pointer=if(horizontal) event.x else event.y
+                        if(!dragged && kotlin.math.abs(pointer - startPointer) > 12 * container.resources.displayMetrics.density) {
+                            dragged = true
+                        }
                         source?.let { move(it,pointer) }
                         container.removeCallbacks(scrollStep)
                         container.postOnAnimation(scrollStep)
@@ -105,7 +111,7 @@ internal class MobileReorder(
             // A remote or keyboard has no drag: holding OK picks the item up, the arrows move it, OK or Back puts it down.
             if(!handle.isInTouchMode) { keyMove(handle,item); return@setOnLongClickListener true }
             original=children()
-            source=item;accepted=false;transferred=false
+            source=item;accepted=false;transferred=false;dragged=false
             handle.parent.requestDisallowInterceptTouchEvent(true)
             active(true)
             prepare(item)
@@ -133,6 +139,7 @@ internal class MobileReorder(
                     val containerLocation=IntArray(2);container.getLocationOnScreen(containerLocation)
                     val axis=if(horizontal) 0 else 1
                     pointer=handleLocation[axis]-containerLocation[axis]+(if(horizontal) handle.width else handle.height)/2f
+                    startPointer=pointer
                     container.postOnAnimation(scrollStep)
                 } else finish(false)
             }.start()
@@ -341,9 +348,13 @@ internal class MobileReorder(
         item.alpha=1f
         item.scaleX=heldScale;item.scaleY=heldScale
         item.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        val wasHoldOnly = !changed && !transferred && !dragged
+        val holdId = if (wasHoldOnly) ids[item] else null
         original=emptyList()
+        dragged=false
         if(commit && changed) save(order.mapNotNull { ids[it] })
         else active(false)
+        if(holdId != null) onHoldMenu?.invoke(holdId)
     }
 
 }

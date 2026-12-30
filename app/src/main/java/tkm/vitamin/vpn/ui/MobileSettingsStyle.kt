@@ -75,9 +75,15 @@ object MobileSettingsStyle {
         list.addItemDecoration(object: RecyclerView.ItemDecoration() {
             override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
                 val position=parent.getChildAdapterPosition(view)
-                val category=position>=0 && (parent.adapter as? PreferenceGroupAdapter)?.getItem(position) is PreferenceCategory
-                outRect.top=if(category && position>0) (2*density).toInt() else 0
-                outRect.bottom=((if(category) 2 else 6)*density).toInt()
+                val pref = if (position >= 0) (parent.adapter as? PreferenceGroupAdapter)?.getItem(position) else null
+                val category = pref is PreferenceCategory
+                val note = !category && pref?.isSelectable == false && pref.widgetLayoutResource == 0 && pref.icon == null
+                outRect.top = if (category && position > 0) (12 * density).toInt() else 0
+                outRect.bottom = ((when {
+                    category -> 4
+                    note -> 8
+                    else -> 6
+                }) * density).toInt()
             }
         })
         val styledBackgrounds = java.util.WeakHashMap<View, android.graphics.drawable.Drawable>()
@@ -90,14 +96,28 @@ object MobileSettingsStyle {
             if (view.background != null && styledBackgrounds[view] === view.background && oldKey == preference?.key) return
             if(preference != null) MobileSelector.bind(preference,view)
             val category=preference is PreferenceCategory
+            val note=!category && preference?.isSelectable==false && preference.widgetLayoutResource==0 && preference.icon==null
             val iconFrame=view.findViewById<View>(androidx.preference.R.id.icon_frame)
             iconFrame?.visibility=if(!category && preference?.icon!=null) View.VISIBLE else View.GONE
             // Only change the view here: preference setters notify the adapter while
             // onChildViewAttachedToWindow can still be inside RecyclerView layout.
             val warning=preference?.key == "updateCurrentVersion" || preference?.key == "sharingInstructions" || preference?.key == "providerJsonWarning" || preference?.key?.startsWith("providerWarning") == true
-            if(category) {
+            if(category || note) {
                 view.minimumHeight=0
-                view.setPadding(view.paddingLeft,(4*density).toInt(),view.paddingRight,(2*density).toInt())
+                // A note's text starts where the headings do, not at the edge of the cards.
+                val side = (16 * density).toInt()
+                view.setPaddingRelative(side, (4 * density).toInt(), side, (4 * density).toInt())
+                if (category) {
+                    view.findViewById<android.widget.TextView>(android.R.id.title)?.let { titleView ->
+                        titleView.setPaddingRelative(titleView.paddingStart, 0, titleView.paddingEnd, 0)
+                        (titleView.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                            if (lp.topMargin != 0) {
+                                lp.topMargin = 0
+                                titleView.layoutParams = lp
+                            }
+                        }
+                    }
+                }
             } else {
                 view.minimumHeight=(56*density).toInt()
                 view.setPaddingRelative((14*density).toInt(),(8*density).toInt(),(12*density).toInt(),(8*density).toInt())
