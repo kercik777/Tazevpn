@@ -1852,6 +1852,16 @@
     <string name="grp_filter_exclude">Remove names matching</string>
     <string name="grp_filter_exclude_tip">Optional regular expression, case-insensitive. On every update the profiles whose name matches are left out, e.g. expire|traffic|website.</string>
     <string name="grp_filter_exclude_empty">Nothing is removed</string>
+    <string name="grp_filter_countries">Exit countries</string>
+    <string name="grp_filter_countries_tip">Keep exit countries with two-letter codes, e.g. HK,JP, or exclude one with !RU. Unknown country results are kept.</string>
+    <string name="grp_filter_countries_empty">No country filter</string>
+    <string name="validation_country_rules">Invalid country code: %1$s. Use two-letter codes such as HK,JP or !RU.</string>
+    <string name="subs_country_filtered_all_aborted">The country filter excluded every server (%1$d); the subscription was left unchanged.</string>
+    <string name="subs_country_testing">Testing exit countries for %1$d profiles in %2$s.</string>
+    <string name="subs_country_untested_kept">%1$d profiles with no country result were kept.</string>
+    <string name="subs_country_none_accepted">The country rules did not accept any of %1$d tested profiles, so none were removed.</string>
+    <string name="subs_removed_countries">Removed %1$d profiles outside the country rules.</string>
+    <string name="subs_after_country_test">After the country test of %1$s:</string>
     <string name="grp_filter_invalid">%1$s\nNot a valid regular expression: %2$s</string>
     <string name="grp_filter_bad_regex">%1$s: not a valid regular expression.\n%2$s</string>
     <string name="subs_filtered_out">Filtered out %1$d profiles by name.</string>

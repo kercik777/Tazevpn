@@ -5,6 +5,7 @@ import tkm.vitamin.vpn.ktx.Logs
 import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
 import tkm.vitamin.vpn.group.SubscriptionLinks
+import tkm.vitamin.vpn.group.SubscriptionCountryVerdicts
 
 internal fun groupAfterRemoval(ids: List<Long>, removed: Long): Long {
     val index = ids.indexOf(removed)
@@ -157,6 +158,7 @@ object GroupRepo {
         if (running > 0 && ProfileManager.getProfile(running)?.groupId == id) SagerNet.stopService()
         val name = dao.getById(id)?.displayName()
         dao.deleteById(id)
+        SubscriptionCountryVerdicts.clear(id)
         // GroupService.cpp:160-164: the routing profiles its subscription provided go with it.
         if (RouteManager.deleteOwnedBy(id) > 0) {
             Logs.i("[Groups] $name: deleted the routing profile(s) its subscription provided")

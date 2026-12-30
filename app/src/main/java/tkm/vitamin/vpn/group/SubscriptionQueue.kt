@@ -338,6 +338,25 @@ object SubscriptionQueue {
         }
     }
 
+    /** Country tests run outside the subscription worker, then enqueue their filter/URL-test continuation. */
+    internal fun requestCountryTest(gid: Long, profileIds: List<Long>) {
+        outstanding.update { it + 1 }
+        scope.launch {
+            try {
+                try {
+                    TestEngine.queueIpTests(profileIds)
+                } catch (e: Exception) {
+                    if (e is CancellationException) ensureActive() else Logs.w(e)
+                }
+                synchronized(lock) {
+                    enqueueLocked(Job(-1L, batch = false, foreground = false) { SubscriptionRefresh.afterCountryTest(gid) })
+                }
+            } finally {
+                outstanding.update { it - 1 }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ worker
 
     private fun enqueueLocked(job: Job) {

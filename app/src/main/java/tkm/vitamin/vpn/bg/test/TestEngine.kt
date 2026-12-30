@@ -114,14 +114,20 @@ object TestEngine {
         ids: List<Long>,
         onResult: ((ProxyEntity) -> Unit)? = null,
         showProgressNotification: Boolean = true,
+    ) = queueTests(TestSpec.KIND_URL, ids, onResult, showProgressNotification)
+
+    /** Queue egress IP/country probes after any current test, preserving the results on each profile. */
+    suspend fun queueIpTests(ids: List<Long>) = queueTests(TestSpec.KIND_IP, ids, null, true)
+
+    private suspend fun queueTests(
+        kind: Int,
+        ids: List<Long>,
+        onResult: ((ProxyEntity) -> Unit)?,
+        showProgressNotification: Boolean,
     ) {
         if (ids.isEmpty()) return
         session.lock()
-        val spec = TestSpec(
-            kind = TestSpec.KIND_URL,
-            profileIds = ids.toLongArray(),
-            showProgressNotification = showProgressNotification,
-        )
+        val spec = TestSpec(kind = kind, profileIds = ids.toLongArray(), showProgressNotification = showProgressNotification)
         val test = TestSession(sessionIds.incrementAndGet(), spec, null, onResult)
         try {
             coroutineScope {

@@ -39,6 +39,7 @@ import tkm.vitamin.vpn.group.DeviceDetails
 import tkm.vitamin.vpn.group.RequestIdentity
 import tkm.vitamin.vpn.group.SubscriptionScheduler
 import tkm.vitamin.vpn.group.SubscriptionNameFilter
+import tkm.vitamin.vpn.group.CountryRules
 import tkm.vitamin.vpn.group.ProviderLinks
 import tkm.vitamin.vpn.ktx.FixedLinearLayoutManager
 import tkm.vitamin.vpn.ui.settings.DefaultSummaryProvider
@@ -100,6 +101,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         private const val KEY_ALLOW_COLLAPSE = "groupSubAllowCollapse"
         private const val KEY_NAME_INCLUDE = "groupSubNameInclude"
         private const val KEY_NAME_EXCLUDE = "groupSubNameExclude"
+        private const val KEY_COUNTRY_FILTER = "groupSubCountryFilter"
         private val NAME_FILTERS = listOf(
             KEY_NAME_INCLUDE to R.string.grp_filter_include,
             KEY_NAME_EXCLUDE to R.string.grp_filter_exclude,
@@ -403,6 +405,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
         store.putBoolean(KEY_ALLOW_COLLAPSE, options.allowCollapse)
         store.putString(KEY_NAME_INCLUDE, options.nameInclude)
         store.putString(KEY_NAME_EXCLUDE, options.nameExclude)
+        store.putString(KEY_COUNTRY_FILTER, options.countryFilter)
     }
 
     /** DialogEditGroupAdvanced::accept: the strings trimmed, disabled fields kept. */
@@ -433,6 +436,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             allowCollapse = store.getBoolean(KEY_ALLOW_COLLAPSE, true),
             nameInclude = text(KEY_NAME_INCLUDE),
             nameExclude = text(KEY_NAME_EXCLUDE),
+            countryFilter = text(KEY_COUNTRY_FILTER),
             showInfoCard = store.getBoolean(KEY_SHOW_INFO_CARD, false),
         )
     }
@@ -630,6 +634,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
 
             nameFilter(KEY_NAME_INCLUDE, R.string.grp_filter_include_empty)
             nameFilter(KEY_NAME_EXCLUDE, R.string.grp_filter_exclude_empty)
+            countryFilter()
 
             refreshState()
         }
@@ -669,6 +674,31 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
             preference.setOnBindEditTextListener {
                 it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 it.setSingleLine()
+            }
+        }
+
+        private fun countryFilter() {
+            val preference = findPreference<EditTextPreference>(KEY_COUNTRY_FILTER) ?: return
+            preference.summaryProvider = Preference.SummaryProvider<EditTextPreference> {
+                CountryRules.normalize(it.text.orEmpty()).ifEmpty { getString(R.string.grp_filter_countries_empty) }
+            }
+            preference.setOnBindEditTextListener {
+                it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                it.setSingleLine()
+            }
+            preference.setOnPreferenceChangeListener { _, next ->
+                val raw = next?.toString().orEmpty().trim()
+                val problems = CountryRules.problems(raw)
+                if (problems.isNotEmpty()) {
+                    Toast.makeText(requireContext(), getString(R.string.validation_country_rules, problems.first()), Toast.LENGTH_LONG).show()
+                    return@setOnPreferenceChangeListener false
+                }
+                val normalized = CountryRules.normalize(raw)
+                if (normalized != raw) {
+                    preference.text = normalized
+                    return@setOnPreferenceChangeListener false
+                }
+                true
             }
         }
 
@@ -725,7 +755,7 @@ open class GroupSettingsActivity : ServerScreenActivity(R.layout.layout_config_s
                 findPreference<Preference>(key)?.isVisible = settings
             for (key in listOf(KEY_SKIP_AUTO_UPDATE, KEY_AUTO_UPDATE_MINUTES, KEY_KEEP_WORKING,
                 KEY_REMOVE_DUPLICATES, KEY_REMOVE_INSECURE, KEY_REMOVE_INVALID, KEY_URL_TEST, KEY_REMOVE_UNAVAILABLE,
-                KEY_IGNORE_FILTERS) + NAME_FILTERS.map { it.first })
+                KEY_IGNORE_FILTERS, KEY_COUNTRY_FILTER) + NAME_FILTERS.map { it.first })
                 findPreference<Preference>(key)?.isVisible = subscription && settings
             // The subscription's info card is not offered at all: this rule used to turn it back on over the XML.
             findPreference<Preference>(KEY_SHOW_INFO_CARD)?.isVisible = false

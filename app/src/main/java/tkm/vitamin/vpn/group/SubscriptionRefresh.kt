@@ -152,11 +152,25 @@ internal object SubscriptionRefresh {
         val current = fetched ?: return
         val (info, result, routing, commands, apps) = current
         val parsed = merged?.servers ?: result.outbounds
-        // Android-only (#53): filtered servers never enter the sink, so the diff deletes the ones already stored.
-        val servers = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
+        // Name and exit-country filters are applied before reconciliation, so a previously refused server is not re-imported.
+        val named = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
+        val countryRules = CountryRules.parse(options.countryFilter)
+        val verdicts = if (countryRules.active) SubscriptionCountryVerdicts.load(gid) else HashMap()
+        val servers = if (!countryRules.active) named else {
+            val arrived = HashSet<String>()
+            val admitted = named.filter { outbound ->
+                val key = SubscriptionReconcile.contentKey(outbound.exportToJson().toCompact())
+                arrived.add(key)
+                countryRules.accepts(verdicts[key])
+            }
+            verdicts.keys.retainAll(arrived)
+            SubscriptionCountryVerdicts.save(gid, verdicts)
+            admitted
+        }
         if (servers.isEmpty()) {
             if (info.valid) saveMetadata(group, info)
-            val message = str(R.string.subs_filtered_all_aborted, parsed.size)
+            val message = if (named.isEmpty() || !countryRules.active) str(R.string.subs_filtered_all_aborted, parsed.size)
+                else str(R.string.subs_country_filtered_all_aborted, named.size)
             Logs.w("${group.name}: $message")
             if (notifyErrors) SubscriptionQueue.error(gid, message)
             return
@@ -320,6 +334,19 @@ internal object SubscriptionRefresh {
 
         if (!notifyErrors && DataStore.subNotifyUpdate && changeText.trim() != str(R.string.subs_nothing)) {
             SubscriptionNotifications.updated(group)
+        }
+        if (countryRules.active) {
+            val untested = ProfileManager.members(gid).filter { profile ->
+                profile.type != AUTOSELECTOR && !WarpProfile.isWarp(profile.id) &&
+                    SubscriptionReconcile.contentKey(profile.outboundJson) !in verdicts
+            }.map { it.id }
+            if (untested.isNotEmpty()) {
+                Logs.i(str(R.string.subs_country_testing, untested.size, group.name))
+                SubscriptionQueue.requestCountryTest(gid, untested)
+                return
+            }
+            afterCountryTest(gid)
+            return
         }
         // The auto selectors are not servers to test; the WARP server is.
         if (options.urlTest) SubscriptionQueue.requestUrlTest(
@@ -651,6 +678,38 @@ internal object SubscriptionRefresh {
         logImportReport(report)
         SubscriptionQueue.report(target, vtr(R.string.validation_import_title), report.text(), true)
         return ImportResult(target, count, reported = true)
+    }
+
+    /** Complete the IP-test phase of the country filter, then run the subscription URL test if configured. */
+    suspend fun afterCountryTest(gid: Long) {
+        val group = GroupRepo.get(gid) ?: return
+        if (group.archive) return
+        val options = group.subOptions
+        val rules = CountryRules.parse(options.countryFilter)
+        if (rules.active) {
+            val result = SubscriptionFilters.applyCountryRules(gid, rules, SubscriptionCountryVerdicts.load(gid))
+            var report = result.report
+            if (result.untested.isNotEmpty()) {
+                val unknown = app.getString(R.string.subs_country_untested_kept, result.untested.size)
+                report = listOf(report, unknown).filter(String::isNotBlank).joinToString("\n")
+            }
+            if (report.isNotBlank()) {
+                val heading = str(R.string.subs_after_country_test, group.name)
+                Logs.i("<<<<<<<< $heading\n$report")
+                SubscriptionQueue.report(gid, heading.removeSuffix(":"), report, false)
+            }
+            result.stopped?.let { reconnectSuccessor(gid, it) }
+            if (result.deleted.isNotEmpty()) {
+                SubscriptionRenamer.rename(gid)
+                WarpProfile.pin(gid)
+                GroupSort.resortLater(gid)
+                SubscriptionQueue.groupChanged(gid, result.deleted)
+            }
+        }
+        if (options.urlTest) {
+            val ids = ProfileManager.members(gid).filter { it.type != AUTOSELECTOR }.map { it.id }
+            SubscriptionQueue.requestUrlTest(gid, ids)
+        }
     }
 
     /** afterUrlTest (GroupUpdater.cpp:669-683). */

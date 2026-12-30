@@ -1,5 +1,6 @@
 package tkm.vitamin.vpn.group
 
+import java.util.Locale
 import tkm.vitamin.vpn.R
 import app.rawline.core.mobile.Mobile
 import app.rawline.core.mobile.ResolveRequest
@@ -91,6 +92,63 @@ internal object SubscriptionFilters {
         if (!outcome.ok) SubscriptionRefresh.dbError(gid)
         if (outcome.kept.isNotEmpty()) sections.append('\n').append(app.getString(R.string.subs_running_kept))
         return Outcome(outcome.deleted, sections.toString(), outcome.stopped, outcome.ok)
+    }
+
+    class CountryOutcome(
+        val untested: List<Long>,
+        val deleted: List<Long>,
+        val report: String,
+        val stopped: ProxyEntity?,
+        val ok: Boolean,
+    )
+
+    /** Apply exit-country rules using stored IP-test results; profiles without a country are never deleted. */
+    suspend fun applyCountryRules(
+        gid: Long,
+        rules: CountryRules,
+        verdicts: MutableMap<String, String>,
+    ): CountryOutcome {
+        val untested = ArrayList<Long>()
+        val refused = ArrayList<Long>()
+        val refusedKeys = ArrayList<Pair<String, String>>()
+        val acceptedKeys = ArrayList<Pair<String, String>>()
+        var accepted = 0
+        for (profile in ProfileManager.members(gid)) {
+            if (profile.type == SubscriptionRefresh.AUTOSELECTOR || WarpProfile.isWarp(profile.id)) continue
+            val key = SubscriptionReconcile.contentKey(profile.outboundJson)
+            val country = profile.testCountry.orEmpty().ifBlank { verdicts[key].orEmpty() }
+                .trim().uppercase(Locale.ROOT)
+            if (country.isEmpty()) {
+                untested.add(profile.id)
+            } else if (rules.accepts(country)) {
+                accepted++
+                acceptedKeys += key to country
+            } else {
+                refused.add(profile.id)
+                refusedKeys += key to country
+            }
+        }
+
+        var report = ""
+        var stopped: ProxyEntity? = null
+        var ok = true
+        var deleted = emptyList<Long>()
+        if (refused.isNotEmpty() && accepted == 0) {
+            // Fail closed against mass deletion when the entered country list matches none of the tested servers.
+            report = app.getString(R.string.subs_country_none_accepted, refused.size)
+        } else if (refused.isNotEmpty()) {
+            val result = ProfileManager.batchDeleteProfiles(refused)
+            ok = result.ok
+            deleted = result.deleted
+            stopped = result.stopped
+            if (!ok) SubscriptionRefresh.dbError(gid)
+            if (ok) refusedKeys.forEach { (key, country) -> verdicts[key] = country }
+            report = app.getString(R.string.subs_removed_countries, result.deleted.size)
+            if (result.kept.isNotEmpty()) report += "\n" + app.getString(R.string.subs_running_kept)
+        }
+        acceptedKeys.forEach { (key, country) -> verdicts[key] = country }
+        SubscriptionCountryVerdicts.save(gid, verdicts)
+        return CountryOutcome(untested, deleted, report, stopped, ok)
     }
 
     /** removeUnavailableAndSort (GroupUpdater.cpp:266-296): the follow-ups of the subscription's URL test. */

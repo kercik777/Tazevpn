@@ -1742,6 +1742,16 @@
     <string name="grp_filter_exclude">Удалять совпадающие имена</string>
     <string name="grp_filter_exclude_tip">Необязательное регулярное выражение без учёта регистра. При каждом обновлении профили с совпадающим именем отбрасываются, напр. expire|traffic|website.</string>
     <string name="grp_filter_exclude_empty">Ничего не удаляется</string>
+    <string name="grp_filter_countries">Страны выхода</string>
+    <string name="grp_filter_countries_tip">Оставлять страны по двухбуквенному коду, например HK,JP, или исключить страну через !RU. Профили без результата проверки сохраняются.</string>
+    <string name="grp_filter_countries_empty">Фильтр стран выключен</string>
+    <string name="validation_country_rules">Неверный код страны: %1$s. Используйте двухбуквенные коды, например HK,JP или !RU.</string>
+    <string name="subs_country_filtered_all_aborted">Фильтр стран исключил все серверы (%1$d); подписка оставлена без изменений.</string>
+    <string name="subs_country_testing">Проверяем страны выхода у профилей группы %2$s (%1$d).</string>
+    <string name="subs_country_untested_kept">Профили без результата проверки сохранены (%1$d).</string>
+    <string name="subs_country_none_accepted">Правила стран не принимают ни один из проверенных профилей (%1$d), поэтому ничего не удалено.</string>
+    <string name="subs_removed_countries">Удалено профилей вне правил стран (%1$d).</string>
+    <string name="subs_after_country_test">После проверки стран группы %1$s:</string>
     <string name="grp_filter_invalid">%1$s\nНедопустимое регулярное выражение: %2$s</string>
     <string name="grp_filter_bad_regex">%1$s: недопустимое регулярное выражение.\n%2$s</string>
     <string name="subs_filtered_out">Профилей отфильтровано по имени: %1$d.</string>

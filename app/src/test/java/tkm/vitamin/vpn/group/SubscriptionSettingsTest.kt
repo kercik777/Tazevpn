@@ -15,6 +15,7 @@ class SubscriptionSettingsTest {
             allowInsecureRequests = true,
             ignoreNameFilters = true,
             allowCollapse = false,
+            countryFilter = "HK,JP,!RU",
         )
         assertEquals(original, SubscriptionOptions.parse(original.toJsonString()))
         assertEquals("{}", SubscriptionOptions().toJsonString())
