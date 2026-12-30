@@ -1,5 +1,14 @@
 package tkm.vitamin.vpn.scan
 
+/** Scanner::ParseResult (IpListParse.h). */
+class IpListParseResult(
+    @JvmField val entries: List<IpListEntry>,
+    @JvmField val rejected: Int,
+    @JvmField val duplicates: Int,
+    /** At most five rejected tokens, each cut to 64 characters. */
+    @JvmField val samples: List<String>,
+)
+
 /**
  * src/scanner/IpListParse.cpp: the IP list text format and the canonical CIDR form entries are stored in. Lines, CSV
  * or whitespace separated: ip, cidr, ip:port, [v6]:port, "cidr port", a-b ranges; '#', "//" and ';' comments.

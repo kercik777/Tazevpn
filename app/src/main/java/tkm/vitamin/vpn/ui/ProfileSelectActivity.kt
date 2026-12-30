@@ -101,7 +101,7 @@ class ProfileSelectActivity : ThemedActivity(R.layout.layout_current_connections
             setOnClickListener {
                 if (groups.size > 1) MobileSelector.show(
                     this@ProfileSelectActivity, getString(R.string.menu_group),
-                    groups.map<CharSequence> { it.displayName() }, groupIndex, ::showGroup,
+                    groups.map { it.displayName() as CharSequence }, groupIndex, ::showGroup,
                 )
             }
         }

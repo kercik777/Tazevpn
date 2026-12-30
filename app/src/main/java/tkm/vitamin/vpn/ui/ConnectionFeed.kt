@@ -114,7 +114,8 @@ internal class ConnectionFeed {
             for (id in ids.distinct()) {
                 if (id.isBlank() || id.toByteArray(Charsets.UTF_8).size >= 128) return false
                 val message = Buffer().writeByte(0x0a).writeByte(id.toByteArray(Charsets.UTF_8).size).writeUtf8(id)
-                val framed = Buffer().writeByte(0).writeInt(message.size.toInt()).writeAll(message)
+                // writeAll() answers the byte count: the frame has to stay the buffer it was built in.
+                val framed = Buffer().writeByte(0).writeInt(message.size.toInt()).apply { writeAll(message) }
                 val request = Request.Builder()
                     .url("http://127.0.0.1:$port/daemon.StartedService/CloseConnection")
                     .header("Authorization", "Bearer $secret")

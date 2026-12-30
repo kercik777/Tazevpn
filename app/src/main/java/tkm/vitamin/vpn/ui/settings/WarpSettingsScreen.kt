@@ -349,6 +349,8 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         )
         const val KEY_MASQUE = "warpMasque"
         const val KEY_GENERATE = "warpGenerate"
+        const val KEY_PROFILES = "warpProfiles"
+        const val KEY_PROFILE_CREATE = "warpProfileCreate"
     }
 }
 
