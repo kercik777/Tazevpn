@@ -1,5 +1,6 @@
 package tkm.vitamin.vpn.route
 
+import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.ktx.*
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.bg.XrayGeoAssets
