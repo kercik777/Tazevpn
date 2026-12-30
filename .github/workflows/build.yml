@@ -319,17 +319,15 @@ jobs:
           set -uo pipefail
           LOG="$GITHUB_WORKSPACE/gradle.log"
           [ -f "$LOG" ] || exit 0
-          {
-            grep -E "FAILED$|^[0-9]+ tests? completed" "$LOG" | head -10
+          BODY=$({
             awk '/What went wrong/{flag=1} flag' "$LOG" | head -20
-            # Kotlin prints both "e: file:///...kt:12:5 ..." and "...kt: (12, 5): ..."; warnings start with "w: ".
-            grep -E "\.kt:" "$LOG" | grep -vE "^w: " | head -30
-            grep -E "Caused by" "$LOG" | head -5
-            # Anything the compiler printed that the filters above missed: the tail of the log, as it stands.
-            tail -60 "$LOG"
-          } 2>/dev/null | head -80 | while IFS= read -r line; do
-            echo "::error::$line"
-          done
+            tail -40 "$LOG"
+          } 2>/dev/null | head -60)
+          # One annotation, since a step only shows a handful of them: newlines travel as %0A.
+          BODY=${BODY//$'\r'/}
+          BODY=${BODY//'%'/'%25'}
+          BODY=${BODY//$'\n'/'%0A'}
+          echo "::error title=Gradle log::$BODY"
           exit 0
 
       - name: Upload APKs
@@ -392,17 +390,15 @@ jobs:
           set -uo pipefail
           LOG="$GITHUB_WORKSPACE/gradle.log"
           [ -f "$LOG" ] || exit 0
-          {
-            grep -E "FAILED$|^[0-9]+ tests? completed" "$LOG" | head -10
+          BODY=$({
             awk '/What went wrong/{flag=1} flag' "$LOG" | head -20
-            # Kotlin prints both "e: file:///...kt:12:5 ..." and "...kt: (12, 5): ..."; warnings start with "w: ".
-            grep -E "\.kt:" "$LOG" | grep -vE "^w: " | head -30
-            grep -E "Caused by" "$LOG" | head -5
-            # Anything the compiler printed that the filters above missed: the tail of the log, as it stands.
-            tail -60 "$LOG"
-          } 2>/dev/null | head -80 | while IFS= read -r line; do
-            echo "::error::$line"
-          done
+            tail -40 "$LOG"
+          } 2>/dev/null | head -60)
+          # One annotation, since a step only shows a handful of them: newlines travel as %0A.
+          BODY=${BODY//$'\r'/}
+          BODY=${BODY//'%'/'%25'}
+          BODY=${BODY//$'\n'/'%0A'}
+          echo "::error title=Gradle log::$BODY"
           exit 0
 
       - name: Upload APKs
