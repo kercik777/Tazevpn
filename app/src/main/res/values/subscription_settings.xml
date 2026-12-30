@@ -12,7 +12,7 @@
     <string name="sub_settings_notify">Notify about subscription updates</string>
     <string name="sub_settings_notify_summary">Notify when the server list changes after a background update.</string>
     <string name="sub_settings_test_notification">Show URL-test notification</string>
-    <string name="sub_settings_test_notification_summary">Off by default: connection and subscription URL tests still run and save results, but their progress card is hidden. Find this at Settings → Subscriptions → Subscription updates. Android may still show a quiet generic background-task notice.</string>
+    <string name="sub_settings_test_notification_summary">When enabled, show progress notifications for URL tests. When off, tests continue and save results. Find this at Settings → Testing → URL test. Android may require a quiet notice when a test runs without the VPN already connected.</string>
     <string name="sub_settings_request">Subscription request</string>
     <string name="sub_settings_timeout">Subscription request timeout (seconds)</string>
     <string name="sub_settings_timeout_summary">%1$d seconds; applies to connecting and waiting for data</string>

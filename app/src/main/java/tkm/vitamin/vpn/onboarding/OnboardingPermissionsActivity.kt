@@ -167,25 +167,12 @@ class OnboardingPermissionsActivity : ThemedActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        brand.addView(ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher)
-            background = rounded(Color.WHITE, 14)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            contentDescription = getString(R.string.app_name)
-        }, LinearLayout.LayoutParams(dp(36), dp(36)))
-        brand.addView(label(getString(R.string.onboarding_kicker), 11f, Color.WHITE, true).apply {
-            letterSpacing = 0.12f
-            setPadding(dp(11), 0, 0, 0)
-        })
-        top.addView(brand, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        top.addView(View(this), LinearLayout.LayoutParams(0, dp(36), 1f))
         top.addView(label(getString(R.string.onboarding_skip), 13f, Color.WHITE, true).apply {
             setPadding(dp(12), dp(9), dp(12), dp(9))
             background = rounded(ColorUtils.setAlphaComponent(Color.WHITE, 42), 18)
             isClickable = true
+            isFocusable = true
             setOnClickListener { continueToApp() }
         })
         heroContent.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
