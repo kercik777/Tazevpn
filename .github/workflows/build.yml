@@ -314,7 +314,8 @@ jobs:
           ./gradlew --stacktrace testOssReleaseUnitTest \
             --tests "tkm.vitamin.vpn.outbound.config.SelectorChainTest" \
             --tests "tkm.vitamin.vpn.outbound.types.WireGuardConfExportTest" \
-            --tests "tkm.vitamin.vpn.outbound.types.ProtocolLabelTest" 2>&1 | tee -a gradle.log
+            --tests "tkm.vitamin.vpn.outbound.types.ProtocolLabelTest" \
+            --tests "tkm.vitamin.vpn.outbound.types.OlcRtcLinkTest" 2>&1 | tee -a gradle.log
 
       # The workflow log of a run is not readable from outside, so a compile error is echoed as annotations.
       - name: Report build errors

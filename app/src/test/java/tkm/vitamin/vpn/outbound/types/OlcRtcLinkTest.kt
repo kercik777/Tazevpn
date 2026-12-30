@@ -36,4 +36,43 @@ class OlcRtcLinkTest {
         assertTrue(profile.parseFromLink(prefix + "https%3A%2F%2Fmeet.example.org%2Froom" + tail))
         assertEquals(prefix + "https://meet.example.org/room" + tail, profile.exportToLink())
     }
+
+    @Test fun shortTransportNamesAndFpsBatchAliasesNormalize() {
+        val key = "a".repeat(64)
+        val profile = OlcRtc()
+        assertTrue(profile.parseFromLink("olcrtc://jitsi?vp8<fps=25&batch=8>@meet.example.org/room#$key"))
+        val json = profile.exportToJson()
+        assertEquals("vp8channel", json.string("transport"))
+        assertEquals("25", json.obj("options").string("vp8-fps"))
+        assertEquals("8", json.obj("options").string("vp8-batch"))
+        // A value that is not a number is left out, the bridge then keeps its own default.
+        val loose = OlcRtc()
+        assertTrue(loose.parseFromLink("olcrtc://jitsi?vp8<fps=lots>@meet.example.org/room#$key"))
+        assertFalse(loose.exportToJson().obj("options").contains("vp8-fps"))
+        assertEquals("datachannel", OlcRtc().apply { parseFromLink("olcrtc://jitsi?dc@meet.example.org/room#$key") }
+            .exportToJson().string("transport"))
+    }
+
+    @Test fun roomUrlWithItsOwnFragmentKeepsTheKey() {
+        val key = "b".repeat(64)
+        val profile = OlcRtc()
+        assertTrue(profile.parseFromLink("olcrtc://jitsi?datachannel@https://meet.example.org/room#section#$key"))
+        val json = profile.exportToJson()
+        assertEquals("https://meet.example.org/room#section", json.string("room"))
+        assertEquals(key, json.string("key"))
+    }
+
+    @Test fun bitrix24TakesOnlyItsConferenceRooms() {
+        val key = "c".repeat(64)
+        assertTrue(OlcRtc().parseFromLink("olcrtc://bitrix24?dc@mycompany.bitrix24.ru/video/abc12345#$key"))
+        assertFalse(OlcRtc().parseFromLink("olcrtc://bitrix24?dc@example.org/room#$key"))
+        assertFalse(OlcRtc().parseFromLink("olcrtc://bitrix24?vp8channel@mycompany.bitrix24.ru/video/abc12345#$key"))
+    }
+
+    @Test fun tcpOnlyBridgesAreTheDataChannelOfSomeProvidersPlusVp8() {
+        assertFalse(OlcRtc.tcpOnly("jitsi", "vp8channel"))
+        assertTrue(OlcRtc.tcpOnly("jitsi", "datachannel"))
+        assertFalse(OlcRtc.tcpOnly("salutejazz", "datachannel"))
+        assertFalse(OlcRtc.tcpOnly("bitrix24", "datachannel"))
+    }
 }
