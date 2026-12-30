@@ -367,6 +367,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var warpTosAccepted by SettingsRegistry.WARP_TOS_ACCEPTED
     var warpAutoCreateFailed by SettingsRegistry.WARP_AUTO_CREATE_FAILED
     var warpProfileId by SettingsRegistry.WARP_PROFILE_ID
+    var warpProfilesGroupId by SettingsRegistry.WARP_PROFILES_GROUP_ID
     var warpMasqueEp by SettingsRegistry.WARP_MASQUE_EP
     var warpMasquePrivateKey by SettingsRegistry.WARP_MASQUE_PRIVATE_KEY
     var warpMasquePeerPublicKey by SettingsRegistry.WARP_MASQUE_PEER_PUBLIC_KEY

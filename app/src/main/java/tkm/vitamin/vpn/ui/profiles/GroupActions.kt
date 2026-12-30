@@ -22,6 +22,7 @@ import tkm.vitamin.vpn.ktx.snackbar
 import tkm.vitamin.vpn.ui.ConfigurationFragment
 import tkm.vitamin.vpn.ui.MainActivity
 import tkm.vitamin.vpn.ui.warp.WarpProfile
+import tkm.vitamin.vpn.ui.warp.WarpProfiles
 
 /** The desktop's group actions on the current tab (mainwindow_profiles.cpp, mainwindow_setup.cpp). */
 internal object GroupActions {
@@ -65,8 +66,9 @@ internal object GroupActions {
         host.launchIo {
             val skip = DataStore.skipDeleteConfirmation
             // The latency column decides, so the members are read without their data and only the shown ones with it.
+            val warpGroupId = WarpProfiles.groupId()
             val unavailable = SagerDatabase.proxyDao.getWithoutDataByGroup(groupId)
-                .filter { it.isUnavailable() && !WarpProfile.isWarp(it.id) }
+                .filter { it.isUnavailable() && !WarpProfile.isWarp(it.id) && !WarpProfiles.isWarp(it, warpGroupId) }
                 .sortedWith(compareBy<ProxyEntity> { it.userOrder }.thenBy { it.id })
                 .map { it.id }
             val shown = unavailable.take(NAMES_SHOWN)

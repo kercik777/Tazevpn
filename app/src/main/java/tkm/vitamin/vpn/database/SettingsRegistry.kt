@@ -363,6 +363,8 @@ object SettingsRegistry {
      * the sorting and the cleanup filters. 0 = none, the first launch creates it.
      */
     @JvmField val WARP_PROFILE_ID = long("warp_profile_id", 0L) { it >= 0 }
+    /** Stable id of the group that stores independently generated WARP profiles. */
+    @JvmField val WARP_PROFILES_GROUP_ID = long("warp_profiles_group_id", 0L) { it >= 0 }
     @JvmField val WARP_MASQUE_EP = string("warp_masque_ep", "")
     @JvmField val WARP_MASQUE_PRIVATE_KEY = string("warp_masque_private_key", "")
     @JvmField val WARP_MASQUE_PEER_PUBLIC_KEY = string("warp_masque_peer_public_key", "")

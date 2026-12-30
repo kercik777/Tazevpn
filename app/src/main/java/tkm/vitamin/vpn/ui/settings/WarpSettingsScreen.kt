@@ -21,11 +21,15 @@ import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ktx.runOnMainDispatcher
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder
 import tkm.vitamin.vpn.ui.profile.ProfileSettingsActivity
+import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
 import tkm.vitamin.vpn.ui.warp.WarpClient
 import tkm.vitamin.vpn.ui.warp.WarpProfile
 import tkm.vitamin.vpn.ui.warp.WarpGenerate
+import tkm.vitamin.vpn.ui.warp.WarpProfiles
 import tkm.vitamin.vpn.validation.Validation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import tkm.vitamin.vpn.database.GroupRepo
 
@@ -158,6 +162,71 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             invalid = R.string.invalid_duration, valid = SettingValidators::isDurationOrEmpty,
         )
         fallbackDelay.summaryProvider = DefaultSummaryProvider("500ms")
+
+        pref<Preference>(KEY_PROFILE_CREATE).setOnPreferenceClickListener { button ->
+            val modes = arrayOf(WarpClient.TUNNEL_WIREGUARD, WarpClient.MODE_AMNEZIA, WarpClient.TUNNEL_MASQUE)
+            MobileAlertDialogBuilder(requireContext())
+                .setTitle(R.string.warp_profile_create)
+                .setItems(modes.map(WarpClient::modeName).toTypedArray()) { _, which ->
+                    createSeparateProfile(modes[which], button)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
+        }
+        reloadSeparateProfiles()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        reloadSeparateProfiles()
+    }
+
+    private fun reloadSeparateProfiles() {
+        if (!isAdded) return
+        lifecycleScope.launch {
+            val profiles = withContext(Dispatchers.IO) {
+                WarpProfiles.all().map { profile ->
+                    Triple(profile, WarpClient.modeName(WarpProfiles.mode(profile.outbound)), profile.displayAddress())
+                }
+            }
+            if (!isAdded) return@launch
+            val category = pref<PreferenceCategory>(KEY_PROFILES)
+            for (index in category.preferenceCount - 1 downTo 0) {
+                if (category.getPreference(index).key != KEY_PROFILE_CREATE) category.removePreference(category.getPreference(index))
+            }
+            for ((profile, mode, address) in profiles) category.addPreference(Preference(requireContext()).apply {
+                key = "warpProfile${profile.id}"
+                isPersistent = false
+                title = profile.displayName()
+                summary = listOf(mode, address).filter(String::isNotBlank).joinToString(" · ")
+                setIcon(R.drawable.ic_baseline_vpn_key_24)
+                setOnPreferenceClickListener {
+                    startActivity(profile.profileSettingsIntent(requireContext(), false))
+                    true
+                }
+            })
+        }
+    }
+
+    private fun createSeparateProfile(mode: String, button: Preference) {
+        var packets: Result<List<String>>? = null
+        val tunnelType = if (mode == WarpClient.TUNNEL_MASQUE) WarpClient.TUNNEL_MASQUE else WarpClient.TUNNEL_WIREGUARD
+        WarpGenerate.generate(
+            this, requireContext(), button, tunnelType, R.string.warp_profile_create_failed,
+            if (mode == WarpClient.MODE_AMNEZIA) { result -> packets = result } else null,
+        ) { identity ->
+            if (!isAdded || packets?.isFailure == true) return@generate
+            lifecycleScope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    val name = WarpProfiles.nextName(WarpProfiles.all().map { it.displayName() })
+                    WarpProfiles.save(WarpProfiles.outbound(mode, name, identity, packets?.getOrNull().orEmpty()))
+                }
+                if (!isAdded) return@launch
+                reloadSeparateProfiles()
+                toast(R.string.warp_profile_added, saved.displayName())
+            }
+        }
     }
 
     /** The fields of the generated mode (dialog_manage_routes.cpp:480-495), saved at once. */

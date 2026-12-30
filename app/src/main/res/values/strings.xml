@@ -1558,6 +1558,11 @@
     <string name="warp_http3_only">HTTP/3 only</string>
     <string name="warp_registration">Registration</string>
     <string name="warp_generate">Generate WARP config</string>
+    <string name="warp_profiles_title">Separate WARP profiles</string>
+    <string name="warp_profile_create">Create WARP profile</string>
+    <string name="warp_profile_create_summary">Create another Cloudflare WARP profile for chains and routing rules</string>
+    <string name="warp_profile_create_failed">Could not create WARP profile</string>
+    <string name="warp_profile_added">Saved %1$s in the WARP group</string>
     <string name="warp_generate_sum">Gets a new config of the chosen mode from the Cloudflare API</string>
     <string name="generating">Generating…</string>
     <string name="warp_generate_success">Success!</string>

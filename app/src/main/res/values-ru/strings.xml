@@ -229,6 +229,11 @@
 <string name="vpn_permission_denied">Отказано в разрешении на создание службы VPN</string>
 <string name="wake_reset_connections">Сбросить исходящие соединения при выходе из спящего режима</string>
 <string name="warp_generate">Создать конфигурацию</string>
+<string name="warp_profiles_title">Отдельные профили WARP</string>
+<string name="warp_profile_create">Создать профиль WARP</string>
+<string name="warp_profile_create_summary">Зарегистрировать дополнительный профиль Cloudflare WARP для цепочек и правил маршрутизации</string>
+<string name="warp_profile_create_failed">Не удалось создать профиль WARP</string>
+<string name="warp_profile_added">Профиль %1$s сохранён в группе WARP</string>
 <string name="wireguard_local_address">Частный адрес</string>
 <string name="wireguard_psk">Пароль сервера</string>
 <string name="wireguard_public_key">Открытый ключ сервера</string>

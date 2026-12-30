@@ -18,6 +18,7 @@ import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.database.ProxyEntity
 import tkm.vitamin.vpn.database.SagerDatabase
 import tkm.vitamin.vpn.database.SortInput
+import tkm.vitamin.vpn.ui.warp.WarpProfiles
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.ktx.readableMessage
@@ -250,10 +251,11 @@ internal class TestSession(
     private suspend fun autoClearUnavailable(profiles: List<ProxyEntity>) {
         val group = profiles.firstOrNull()?.let { GroupRepo.get(it.groupId) } ?: return
         if (!group.autoClearUnavailable) return
+        val warpGroupId = WarpProfiles.groupId()
         val unavailable = try {
             profiles.map { it.id }.chunked(ProfileManager.CHUNK).flatMap { ids ->
                 SagerDatabase.proxyDao.getWithoutData(ids)
-                    .filter { it.isUnavailable() && !WarpProfile.isWarp(it.id) }
+                    .filter { it.isUnavailable() && !WarpProfile.isWarp(it.id) && !WarpProfiles.isWarp(it, warpGroupId) }
                     .map { it.id }
             }
         } catch (e: SQLException) {
