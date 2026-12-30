@@ -1,8 +1,8 @@
 # Rawline 1.3.1 → Tazevpn: что перенесено и что осталось
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
-(`f8fa9464`, 10 коммитов и 22 файла после тега). Реестр — `.sync/rawline-sync-state.json`
-(72 пункта: 48 перенесено, 15 отклонено, 9 в ожидании).
+(`f8fa9464`, 10 коммитов и 22 файла после тега; новых коммитов в `dev` с тех пор нет). Реестр —
+`.sync/rawline-sync-state.json` (73 пункта: 50 перенесено, 14 отклонено, 9 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -64,6 +64,34 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 
 `MASQUE_PRIMARY_PORTS` пока никем не читается: быстрый проход — часть Warp Finder (U066).
 
+## Перенесено в проходе U071 (ярлыки запуска) и U072 (Android 7)
+
+| Что | Файлы Tazevpn |
+|---|---|
+| Ярлык-переключатель: стоп, если работает выбранный профиль, иначе старт; ярлык, сделанный для профиля, сначала выбирает его (`profile` extra) | `QuickToggleShortcut.kt` |
+| Ярлыки «включить»/«выключить» без открытия приложения | `ui/QuickEnableShortcut.kt`, `ui/QuickDisableShortcut.kt` |
+| Динамические ярлыки в лончере: toggle / enable / disable / скан QR (только при наличии камеры), перевыпуск при смене подписи, переподпись уже закреплённых | `utils/AppShortcuts.kt`, вызов в `ui/MainActivity.kt` |
+| Подпись намерений ключом из AndroidKeyStore: неподписанный вызов спрашивает разрешение, «всегда разрешать» запоминает действие | `utils/ShortcutAuthorization.kt` |
+| Ярлык на конкретный профиль из меню редактора (API 26+), `reportShortcutUsed` | `ui/profile/ProfileSettingsActivity.kt`, `res/menu/profile_config_menu.xml` |
+| Три активити в манифесте: `exported`, `:bg`, `singleTask`, прозрачная тема | `app/src/main/AndroidManifest.xml` |
+| Android 7 (minSdk 24): `PlainBase64` вместо `java.util.Base64`, `Process.running/waitEnd/kill` вместо `waitFor(timeout)`/`destroyForcibly` | `utils/PlainBase64.kt`, `outbound/types/OpenFlux.kt`, `bg/carrier/CarrierProcess.kt` |
+
+Строки (`quick_toggle`, `quick_enable`, `quick_disable`, `create_shortcut`, `shortcut_permission_*`) и иконки
+`ic_qu_shadowsocks_launcher`/`ic_qu_camera_launcher` уже были в дереве — добавлены только манифест и меню.
+
+### Файловая сверка с `dev` ≠ функциональная
+
+`dev` содержит 592 `.kt`, у нас 504: 123 файла отсутствуют по имени. Почти все они либо отклонены (U012–U025, U035:
+VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо уже реализованы своим кодом:
+
+- IP-списки и сканы — `ui/IpListsActivity.kt`, `ui/IpScansActivity.kt`, `scan/DefaultIpLists.kt` (вместо `ui/iplist/*`);
+- длинное нажатие в списке соединений с добавлением правила — `ui/CurrentConnectionsFragment.kt` (вместо
+  `ui/ConnectionActions.kt` + `ui/MobileRowMenu.kt`);
+- нижняя навигация и метка WARP — свой мобильный лэйаут и `ui/warp/WarpProfile.kt` (вместо
+  `ui/MobileNavigationStrip.kt`, `ui/warp/WarpMark.kt`);
+- сезонный снег (`ui/MobileSnow.kt`) не нужен: декор, а не функция;
+- сканирование серверов (`bg/scan/*`, `ui/scan/*`, `scan/*`) — нет `Mobile.scanURLTest` в закреплённом ядре.
+
 ## Осталось (по приоритету)
 
 1. **U057/U070 MASQUE / U048 / U049**: регион рукопожатия (`handshake_region`), Psiphon-библиотека и путь к ней — требуют
@@ -78,6 +106,7 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
    Уже приведены в порядок: `ScopedUrlProbeTest` (убраны тесты снятого дедупликатора device/calls), `VpnAppGuardTest`
    (переписан на `allowedUids`/`enforceable`), `CaptchaAutoScriptsTest` удалён вместе с VK-подсистемой.
 
-Отклонено осознанно (15): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
+Отклонено осознанно (14): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
 окна VK OAuth, деплой серверов (SSH/панель), CSQTT, десктопная часть ядра, переход на `throneproj/*`,
-центр обновлений приложения (включая разметку метаданных релиза из 1.3.2), VMess поверх XHTTP, нативная линейка транспортов.
+центр обновлений приложения (включая разметку метаданных релиза из 1.3.2), VMess поверх XHTTP, нативная линейка транспортов,
+а также UI-мелочи `MobileSnow`/`MobileRowMenu`/`MobileNavigationStrip`/`WarpMark` (U073) — их роль играет наш собственный UI.

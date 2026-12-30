@@ -182,6 +182,7 @@ class MainActivity : ThemedActivity(),
             }
         }
         LauncherIcon.sync(this)
+        runOnDefaultDispatcher { tkm.vitamin.vpn.utils.AppShortcuts.publish(applicationContext) }
         wireGuardExportProfile = savedInstanceState?.getLong("wireGuardExportProfile") ?: 0L
         modeSwitch = MobileModeSwitch(savedInstanceState?.getString("pendingServiceMode"))
         captchaController=MobileCaptchaController(this)

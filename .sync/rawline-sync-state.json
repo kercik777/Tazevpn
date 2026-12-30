@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T20:08:24Z",
-  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070. Отклонено 15 пунктов.",
+  "updated_at": "2026-12-30T21:20:00Z",
+  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений и совместимость с Android 7 (U071–U072). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070. Отклонено 14 пунктов; файловая сверка с dev даёт 123 отсутствующих файла, но почти все они либо отклонены, либо заменены нашими реализациями (IP-списки, меню строк, навигация, обновления).",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -958,28 +958,47 @@
       "note": "1.3.2 добавляет в редактор MASQUE поле handshake_region (пусто = выкл., 24 страны) и пробрасывает регион в WarpClient/WarpSettingsScreen. У нас ни поля в outbound, ни Psiphon-библиотеки нет: ядро не умеет warpRegisterThrough, поэтому перенос ждёт пересборки ядра (как U057/U048/U049)."
     },
     "U071": {
-      "title": "Разметка метаданных релиза: пробелы в маркере обновлений",
-      "repo": "RawlineMobile",
+      "title": "Ярлыки запуска: quick toggle / enable / disable, скан QR и ярлык на профиль",
+      "repo": "Rawline",
       "area": "app",
-      "verdict": "rejected",
+      "verdict": "useful",
       "difficulty": "low",
-      "status": "rejected",
+      "status": "migrated",
       "files": [
-        "app/src/main/java/tkm/vitamin/vpn/update/UpdateReleaseNotes.kt"
+        "app/src/main/java/tkm/vitamin/vpn/QuickToggleShortcut.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/QuickEnableShortcut.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/QuickDisableShortcut.kt",
+        "app/src/main/java/tkm/vitamin/vpn/utils/AppShortcuts.kt",
+        "app/src/main/java/tkm/vitamin/vpn/utils/ShortcutAuthorization.kt",
+        "app/src/main/AndroidManifest.xml",
+        "app/src/main/res/menu/profile_config_menu.xml",
+        "app/src/main/java/tkm/vitamin/vpn/ui/profile/ProfileSettingsActivity.kt"
       ],
-      "note": "1.3.2 делает маркер `<!--rawline-update` терпимым к пробелам (START_REGEX/END_MARKER). У нас центра обновлений нет (отклонён в 1.1.9-проходе вместе с update/), переносить некуда."
+      "note": "Перенесено из dev: QuickToggleShortcut (стоп, если выбранный профиль работает, иначе старт; extra \"profile\" сначала выбирает профиль), QuickEnable/QuickDisable, публикация AppShortcuts.publish в MainActivity (динамические ярлыки: toggle/enable/disable/скан QR, только при наличии камеры), ярлык на профиль через меню редактора (API 26+). Экспортированные активити подписаны HMAC-ключом из AndroidKeyStore (ShortcutAuthorization: неподписанное намерение спрашивает разрешение, «всегда разрешать» запоминает действие), EXTRA переименован в tkm.vitamin.vpn.shortcut_signature. Строки quick_toggle/quick_enable/quick_disable/create_shortcut/shortcut_permission_* и иконки ic_qu_* уже были в дереве."
     },
     "U072": {
-      "title": "sniff_route_only: снять условие «есть endpoints»",
-      "repo": "RawlineMobile",
+      "title": "Совместимость с Android 7 (minSdk 24): java.util.Base64 и Process.waitFor(timeout)/destroyForcibly",
+      "repo": "Rawline",
+      "area": "app",
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/utils/PlainBase64.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/OpenFlux.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/CarrierProcess.kt"
+      ],
+      "note": "Перенесено из utils/OldAndroid.kt: PlainBase64 на kotlin.io.encoding.Base64 (стандартный и URL-алфавит, необязательный padding) и Process.running()/waitEnd()/kill(). OpenFlux больше не зовёт java.util.Base64 (API 26) при экспорте ссылки, CarrierProcess гасит нативный процесс через waitEnd/kill, а не через waitFor(timeout)/destroyForcibly."
+    },
+    "U073": {
+      "title": "MobileSnow, MobileRowMenu, MobileNavigationStrip, WarpMark",
+      "repo": "Rawline",
       "area": "app",
       "verdict": "rejected",
       "difficulty": "low",
       "status": "rejected",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt"
-      ],
-      "note": "1.3.2 перестал отключать TCP-сниффинг при непустых endpoints: причина — qWDTT/relays, которые у нас отклонены, а endpoints у нас только WireGuard/WARP, где прежнее поведение избегает двойного TCP-терминирования. Осознанно оставляем как есть."
+      "files": [],
+      "note": "Сезонный снег и всплывающее меню — части нашего собственного UI: меню строки сервера реализовано в ui/MobileHomeFragment.kt (openProfileMenu) и ui/CurrentConnectionsFragment.kt (долгое нажатие с правилами маршрута), нижняя навигация — своя (MobileTabBar/мобильный лэйаут), метка WARP показывается через WarpProfile.isWarp в строках списка. Отдельные объекты upstream к нам не переносятся: дублировали бы существующее."
     }
   },
   "parity_sweep": {

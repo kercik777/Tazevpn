@@ -374,6 +374,8 @@ abstract class ProfileSettingsActivity<T : Outbound>(
                 && SagerDatabase.groupDao.allGroups().count { !it.isSubscription } > 1 // have other basic group
             ) isVisible = true
         }
+        // A shortcut needs a saved profile: the intent carries its id.
+        menu.findItem(R.id.action_create_shortcut)?.isVisible = android.os.Build.VERSION.SDK_INT >= 26 && DataStore.editingId != 0L
         menu.findItem(R.id.action_edit_raw_json)?.isVisible = supportsRawJson
         return true
     }
@@ -483,6 +485,28 @@ abstract class ProfileSettingsActivity<T : Outbound>(
 
             R.id.action_edit_raw_json -> {
                 activity?.openRawJsonEditor()
+                true
+            }
+
+            R.id.action_create_shortcut -> {
+                val activity = requireActivity() as ProfileSettingsActivity<*>
+                val ent = activity.proxyEntity ?: return false
+                val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(activity, "shortcut-profile-${ent.id}")
+                    .setShortLabel(ent.displayName())
+                    .setLongLabel(ent.displayName())
+                    .setIcon(
+                        androidx.core.graphics.drawable.IconCompat.createWithResource(
+                            activity, R.drawable.ic_qu_shadowsocks_launcher,
+                        ),
+                    )
+                    .setIntent(
+                        android.content.Intent(requireContext(), tkm.vitamin.vpn.QuickToggleShortcut::class.java).apply {
+                            action = android.content.Intent.ACTION_MAIN
+                            putExtra("profile", ent.id)
+                        }.let { tkm.vitamin.vpn.utils.ShortcutAuthorization.sign(activity, it) },
+                    )
+                    .build()
+                androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(activity, shortcut, null)
                 true
             }
 

@@ -10,6 +10,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+import tkm.vitamin.vpn.utils.kill
+import tkm.vitamin.vpn.utils.waitEnd
 
 enum class CarrierKind(val executable: String, val configFlag: String, val minimumApi: Int) {
     OPENFLUX("libopenflux.so", "--rawline-config", 24),
@@ -70,11 +72,12 @@ class CarrierProcess private constructor(private val process: Process, private v
             try { Thread.sleep(20) } catch(_:InterruptedException) { Thread.currentThread().interrupt();break }
         }
         if(!exited) {
+            // waitFor(timeout) and destroyForcibly only exist from Android 8, our minSdk is 24.
             runCatching { process.destroy() }
-            val terminated=runCatching { process.waitFor(1,java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)
+            val terminated=process.waitEnd(1_000)
             if(!terminated) {
-                runCatching { process.destroyForcibly() }
-                runCatching { process.waitFor(1,java.util.concurrent.TimeUnit.SECONDS) }
+                runCatching { process.kill() }
+                process.waitEnd(1_000)
             }
         }
         runCatching { process.inputStream.close() }

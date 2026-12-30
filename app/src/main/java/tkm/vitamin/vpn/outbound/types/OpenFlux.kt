@@ -132,7 +132,7 @@ class OpenFlux:Outbound("openflux"),NativeCarrier {
             val out=java.io.ByteArrayOutputStream()
             val buffer=ByteArray(4096)
             while(!deflater.finished()) out.write(buffer,0,deflater.deflate(buffer))
-            PREFIX+java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray())
+            PREFIX+ tkm.vitamin.vpn.utils.PlainBase64.encodeUrl(out.toByteArray())
         } finally { deflater.end() }
     }
 
