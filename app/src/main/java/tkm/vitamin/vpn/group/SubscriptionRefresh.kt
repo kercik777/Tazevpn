@@ -762,7 +762,7 @@ internal object SubscriptionRefresh {
     }
 
     private fun parse(body: String): ProfileImport.Result =
-        ProfileImport.parse(body, SettingsMapper.xrayVlessPreference(), SettingsMapper.buildContext())
+        ProfileImport.parse(body, SettingsMapper.xrayVlessPreference(), SettingsMapper.buildContext(), DataStore.subSplitBalancers)
 
     /**
      * The stored JSON itself, which is the compact ExportToJson the arrivals are compared with: a server renamed by

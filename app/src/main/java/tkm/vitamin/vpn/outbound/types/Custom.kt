@@ -17,6 +17,8 @@ import tkm.vitamin.vpn.outbound.common.xrayDownloadLeg
 import tkm.vitamin.vpn.outbound.common.xrayFinalmaskHasXdns
 import tkm.vitamin.vpn.outbound.common.xrayLower
 import tkm.vitamin.vpn.outbound.common.xrayNetworks
+import tkm.vitamin.vpn.outbound.config.Tags
+import tkm.vitamin.vpn.outbound.config.XrayBalancers
 import tkm.vitamin.vpn.outbound.json.JsonArray
 import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.outbound.json.JsonNull
@@ -80,6 +82,9 @@ class Custom : Outbound("custom") {
         }
         if (subtype == CUSTOM_XRAY_OUTBOUND) flatten(root)
         else for (item in root.array("outbounds")) if (item is JsonObject) flatten(item)
+        // A full config with balancers: the app's only inbound is the bridge, and least-ping/least-load balancers need
+        // an observatory and a fallback that names a real server.
+        if (subtype != CUSTOM_XRAY_OUTBOUND) XrayBalancers.prepare(root, Tags.XRAY_FULL_CONFIG_IN)
     }
 
     /**
@@ -130,6 +135,16 @@ class Custom : Outbound("custom") {
                 return Hosts.displayAddress(JsonValues.toStringValue(xrayAgreed(peer, "address")), JsonValues.toInt(xrayAgreed(peer, "port")))
             }
         }
+        if (subtype == CUSTOM_XRAY_FULL_CONFIG) {
+            val root = configObject()
+            // One server's address would pass an auto-select off as that server.
+            val servers = XrayBalancers.pool(root).size
+            if (servers > 1) return vtr(R.string.xray_auto_select_servers, servers.toString())
+            val peer = xrayOutboundPeer(xrayFullConfigEgress(root))
+            if (peer.isNotEmpty()) {
+                return Hosts.displayAddress(JsonValues.toStringValue(xrayAgreed(peer, "address")), JsonValues.toInt(xrayAgreed(peer, "port")))
+            }
+        }
         return ""
     }
 
@@ -138,7 +153,11 @@ class Custom : Outbound("custom") {
         CUSTOM_OUTBOUND -> protocolLabel(configObject().string("type"), false) ?: "Custom Outbound"
         CUSTOM_FULL_CONFIG -> protocolLabel(singBoxFullConfigEgress(configObject()).string("type"), false) ?: "Custom Config"
         CUSTOM_XRAY_OUTBOUND -> protocolLabel(configObject().string("protocol"), true) ?: "Custom Xray Outbound"
-        CUSTOM_XRAY_FULL_CONFIG -> protocolLabel(xrayFullConfigEgress(configObject()).string("protocol"), true) ?: "Custom Xray Config"
+        CUSTOM_XRAY_FULL_CONFIG -> configObject().let { root ->
+            protocolLabel(xrayFullConfigEgress(root).string("protocol"), true)
+                // An auto-select over servers of different protocols has no single one to name.
+                ?: if (XrayBalancers.pool(root).size > 1) "Xray" else "Custom Xray Config"
+        }
         else -> subtype
     }
 

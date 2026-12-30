@@ -13,6 +13,7 @@ import tkm.vitamin.vpn.outbound.common.TLS_UNSAFE_FINGERPRINT
 import tkm.vitamin.vpn.outbound.common.stripXrayDialerState
 import tkm.vitamin.vpn.outbound.common.xrayDownloadLeg
 import tkm.vitamin.vpn.outbound.common.xrayNetworks
+import tkm.vitamin.vpn.outbound.config.XrayBalancers
 import tkm.vitamin.vpn.outbound.json.JsonArray
 import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.outbound.json.JsonObject
@@ -76,6 +77,7 @@ object ProfileImport {
         text: String,
         preference: OutboundFactory.XrayVlessPreference = OutboundFactory.DEFAULT_XRAY_VLESS_PREFERENCE,
         ctx: BuildContext = BuildContext.DEFAULT,
+        splitBalancers: Boolean = false,
     ): Result {
         var body = Scan.trim(text)
         if (body.isEmpty()) return Result(emptyList(), emptyList())
@@ -86,7 +88,7 @@ object ProfileImport {
         } else if (Scan.looksLikeUrlSafeBase64(body)) {
             Scan.decodeBase64UrlSafe(body)?.let { body = it }
         }
-        val parser = Parser(preference, ctx)
+        val parser = Parser(preference, ctx, splitBalancers)
         parser.document(body, allowBase64 = false, needParse = true, depth = 0)
         return Result(parser.produced, parser.reports)
     }
@@ -361,7 +363,11 @@ object ProfileImport {
             differs(reality, "mldsa65Verify", s.reality.mldsa65Verify)
     }
 
-    private class Parser(private val preference: OutboundFactory.XrayVlessPreference, private val ctx: BuildContext) {
+    private class Parser(
+        private val preference: OutboundFactory.XrayVlessPreference,
+        private val ctx: BuildContext,
+        private val splitBalancers: Boolean,
+    ) {
         val produced = ArrayList<Outbound>()
         val reports = ArrayList<ParseReport>()
 
@@ -710,12 +716,28 @@ object ProfileImport {
             for ((i, endpoint) in endpoints.withIndex()) handle(endpoint, true, i + 1)
         }
 
+        /** The "Xray balancers in subscriptions" setting: a config with balancers becomes its servers, one profile each. */
+        private fun balancerServers(cfg: JsonObject): Boolean {
+            if (!splitBalancers) return false
+            val servers = XrayBalancers.split(cfg)
+            for ((i, server) in servers.withIndex()) {
+                if (server.whole) {
+                    val custom = Custom.fromXrayFullConfig(server.config) ?: continue
+                    produce(custom)
+                } else {
+                    xrayOutbound(server.config, i + 1)
+                }
+            }
+            return servers.isNotEmpty()
+        }
+
         /** Parser::xray (SubscriptionParser.cpp). */
         private fun xray(doc: Any, type: XraySubType) {
             // Each element is a self-contained config (balancers, dialerProxy chains) that must run verbatim.
             if (type == XraySubType.ConfigJsonArray) {
                 for ((i, c) in (doc as JsonArray).withIndex()) {
                     val cfg = c as? JsonObject ?: continue
+                    if (balancerServers(cfg)) continue
                     val custom = Custom.fromXrayFullConfig(cfg) ?: continue
                     val remarks = cfg.string("remarks")
                     accept(custom, true, ArrayList()) { xrayConfigSource(remarks, i + 1) }

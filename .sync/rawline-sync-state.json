@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T19:43:26Z",
+  "updated_at": "2026-12-30T19:45:27Z",
   "note": "Сверка RawlineMobile 1.3.1. Перенесена UI-полировка 1.3.1 (U053). Открыты: U011, U032, U048, U049, U054-U059. Отклонено 13 пунктов (VK/MAX, MRTT, deploy, CSQTT, десктопная часть ядра, обновления, нативные транспорты).",
   "repositories": {
     "RawlineMobile": {
@@ -750,12 +750,16 @@
       "area": "app",
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
+      "status": "migrated",
       "files": [
-        "outbound/config/XrayBalancers.kt",
-        "outbound/import/ProfileImport.kt"
+        "app/src/main/java/tkm/vitamin/vpn/outbound/config/XrayBalancers.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Custom.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/import/ProfileImport.kt",
+        "app/src/main/java/tkm/vitamin/vpn/database/SettingsRegistry.kt",
+        "app/src/main/java/tkm/vitamin/vpn/database/DataStore.kt",
+        "app/src/main/res/xml/settings_subscriptions.xml"
       ],
-      "note": "1.2.7; у нас balancer-тег разбирается точечно в Custom.kt, отдельного разбора конфигов с balancers нет."
+      "note": "Перенесено: XrayBalancers (selectors/has/prepare/adoptInbounds/split/pool) — least-ping/least-load конфиги получают observatory и реальный fallbackTag, мост приложения встаёт в правила балансировщика; сплит конфига с балансировщиками на отдельные серверы при импорте по настройке sub_split_xray_balancers (по умолчанию выкл.), профиль-автовыбор показывает «Автовыбор · серверов: N» и тип Xray. chain()/hop() не переносились: у нас полный конфиг подключается своим мостом (XrayExplicitRouting), а не как хоп цепочки."
     },
     "U057": {
       "title": "MASQUE: проба HTTP/2 через TCP:443 и регистрация WARP по выбранному региону",

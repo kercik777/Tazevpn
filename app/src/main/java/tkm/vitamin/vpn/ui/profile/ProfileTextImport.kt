@@ -4,6 +4,7 @@ import tkm.vitamin.vpn.database.SettingsMapper
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.outbound.Outbound
 import tkm.vitamin.vpn.outbound.`import`.ProfileImport
+import tkm.vitamin.vpn.database.DataStore
 
 /**
  * The UI's entry to the profile text parser (WP-S `ProfileImport`): clipboard text, QR payloads and file contents
@@ -13,7 +14,7 @@ object ProfileTextImport {
 
     /** Every outbound found in [text] that passed the import checks; the parse report (refused items, warnings) goes to the log. */
     fun parse(text: String): List<Outbound> {
-        val result = ProfileImport.parse(text, SettingsMapper.xrayVlessPreference(), SettingsMapper.buildContext())
+        val result = ProfileImport.parse(text, SettingsMapper.xrayVlessPreference(), SettingsMapper.buildContext(), DataStore.subSplitBalancers)
         for (message in result.messages) Logs.w(message)
         return result.outbounds
     }

@@ -2833,6 +2833,9 @@
     <string name="service_check">Проверка сервисов</string>
     <string name="service_check_results">Результаты проверки сервисов</string>
     <string name="service_check_confirm">Будет проверено профилей: %d. Каждый отправит около 20 запросов к проверяемым сервисам. Продолжить?</string>
+    <string name="sub_split_balancers">Разделять конфиги с балансировщиками</string>
+    <string name="sub_split_balancers_sum">Конфиг Xray с балансировщиками из подписки превращается в отдельные профили: каждый сервер можно пинговать и ставить в цепочку.</string>
+    <string name="xray_auto_select_servers">Автовыбор · серверов: %1$s</string>
     <string name="service_check_services_unknown">Не удалось загрузить список сервисов</string>
     <string name="service_check_too_many">Проверка сервисов охватывает не более %d профилей за раз. Выберите меньше профилей.</string>
     <string name="service_check_summary_results">результаты в меню каждого профиля</string>

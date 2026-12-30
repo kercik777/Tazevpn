@@ -331,6 +331,8 @@ object SettingsRegistry {
     @JvmField val SUB_UPDATE_ON_OPEN = bool("sub_update_on_open", false)
     @JvmField val SUB_PING_ON_OPEN = bool("sub_ping_on_open", false)
     @JvmField val SUB_CONNECT_ON_OPEN = bool("sub_connect_on_open", false)
+    /** A subscription config with Xray balancers becomes its servers, one profile each. */
+    @JvmField val SUB_SPLIT_BALANCERS = bool("sub_split_xray_balancers", false)
     @JvmField val SUB_CONNECT_TARGET = oneOf("sub_connect_target", "last", listOf("last", "selected"))
     @JvmField val SUB_NOTIFY_UPDATE = bool("sub_notify_update", false)
     /** `key=value` pairs separated by commas. */
