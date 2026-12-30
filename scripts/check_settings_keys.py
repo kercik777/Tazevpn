@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-src = root / 'app/src/main/java/io/nekohasekai/sagernet'
+src = root / 'app/src/main/java/tkm/vitamin/vpn'
 layouts = root / 'app/src/main/res/xml'
 
 # Registry entries and object constants by name; a file's own constants win over same-named ones elsewhere.
