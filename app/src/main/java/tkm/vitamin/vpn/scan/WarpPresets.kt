@@ -38,9 +38,13 @@ object WarpPresets {
         "2606:4700:104::2",
     )
 
+    /** The ports a scan tries first, in order. */
+    @JvmField
+    val MASQUE_PRIMARY_PORTS: List<Int> = listOf(443, 500, 1701, 4500)
+
     /** HTTP/3 over UDP and HTTP/2 over TCP alike. */
     @JvmField
-    val MASQUE_PORTS: List<Int> = listOf(443, 500, 1701, 4500, 4443, 8443, 8095)
+    val MASQUE_PORTS: List<Int> = listOf(443, 2408, 500, 1701, 4500, 4443, 8443, 8095)
 
     /** Rawline's built-in AmneziaWG junk for WARP: Jc, Jmin and Jmax. */
     const val JUNK_COUNT = 4

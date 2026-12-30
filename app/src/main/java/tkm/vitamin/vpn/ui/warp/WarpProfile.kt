@@ -162,8 +162,8 @@ object WarpProfile {
         }
         masque.address = DataStore.warpMasqueIfcAddrs.toMutableList()
         masque.mtu = 1280
-        // Same as WarpHop: usque's name, never the service's own one DPI filters by.
-        masque.tls.server_name = DataStore.warpMasqueSni.ifEmpty { WarpHop.DEFAULT_MASQUE_SNI }
+        // Same as WarpHop: no SNI unless the user names one.
+        if (DataStore.warpMasqueSni.isNotEmpty()) masque.tls.server_name = DataStore.warpMasqueSni
         // Same as WarpHop: the handshake is Chrome's, the one usque presents to the same edge.
         masque.tls.utls.enabled = true
         masque.tls.utls.fingerPrint = "chrome"

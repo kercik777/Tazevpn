@@ -240,8 +240,11 @@ class ProfileItemMenu(private val host: ConfigurationFragment) {
         if (host.select) return
         val popup = PopupMenu(anchor.context, anchor)
         popup.menuInflater.inflate(R.menu.profile_share_menu, popup.menu)
-        popup.menu.findItem(R.id.action_wireguard_export).isVisible =
-            (profile.outbound as? tkm.vitamin.vpn.outbound.types.WireGuard)?.exportWireGuardConf() != null
+        val wgOutbound = profile.outbound as? tkm.vitamin.vpn.outbound.types.WireGuard
+        val wgItem = popup.menu.findItem(R.id.action_wireguard_export)
+        wgItem.isVisible = wgOutbound?.exportWireGuardConf() != null
+        // An AmneziaWG profile carries masking the plain name does not promise; say what the file is.
+        if (wgOutbound?.enable_amnezia == true) wgItem.title = anchor.context.getString(R.string.wireguard_export_amnezia)
         // a chain has no link of its own, only the config it starts (bf89f273)
         if (profile.isChain()) {
             popup.menu.removeItem(R.id.action_group_qr)
@@ -259,7 +262,7 @@ class ProfileItemMenu(private val host: ConfigurationFragment) {
                     R.id.action_universal_clipboard -> copy(profile.exportJsonLink())
                     R.id.action_config_export_clipboard -> exportConfiguration(profile, toFile = false)
                     R.id.action_config_export_file -> exportConfiguration(profile, toFile = true)
-                    R.id.action_wireguard_export -> (host.requireActivity() as tkm.vitamin.vpn.ui.MainActivity).exportWireGuard(profile.id)
+                    R.id.action_wireguard_export -> (host.requireActivity() as tkm.vitamin.vpn.ui.MainActivity).exportWireGuard(profile.id, wgOutbound?.enable_amnezia == true)
                     else -> return@setOnMenuItemClickListener false
                 }
             } catch (e: Exception) {
