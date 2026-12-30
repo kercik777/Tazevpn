@@ -3228,4 +3228,5 @@
     <string name="kill_switch_summary">In VPN mode, block all traffic outside Rawline, even with no profile on</string>
     <string name="kill_switch_summary_root">In TUN and Root mode, block all traffic outside Rawline, even with no profile on</string>
 
+    <string name="iplist_import_skipped">Skipped %1$d line(s) without an address (for example: %2$s)</string>
 </resources>

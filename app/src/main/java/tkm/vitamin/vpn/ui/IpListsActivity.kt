@@ -155,6 +155,14 @@ class IpListsActivity : ThemedActivity() {
                     entries.error = getString(R.string.iplist_error_no_addresses)
                     return@setOnClickListener
                 }
+                // What the parser dropped is said once, before the list is saved: a typo must not vanish silently.
+                if (parsed != null && parsed.rejected > 0) {
+                    Toast.makeText(
+                        this@IpListsActivity,
+                        getString(R.string.iplist_import_skipped, parsed.rejected, parsed.samples.joinToString(", ")),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
                 dialog.dismiss()
                 saveList(existing, listName, url, automatic.isChecked, parsed?.entries.orEmpty())
             }
