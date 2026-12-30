@@ -1,0 +1,873 @@
+package tkm.vitamin.vpn.group
+
+import android.os.SystemClock
+import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.bg.BaseService
+import tkm.vitamin.vpn.bg.XrayGeoAssets
+import tkm.vitamin.vpn.database.DataStore
+import tkm.vitamin.vpn.database.ServerSortRule
+import tkm.vitamin.vpn.ktx.readableMessage
+import tkm.vitamin.vpn.outbound.types.Custom
+import tkm.vitamin.vpn.outbound.types.OlcRtc
+import tkm.vitamin.vpn.route.ProviderGeoAssets
+import tkm.vitamin.vpn.route.ProviderRouteProfiles
+import tkm.vitamin.vpn.route.ProviderRouting
+import tkm.vitamin.vpn.database.GroupRepo
+import tkm.vitamin.vpn.database.GroupSort
+import tkm.vitamin.vpn.database.ProfileManager
+import tkm.vitamin.vpn.database.ProxyEntity
+import tkm.vitamin.vpn.database.ProxyGroup
+import tkm.vitamin.vpn.database.SagerDatabase
+import tkm.vitamin.vpn.database.SettingsMapper
+import tkm.vitamin.vpn.database.SubUserInfo
+import tkm.vitamin.vpn.database.SubscriptionOptions
+import tkm.vitamin.vpn.ktx.Logs
+import tkm.vitamin.vpn.ktx.app
+import tkm.vitamin.vpn.ktx.runOnDefaultDispatcher
+import tkm.vitamin.vpn.outbound.Outbound
+import tkm.vitamin.vpn.outbound.`import`.ImportReport
+import tkm.vitamin.vpn.outbound.`import`.ProfileImport
+import tkm.vitamin.vpn.outbound.json.JsonInput
+import tkm.vitamin.vpn.outbound.json.JsonObject
+import tkm.vitamin.vpn.validation.vplural
+import tkm.vitamin.vpn.validation.vtr
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import tkm.vitamin.vpn.ui.warp.WarpProfile
+
+/** GroupUpdater::refresh, importDocuments and afterUrlTest (GroupUpdater.cpp:465-683) over the Room data layer. */
+internal object SubscriptionRefresh {
+
+    const val AUTOSELECTOR = "autoselector"
+
+    /** kInsertChunk (GroupUpdater.cpp:23). */
+    private const val INSERT_CHUNK = 500
+
+    /** Links of the app's list fetched side by side; the merge below still follows the list order. */
+    private const val LINK_FETCH_CONCURRENCY = 4
+
+    /** How long a replaced running profile waits for the service to finish stopping. */
+    private const val RECONNECT_WAIT_MS = 15_000L
+
+    private val BOM = Char(0xFEFF)
+
+    /** [reported]: the import box went out, so the caller's own count line is skipped (MwArg::Quiet). */
+    class ImportResult(@JvmField val gid: Long, @JvmField val count: Int, @JvmField val reported: Boolean = false)
+
+    /**
+     * GroupUpdater::Surface: where an update's problems go: the log only (automatic), the diff popup (manual
+     * refresh), or a report box (a new subscription's first update).
+     */
+    enum class Surface { Log, Diff, Report }
+
+    private fun str(id: Int, vararg args: Any): String = app.getString(id, *args)
+
+    /** reportTitle (GroupUpdater.cpp). */
+    private fun reportTitle(surface: Surface, groupName: String): String =
+        if (surface == Surface.Report) vtr(R.string.validation_import_title_new, groupName) else vtr(R.string.validation_import_title_update, groupName)
+
+    /** logImportReport (GroupUpdater.cpp). */
+    private fun logImportReport(report: ImportReport) = Logs.w(report.text())
+
+    /**
+     * refresh and applyRefresh (GroupUpdater.cpp); [notifyErrors]: fetch failures also go to the callbacks. The parse
+     * report goes to the log, and with [Surface.Diff] / [Surface.Report] to a popup.
+     */
+    suspend fun refresh(gid: Long, surface: Surface, notifyErrors: Boolean) {
+        val group = GroupRepo.get(gid) ?: return
+        if (group.archive) return
+        // The servers are named by their position, so a kept sort by name has nothing to sort (before anything queues a resort).
+        SubscriptionRenamer.stopNameSort(gid)
+        val options = group.subOptions
+        val url = group.url.trim()
+        // The links the subscription is made of are the provider's list: a manual update asks for it again, and may
+        // put a Yandex challenge to the user on the way. An automatic one does not wait for the list at all.
+        if (surface == Surface.Diff && SubscriptionLinks.isBuiltIn(url)) {
+            SubscriptionLinks.refresh(force = true, interactive = true)
+        }
+
+        val builtIn = SubscriptionLinks.isBuiltIn(url)
+        // One subscription, many links, and one of them can be down on its own: a host that does not resolve while
+        // another VPN holds the DNS (the log of a user), a panel that is being restarted. The update of the whole
+        // subscription is not worth losing over the first link of the list.
+        //
+        // The link the group is known by is asked for at the same time as the others, not before them: a hostile
+        // network gives every link its own wait, and one round of waits instead of two is the difference between a
+        // quarter of a minute and half of it (a user's log: forty-one seconds for four links asked in turn).
+        var fetched: Fetched? = null
+        var merged: MergedSources? = null
+        if (!builtIn) {
+            fetched = fetchAndParse(group, url, surface, notifyErrors)
+        } else {
+            val own = CompletableDeferred<OwnAnswer>()
+            coroutineScope {
+                val ownTask = async(Dispatchers.IO) {
+                    var answer: Fetched? = null
+                    try {
+                        // The built-in subscription has fallback sources. Do not report the primary source's failure
+                        // yet: a later source may successfully supply the whole subscription in this same refresh.
+                        answer = fetchAndParse(group, url, Surface.Log, notifyErrors = false)
+                        answer
+                    } finally {
+                        // The merge waits for this and nothing else of the link: it is finished by now either way.
+                        own.complete(OwnAnswer(answer?.result?.outbounds.orEmpty(), answer != null))
+                    }
+                }
+                val mergeTask = async(Dispatchers.IO) { mergedServers(group, url, own) }
+                fetched = ownTask.await()
+                merged = mergeTask.await()
+            }
+            if (fetched == null) {
+                // The link the group is known by is dead, and the others have answered by now: their first answer
+                // stands in for it, so the update costs one extra request and not one per link in turn.
+                val stand = merged?.answered?.firstOrNull()
+                if (stand != null) {
+                    fetched = fetchAndParse(group, stand, Surface.Log, notifyErrors = false, alternate = true)
+                    if (fetched != null) {
+                        Logs.w("${group.name}: ${SubscriptionLinks.labelOf(url)} did not answer, the update continues on ${SubscriptionLinks.labelOf(stand)}")
+                    }
+                }
+                if (fetched == null) {
+                    // Only report the built-in subscription as failed after every possible stand-in was tried.
+                    val failure = str(R.string.subs_builtin_sources_failed)
+                    val details = listOf(failure, merged?.summary.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
+                    if (surface == Surface.Report || surface == Surface.Diff) {
+                        SubscriptionQueue.report(gid, reportTitle(surface, group.name), details, true)
+                    } else if (notifyErrors) {
+                        SubscriptionQueue.error(gid, details)
+                    }
+                }
+            }
+        }
+        // A local val: the variable above is written inside the block and cannot be read as non-null by the compiler.
+        val current = fetched ?: return
+        val (info, result, routing, commands, apps) = current
+        val parsed = merged?.servers ?: result.outbounds
+        // Name and exit-country filters are applied before reconciliation, so a previously refused server is not re-imported.
+        val named = if (options.ignoreNameFilters) parsed else SubscriptionNameFilter.apply(parsed, options, group.name)
+        val countryRules = CountryRules.parse(options.countryFilter)
+        val verdicts = if (countryRules.active) SubscriptionCountryVerdicts.load(gid) else HashMap()
+        val servers = if (!countryRules.active) named else {
+            val arrived = HashSet<String>()
+            val admitted = named.filter { outbound ->
+                val key = SubscriptionReconcile.contentKey(outbound.exportToJson().toCompact())
+                arrived.add(key)
+                countryRules.accepts(verdicts[key])
+            }
+            verdicts.keys.retainAll(arrived)
+            SubscriptionCountryVerdicts.save(gid, verdicts)
+            admitted
+        }
+        if (servers.isEmpty()) {
+            if (info.valid) saveMetadata(group, info)
+            val message = if (named.isEmpty() || !countryRules.active) str(R.string.subs_filtered_all_aborted, parsed.size)
+                else str(R.string.subs_country_filtered_all_aborted, named.size)
+            Logs.w("${group.name}: $message")
+            if (notifyErrors) SubscriptionQueue.error(gid, message)
+            return
+        }
+
+        val metadata = saveMetadata(group, info)
+        // Happ / Incy: the routing the subscription ships, kept for the group until the provider changes it.
+        ProviderRouteStore.apply(gid, commands, servers.all { it.isXrayFullConfig() })
+        ProviderRouteStore.applyApps(gid, apps)
+        val fullConfigs = servers.filterIsInstance<Custom>().filter { it.isXrayFullConfig() }.map { it.config }
+        if (fullConfigs.isNotEmpty()) {
+            val provider = GroupRepo.get(gid)?.subOptions
+            if (provider != null && provider.routingProvider.isNotBlank() && ProviderRouting.IMPORT_ALLOWED) {
+                val document = ProviderRouteProfiles.sourceDocument(provider.providerRouting, provider.providerRoutingProfiles)
+                runCatching { ProviderGeoAssets.prepare(gid, document) }.onFailure { SubscriptionQueue.error(gid, it.readableMessage) }
+            } else {
+                val failures = XrayGeoAssets.ensure(XrayGeoAssets.needed(fullConfigs))
+                if (failures.isNotEmpty()) SubscriptionQueue.error(gid, failures.values.joinToString("\n"))
+            }
+        }
+        // An unnamed subscription takes the provider's title, or the link's host; a name the user typed stays.
+        GroupRepo.get(gid)?.takeIf { latest ->
+            val host = runCatching { java.net.URI(latest.url.trim()).host }.getOrNull().orEmpty()
+            latest.name.isBlank() || (info.title.isNotBlank() && (latest.name == host || latest.name == latest.url.trim()))
+        }?.let { latest ->
+            latest.name = info.title.ifBlank { runCatching { java.net.URI(latest.url.trim()).host }.getOrNull().orEmpty() }
+            if (latest.name.isNotBlank()) SagerDatabase.groupDao.update(latest)
+        }
+        // Taken before anything is deleted: an olcRTC node keeps its device across the update.
+        val previousOutbounds = ProfileManager.members(gid).associate { it.id to it.outbound }
+
+        // Deleted for good, for the route rules that named them.
+        val removed = ArrayList<Long>()
+        // Ids a running auto selector can no longer trust: deleted, or same id with new settings.
+        val disturbed = ArrayList<Long>()
+        val snapshot = loadSnapshot(gid, options, disturbed, removed) ?: return
+        val sticky = snapshot.sticky
+        val stickyIds = snapshot.stickyIds
+        val old = snapshot.old
+        val working = snapshot.working
+        val cleared = snapshot.cleared
+        var stoppedRunning = snapshot.stopped
+        var dbFailed = false
+        val index = ContentIndex(old)
+        val sink = ImportSink(gid, if (cleared) null else index, reloadEachBatch = false)
+
+        Logs.i(">>>>>>>> " + str(R.string.subs_processing))
+        for (outbound in servers) sink.add(outbound)
+        sink.finish(old)
+        Logs.i(">>>>>>>> " + str(R.string.subs_process_complete))
+        val report = result.report()
+        report.setImported(sink.stored())
+
+        var changeText: String
+        if (cleared) {
+            // Names are the provider's: the list of a cleared group says how many, never which.
+            changeText = "[+] ${sink.entries.size} profiles\n"
+        } else {
+            val plan = SubscriptionReconcile.reconcile(old, sink.entries, index)
+            disturbed.addAll(plan.updates)
+            // An updated row keeps the device its transport registered with.
+            for (id in plan.updates) {
+                val previous = previousOutbounds[id] ?: continue
+                val entity = ProfileManager.getProfile(id) ?: continue
+                val incoming = entity.outbound
+                if (incoming is OlcRtc && previous is OlcRtc) incoming.deviceId = previous.deviceId else continue
+                SagerDatabase.proxyDao.updateOutbound(id, entity.type, entity.name, incoming.exportToJson().toCompact())
+            }
+
+            val stale = ArrayList<Long>()
+            val keptWorking = ArrayList<Long>()
+            // A working server is kept only while the provider sends nothing in its place: one of the same type and
+            // name in this refresh replaces it, or a provider that rotates its servers would pile up copies.
+            val arrivedNames = sink.entries.mapTo(HashSet()) { it.display }
+            val oldNames = old.associate { it.id to it.display }
+            for (id in plan.stale) (if (id in working && oldNames[id] !in arrivedNames) keptWorking else stale).add(id)
+
+            val previousOrder = ProfileManager.memberIds(gid)
+            val order = ArrayList(plan.order)
+            for ((position, id) in sticky) order.add(minOf(position, order.size), id)
+
+            val outcome = ProfileManager.batchDeleteProfiles(stale)
+            if (!outcome.ok) {
+                dbError(gid)
+                dbFailed = true
+            }
+            disturbed.addAll(outcome.deleted)
+            removed.addAll(outcome.deleted)
+            outcome.stopped?.let { stoppedRunning = it }
+
+            // Survivors of the deletion (the running profile, working ones) return to their previous position.
+            val ordered = order.toHashSet()
+            val previousPosition = HashMap<Long, Int>(previousOrder.size * 2)
+            previousOrder.forEachIndexed { position, id -> previousPosition.putIfAbsent(id, position) }
+            fun restore(id: Long): Boolean {
+                if (!ordered.add(id)) return false
+                order.add(minOf(previousPosition[id] ?: order.size, order.size), id)
+                return true
+            }
+            val keptIds = outcome.kept.filter(::restore)
+            val workingIds = keptWorking.filter(::restore)
+            ProfileManager.setOrder(gid, order)
+
+            var deletedNames: List<String> = plan.deleted
+            if (keptWorking.isNotEmpty()) {
+                val doomed = stale.toHashSet()
+                deletedNames = old.filter { it.id in doomed }.map { it.display }
+            }
+
+            // Counts only: the servers' own names are the provider's business and never go on the screen,
+            // not in this summary and not in the log line that repeats it.
+            changeText = "\n" + str(R.string.subs_change_counts, plan.added.size, plan.updates.size, deletedNames.size)
+            if (keptIds.isNotEmpty()) changeText += "\n" + str(R.string.subs_kept_count, keptIds.size)
+            if (workingIds.isNotEmpty()) changeText += "\n" + str(R.string.subs_working_kept_count, workingIds.size)
+            if (plan.added.isEmpty() && plan.updates.isEmpty() && deletedNames.isEmpty() && keptWorking.isEmpty()) {
+                changeText = str(R.string.subs_nothing)
+            }
+        }
+
+        val filteredOut = parsed.size - servers.size
+        if (filteredOut > 0) changeText += "\n" + str(R.string.subs_filtered_out, filteredOut) + "\n"
+        val filtered = SubscriptionFilters.removeFlagged(gid, options) {
+            ProfileManager.members(gid).filter { it.id !in stickyIds }
+        }
+        changeText += filtered.report
+        disturbed.addAll(filtered.deleted)
+        removed.addAll(filtered.deleted)
+        filtered.stopped?.let { stoppedRunning = it }
+        if (!filtered.ok) dbFailed = true
+
+        SubscriptionRouteRebind.rebind(gid, removed, snapshot.routeNames)
+        // The subscription's own order replaced the group's above.
+        if (disturbed.isNotEmpty() || ProfileManager.memberIds(gid) != snapshot.membersBefore) GroupSort.resortLater(gid)
+        // Vitamin 1, 2, 3...: the servers are named by their position before the lists hear that the group changed.
+        SubscriptionRenamer.rename(gid)
+        // The import's batches reload nothing by themselves: the list hears once here, with the names already masked.
+        GroupRepo.postReload(gid)
+        // The WARP server keeps its place right after the auto selectors, whatever the update moved around it.
+        WarpProfile.pin(gid)
+        // Stamped only once the update went through, so an interrupted one is retried instead of counting as fresh.
+        if (!urlChanged(gid, url)) {
+            SagerDatabase.groupDao.setSubscriptionInfo(gid, System.currentTimeMillis() / 1000, metadata)
+            GroupRepo.postUpdate(gid)
+        }
+
+        SagerDatabase.proxyDao.clearGroupTestResults(group.id)
+        Logs.i("<<<<<<<< " + str(R.string.subs_change_of_log, group.name) + "\n" + changeText)
+        if (report.hasProblems()) logImportReport(report)
+        // Import problems stay in the log (logImportReport above): they describe servers of a provider, and a
+        // dialog about them is not the user's business. Only the change summary is ever shown.
+        val diffPopup = surface == Surface.Diff && DataStore.subShowChangePopup
+        // Which of the links answered rides under the change summary: the screen says the same as the log, so a
+        // silent source is seen at once instead of being guessed from the server count.
+        val sources = merged?.summary.orEmpty()
+        val diffBody = changeText.trim().ifEmpty { str(R.string.subs_nothing) } + if (sources.isEmpty()) "" else "\n\n" + sources
+        SubscriptionQueue.report(gid, str(R.string.subs_change_of, group.name), diffBody, diffPopup)
+        stoppedRunning?.let { reconnectSuccessor(gid, it) }
+        SubscriptionQueue.groupChanged(gid, disturbed)
+        // GroupUpdater.cpp:996: only after an update that went through.
+        if (routing.isNotEmpty() && !dbFailed) SubscriptionRoute.importRoute(gid, routing)
+
+        if (!notifyErrors && DataStore.subNotifyUpdate && changeText.trim() != str(R.string.subs_nothing)) {
+            SubscriptionNotifications.updated(group)
+        }
+        if (countryRules.active) {
+            val untested = ProfileManager.members(gid).filter { profile ->
+                profile.type != AUTOSELECTOR && !WarpProfile.isWarp(profile.id) &&
+                    SubscriptionReconcile.contentKey(profile.outboundJson) !in verdicts
+            }.map { it.id }
+            if (untested.isNotEmpty()) {
+                Logs.i(str(R.string.subs_country_testing, untested.size, group.name))
+                SubscriptionQueue.requestCountryTest(gid, untested)
+                return
+            }
+            afterCountryTest(gid)
+            return
+        }
+        // The auto selectors are not servers to test; the WARP server is.
+        if (options.urlTest) SubscriptionQueue.requestUrlTest(
+            gid, ProfileManager.memberIds(gid).filter { it !in stickyIds || WarpProfile.isWarp(it) },
+        )
+    }
+
+    /** What the link the group is known by answered, read while the other links of the list are being asked. */
+    private class OwnAnswer(
+        @JvmField val servers: List<Outbound>,
+        @JvmField val answered: Boolean,
+    )
+
+    /** Servers of a built-in subscription's links and one line about them: who answered, and how many came in twice. */
+    private class MergedSources(
+        @JvmField val servers: List<Outbound>,
+        /** Empty when the subscription is a single link. */
+        @JvmField val summary: String,
+        /** The links that answered, in the list's order: the first of them can stand in for a dead own link. */
+        @JvmField val answered: List<String> = emptyList(),
+    )
+
+    /**
+     * What one link of the subscription answered; [servers] is null and [error] tells why when it did not. [label] is
+     * the link's own id from the provider's list ("sub-1"), never the address: the logs and the change sheet name a
+     * link the way the provider's document does.
+     */
+    private class LinkAnswer(
+        @JvmField val link: String,
+        @JvmField val label: String,
+        @JvmField val servers: List<Outbound>?,
+        @JvmField val error: String?,
+    )
+
+    /**
+     * The servers of the links the app's subscription is made of, with the link the group is known by leading and
+     * every server the same in two links taken once. A link that cannot be reached logs why and adds nothing: the ones
+     * that answered are what the screen shows until the next update.
+     */
+    private suspend fun mergedServers(
+        group: ProxyGroup,
+        own: String,
+        ownAnswer: Deferred<OwnAnswer>,
+    ): MergedSources {
+        val links = SubscriptionLinks.current()
+            .filter { it.isNotEmpty() && it != own }
+        if (links.isEmpty()) {
+            val answer = ownAnswer.await()
+            return MergedSources(answer.servers, "")
+        }
+        // The links are fetched side by side: with a long list the round trips alone made the update look frozen.
+        // The merge runs in the list's order afterwards, so the numbering does not depend on which answer came first.
+        val gate = Semaphore(LINK_FETCH_CONCURRENCY)
+        val answered = coroutineScope {
+            links.map { link ->
+                async(Dispatchers.IO) {
+                    gate.withPermit {
+                        // The link is named after its host: four requests of one subscription are told apart in the
+                        // log, and the user can see which of his sources answered.
+                        val name = "${group.name} (${SubscriptionLinks.labelOf(link)})"
+                        val fetched = runCatching {
+                            SubscriptionFetch.fetch(link, name, RequestIdentity.resolve(group))
+                        }.getOrElse { return@withPermit LinkAnswer(link, SubscriptionLinks.labelOf(link), null, it.readableMessage) }
+                        if (fetched.error != null) {
+                            Logs.w("${group.name}: " + str(R.string.subs_request_error, name, fetched.error))
+                            return@withPermit LinkAnswer(link, SubscriptionLinks.labelOf(link), null, fetched.error)
+                        }
+                        val servers = runCatching {
+                            val payload = ProviderRouting.subscription(
+                                fetched.body, fetched.routing,
+                                group.subOptions.routingProvider.ifBlank { "Happ" },
+                                group.subOptions.providerIgnoreImport || !ProviderRouting.IMPORT_ALLOWED,
+                            )
+                            parse(payload.body).outbounds
+                        }.getOrElse {
+                            Logs.w("${group.name}: a link of the subscription could not be read", it)
+                            return@withPermit LinkAnswer(link, SubscriptionLinks.labelOf(link), null, it.readableMessage)
+                        }
+                        LinkAnswer(link, SubscriptionLinks.labelOf(link), servers, null)
+                    }
+                }
+            }.awaitAll()
+        }
+        // The server list of the link the group is known by leads, and it has answered by now.
+        val known = ownAnswer.await()
+        val seen = HashSet<String>(known.servers.size * 2)
+        val merged = ArrayList<Outbound>(known.servers.size * 2)
+        fun take(outbound: Outbound): Boolean {
+            val key = runCatching { outbound.exportToJson().toCompact() }.getOrNull()
+                ?: outbound.displayTypeAndName()
+            if (!seen.add(key)) return false
+            merged.add(outbound)
+            return true
+        }
+        known.servers.forEach(::take)
+        var repeats = 0
+        for (answer in answered) {
+            for (outbound in answer.servers.orEmpty()) if (!take(outbound)) repeats++
+        }
+        val total = links.size + 1
+        val failures = answered.filter { it.servers == null }
+        val answeredCount = total - failures.size - if (known.answered) 0 else 1
+        val text = StringBuilder()
+        text.append(str(R.string.subs_sources_summary, total, answeredCount, merged.size, repeats))
+        for (answer in answered) {
+            val line = if (answer.servers != null) {
+                str(R.string.subs_source_answered, answer.label, answer.servers.size)
+            } else {
+                str(R.string.subs_source_failed, answer.label, SubscriptionLinks.redact(answer.error.orEmpty()))
+            }
+            Logs.i("${group.name}: $line")
+            text.append('\n').append(line)
+        }
+        return MergedSources(merged, text.toString(), answered.filter { it.servers != null }.map { it.link })
+    }
+
+    /**
+     * The answer's subscription info, parse result and routing profile value ([SubscriptionRoute.valueOf], "" unless
+     * the group imports it), null when the update stops here (already reported). The body dies with this frame
+     * instead of living through the whole refresh.
+     */
+    private data class Fetched(
+        val info: SubUserInfo,
+        val result: ProfileImport.Result,
+        val routing: String,
+        val commands: List<ProviderRouting.Command>,
+        val apps: String,
+    )
+
+    private suspend fun fetchAndParse(
+        group: ProxyGroup,
+        url: String,
+        surface: Surface,
+        notifyErrors: Boolean,
+        alternate: Boolean = false,
+    ): Fetched? {
+        val gid = group.id
+        // The own link is the first of the list, and it is logged with its id like the others: "Подписка (sub-1)".
+        val ownName = if (SubscriptionLinks.isBuiltIn(url)) "${group.name} (${SubscriptionLinks.labelOf(url)})" else group.name
+        val fetched = SubscriptionFetch.fetch(url, ownName, RequestIdentity.resolve(group))
+        if (fetched.error != null) {
+            if (surface == Surface.Report) {
+                // The group is stored before the download: a failed one is fixed through its own TLS, HTTP and User Agent settings.
+                val report = ImportReport()
+                report.addFatal(vtr(R.string.validation_import_fetch_failed, fetched.error))
+                report.addFatal(vtr(R.string.validation_import_first_download_failed, group.name))
+                SubscriptionQueue.report(gid, reportTitle(surface, group.name), report.summary(), true)
+            } else if (notifyErrors) {
+                SubscriptionQueue.error(gid, fetched.error)
+            }
+            return null
+        }
+        val current = GroupRepo.get(gid) ?: return null
+        // A link the group is not stored under: allowed only as the stand-in described above, where the change of URL
+        // is the point, not a reason to stop.
+        if (!alternate && current.url.trim() != url) {
+            Logs.w(str(R.string.subs_url_changed, group.name))
+            return null
+        }
+        // A body without a single profile is far likelier a broken or blocked response than an emptied subscription:
+        // abort before the first write (no deletion, no update time). Parsing writes nothing, so it runs first.
+        val info = fetched.subInfo
+        val payload = ProviderRouting.subscription(
+            fetched.body, fetched.routing, group.subOptions.routingProvider.ifBlank { "Happ" },
+            group.subOptions.providerIgnoreImport || !ProviderRouting.IMPORT_ALLOWED,
+        )
+        if (payload.warnings.isNotEmpty()) {
+            val warning = str(R.string.provider_routing_skipped, payload.warnings.distinct().joinToString("\n"))
+            Logs.w("${group.name}: $warning")
+            if (notifyErrors) SubscriptionQueue.report(gid, "", warning, false)
+        }
+        val result = parse(payload.body)
+        if (result.outbounds.isEmpty()) {
+            val probe = result.report()
+            if (looksLikeWebPage(fetched.body)) probe.addFatal(str(R.string.subs_web_page))
+            // Panels answer a device or quota limit with an empty list and an announcement saying why.
+            if (info.valid) {
+                if (info.announce.isNotEmpty()) probe.addFatal(str(R.string.subs_announcement_from, group.name, info.announce))
+                saveMetadata(group, info)
+            }
+            val message = str(R.string.subs_empty_aborted)
+            probe.addFatal(message)
+            Logs.w("${group.name}: " + probe.text())
+            if (surface != Surface.Log) SubscriptionQueue.report(gid, reportTitle(surface, group.name), probe.text(), true)
+            else if (notifyErrors) SubscriptionQueue.error(gid, message)
+            return null
+        }
+        val routing = if (current.importSubRoute && ProviderRouting.IMPORT_ALLOWED) SubscriptionRoute.valueOf(fetched.routing, fetched.body) else ""
+        return Fetched(info, result, routing, payload.commands, fetched.apps)
+    }
+
+    /**
+     * reconnectSuccessor (GroupUpdater.cpp, #2051): the refresh deleted the running profile, so only an unambiguous
+     * successor (same type and name) takes over; with none or several, the profile stays stopped.
+     */
+    private fun reconnectSuccessor(gid: Long, stopped: ProxyEntity) {
+        val name = stopped.name.orEmpty()
+        val matches = if (name.isEmpty()) emptyList() else {
+            SagerDatabase.proxyDao.getNamesByGroup(gid).filter { it.type == stopped.type && it.name == name }
+        }
+        val display = stopped.outbound.displayTypeAndName()
+        if (matches.size != 1) {
+            Logs.w(str(R.string.subs_running_removed, display))
+            return
+        }
+        Logs.i(str(R.string.subs_running_replaced, display))
+        val successor = matches.first().id
+        runOnDefaultDispatcher { startWhenStopped(stopped.id, successor) }
+    }
+
+    /**
+     * EngineHost's subscriptionReplacedRunning: the delete only asked the service to stop, and a start while it is
+     * stopping is ignored, so this waits for Stopped. Whatever the user started meanwhile wins.
+     */
+    private suspend fun startWhenStopped(stoppedId: Long, successor: Long) {
+        val deadline = SystemClock.elapsedRealtime() + RECONNECT_WAIT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val state = DataStore.serviceState
+            if (state == BaseService.State.Stopped) {
+                DataStore.selectedProxy = successor
+                try {
+                    SagerNet.startService()
+                } catch (e: Exception) {
+                    Logs.w(e)
+                }
+                return
+            }
+            if (state.started && DataStore.currentProfile != stoppedId) return
+            delay(200)
+        }
+    }
+
+    /** The group as the diff starts from it; [routeNames] is [SubscriptionRouteRebind.referencedNames]' result. */
+    private class Snapshot(
+        @JvmField val sticky: List<Pair<Int, Long>>,
+        @JvmField val stickyIds: HashSet<Long>,
+        @JvmField val membersBefore: List<Long>,
+        @JvmField val routeNames: Map<Long, String>,
+        @JvmField val old: ArrayList<OldEntry>,
+        @JvmField val working: HashSet<Long>,
+        @JvmField val cleared: Boolean,
+        @JvmField val stopped: ProxyEntity?,
+    )
+
+    /**
+     * Loads the group once and runs "clear servers before updating"; null after a database error (already reported).
+     * The loaded rows, with their parsed outbounds, die with this frame instead of living through the whole refresh.
+     */
+    private suspend fun loadSnapshot(
+        gid: Long,
+        options: SubscriptionOptions,
+        disturbed: MutableList<Long>,
+        removed: MutableList<Long>,
+    ): Snapshot? {
+        // Auto selectors and the built-in WARP server are local state, not servers the remote sent: keep them out
+        // of the diff, out of "clear servers before updating" and out of the flag filters.
+        var members = ProfileManager.members(gid)
+        val sticky = members.withIndex()
+            .filter { it.value.type == AUTOSELECTOR || WarpProfile.isWarp(it.value.id) }
+            .map { it.index to it.value.id }
+        val stickyIds = sticky.mapTo(HashSet()) { it.second }
+        val membersBefore = members.map { it.id }
+        members = members.filter { it.id !in stickyIds }
+
+        val routeNames = SubscriptionRouteRebind.referencedNames(members)
+        var cleared = false
+        var stopped: ProxyEntity? = null
+        if (DataStore.subClear) {
+            Logs.i(str(R.string.subs_clearing))
+            val doomed = if (options.keepWorking) members.filter { !it.isWorking() } else members
+            val outcome = ProfileManager.batchDeleteProfiles(doomed.map { it.id })
+            if (!outcome.ok) {
+                val message = str(R.string.subs_db_error_retry)
+                Logs.e(message)
+                SubscriptionQueue.error(gid, message)
+                return null
+            }
+            disturbed.addAll(outcome.deleted)
+            removed.addAll(outcome.deleted)
+            stopped = outcome.stopped
+            // A survivor still belongs to the subscription: fall through to the diff. A row gone meanwhile is none.
+            val alive = ProfileManager.memberIds(gid).toHashSet()
+            members = members.filter { it.id in alive }
+            cleared = members.isEmpty()
+        }
+
+        val old = ArrayList<OldEntry>()
+        val working = HashSet<Long>()
+        if (!cleared) {
+            for (profile in members) {
+                old.add(OldEntry(profile.id, contentKey(profile), identityKey(profile), profile.outbound.displayTypeAndName()))
+                if (options.keepWorking && profile.isWorking()) working.add(profile.id)
+            }
+        }
+        return Snapshot(sticky, stickyIds, membersBefore, routeNames, old, working, cleared, stopped)
+    }
+
+    /**
+     * importDocuments (GroupUpdater.cpp): a plain import into [gid] (<= 0: the current group). With problems the
+     * import box goes out as a popup report; [emptyReason] replaces the generic "nothing found" when nothing is stored.
+     */
+    suspend fun importDocuments(gid: Long, documents: List<String>, emptyReason: String = ""): ImportResult {
+        val target = if (gid > 0) gid else GroupRepo.currentId()
+        val sink = ImportSink(target, null)
+        val report = ImportReport()
+        Logs.i(">>>>>>>> " + str(R.string.subs_processing))
+        for (document in documents) {
+            val payload = ProviderRouting.subscription(document, ignoreRouting = GroupRepo.get(target)?.subOptions?.providerIgnoreImport == true)
+            val result = parse(payload.body)
+            report.addAll(result.reports)
+            for (outbound in result.outbounds) sink.add(outbound)
+            ProviderRouteStore.apply(target, payload.commands)
+        }
+        sink.flush()
+        Logs.i(">>>>>>>> " + str(R.string.subs_process_complete))
+        val count = sink.stored()
+        report.setImported(count)
+        val lost = sink.entries.size - count
+        if (lost > 0) report.addFatal(vplural(R.plurals.validation_import_not_saved, lost))
+        if (count == 0) {
+            if (emptyReason.isNotEmpty()) report.addFatal(emptyReason)
+            else if (!report.hasProblems()) report.addFatal(vtr(R.string.validation_import_none))
+        }
+        if (!report.hasProblems()) {
+            Logs.i(str(R.string.subs_imported, count))
+            return ImportResult(target, count)
+        }
+        // The logged summary already carries the count.
+        logImportReport(report)
+        SubscriptionQueue.report(target, vtr(R.string.validation_import_title), report.text(), true)
+        return ImportResult(target, count, reported = true)
+    }
+
+    /** Complete the IP-test phase of the country filter, then run the subscription URL test if configured. */
+    suspend fun afterCountryTest(gid: Long) {
+        val group = GroupRepo.get(gid) ?: return
+        if (group.archive) return
+        val options = group.subOptions
+        val rules = CountryRules.parse(options.countryFilter)
+        if (rules.active) {
+            val result = SubscriptionFilters.applyCountryRules(gid, rules, SubscriptionCountryVerdicts.load(gid))
+            var report = result.report
+            if (result.untested.isNotEmpty()) {
+                val unknown = app.getString(R.string.subs_country_untested_kept, result.untested.size)
+                report = listOf(report, unknown).filter(String::isNotBlank).joinToString("\n")
+            }
+            if (report.isNotBlank()) {
+                val heading = str(R.string.subs_after_country_test, group.name)
+                Logs.i("<<<<<<<< $heading\n$report")
+                SubscriptionQueue.report(gid, heading.removeSuffix(":"), report, false)
+            }
+            result.stopped?.let { reconnectSuccessor(gid, it) }
+            if (result.deleted.isNotEmpty()) {
+                SubscriptionRenamer.rename(gid)
+                WarpProfile.pin(gid)
+                GroupSort.resortLater(gid)
+                SubscriptionQueue.groupChanged(gid, result.deleted)
+            }
+        }
+        if (options.urlTest) {
+            val ids = ProfileManager.members(gid).filter { it.type != AUTOSELECTOR }.map { it.id }
+            SubscriptionQueue.requestUrlTest(gid, ids)
+        }
+    }
+
+    /** afterUrlTest (GroupUpdater.cpp:669-683). */
+    suspend fun afterUrlTest(gid: Long) {
+        val group = GroupRepo.get(gid) ?: return
+        if (group.archive) return
+        val options = group.subOptions
+        if (!options.urlTest || (!options.removeUnavailable && options.effectiveSortRule != ServerSortRule.PING)) return
+
+        val result = SubscriptionFilters.removeUnavailableAndSort(group, options)
+        if (result.report.isNotEmpty()) {
+            val heading = str(R.string.subs_after_url_test, group.name)
+            Logs.i("<<<<<<<< $heading${result.report}")
+            SubscriptionQueue.report(gid, heading.removeSuffix(":"), result.report.trim(), false)
+        }
+        // Servers may have gone and the rest may have been sorted: the names follow the positions they have now.
+        SubscriptionRenamer.rename(gid)
+        WarpProfile.pin(gid)
+        SubscriptionQueue.groupChanged(gid, result.deleted)
+    }
+
+    /** GroupUpdater.cpp:850-853: an edit of the group's URL meanwhile (or its deletion) makes the answer stale. */
+    private fun urlChanged(gid: Long, url: String): Boolean = GroupRepo.get(gid)?.url?.trim() != url
+
+    /** looksLikeWebPage (GroupUpdater.cpp:84-87): a CAPTCHA, bot check or block page instead of a subscription. */
+    internal fun looksLikeWebPage(body: String): Boolean {
+        val start = body.indexOfFirst { !it.isWhitespace() && it != BOM }
+        if (start < 0) return false
+        return body.startsWith("<!doctype html", start, ignoreCase = true) || body.startsWith("<html", start, ignoreCase = true)
+    }
+
+    /**
+     * Stores what the answer said about the subscription (no update time) and returns the column text; a changed
+     * profile-update-interval moves a group that follows it to another schedule.
+     */
+    private suspend fun saveMetadata(group: ProxyGroup, info: SubUserInfo): String {
+        val metadata = info.toJsonString()
+        SagerDatabase.groupDao.setSubscriptionMetadata(group.id, metadata)
+        GroupRepo.postUpdate(group.id)
+        if (info.serverInterval != group.subInfo.serverInterval && SubscriptionScheduler.followsServerInterval(group)) {
+            SubscriptionScheduler.schedule()
+        }
+        return metadata
+    }
+
+    internal fun dbError(gid: Long) {
+        val message = str(R.string.subs_db_error_corrupted)
+        Logs.e(message)
+        SubscriptionQueue.error(gid, message)
+    }
+
+    private fun parse(body: String): ProfileImport.Result =
+        ProfileImport.parse(body, SettingsMapper.xrayVlessPreference(), SettingsMapper.buildContext())
+
+    /**
+     * The stored JSON itself, which is the compact ExportToJson the arrivals are compared with: a server renamed by
+     * its position (SubscriptionRenamer) keeps the JSON the provider sent and is still known to the diff.
+     */
+    private fun contentKey(profile: ProxyEntity): String = SubscriptionReconcile.contentKey(profile.outboundJson)
+
+    private fun identityKey(profile: ProxyEntity): String =
+        subscriptionIdentityKey(profile.outbound)
+
+    private fun subscriptionIdentityKey(outbound: Outbound): String =
+        SubscriptionReconcile.identityKey(outbound.type, outbound.exportIdentity().toCompact())
+
+    /**
+     * ImportSink (GroupUpdater.cpp:112-154): inserts in chunks, claiming old ids by identical content first. Against a
+     * [ContentIndex] the rest waits for [finish], where the identity pairs update their old rows in place.
+     */
+    private class ImportSink(
+        private val gid: Long, private val index: ContentIndex?, private val reloadEachBatch: Boolean = true,
+    ) {
+        val entries = ArrayList<NewEntry>()
+        private val chunk = ArrayList<Outbound>()
+
+        /** stored (GroupUpdater.cpp): rows that really reached the database, added or reused from the group. */
+        fun stored(): Int = entries.count { it.id > 0 }
+        private val entryIndex = ArrayList<Int>()
+
+        /** The entries (by position) waiting for [finish], with their profiles. */
+        private val pendingIndex = ArrayList<Int>()
+        private val pending = ArrayList<Outbound>()
+
+        suspend fun add(outbound: Outbound) {
+            val entry = NewEntry(outbound.displayTypeAndName())
+            if (index != null) {
+                entry.content = SubscriptionReconcile.contentKey(outbound.exportToJson().toCompact())
+                index.noteArrival(entry.content)
+                entry.contentKnown = index.knows(entry.content)
+                val oldId = index.claim(entry.content)
+                if (oldId != null) {
+                    entry.id = oldId
+                    entry.reused = true
+                    entries.add(entry)
+                    return
+                }
+                if (!entry.contentKnown) {
+                    entry.identity = subscriptionIdentityKey(outbound)
+                }
+                pendingIndex.add(entries.size)
+                entries.add(entry)
+                pending.add(outbound)
+                return
+            }
+            entryIndex.add(entries.size)
+            entries.add(entry)
+            chunk.add(outbound)
+            if (chunk.size >= INSERT_CHUNK) flush()
+        }
+
+        /** After the last [add]: the identity pairs of [old] take their arrival's data, the other arrivals are inserted. */
+        suspend fun finish(old: List<OldEntry>) {
+            if (index != null) {
+                SubscriptionReconcile.pairByIdentity(old, entries, index)
+                val updates = ArrayList<Int>()
+                for (k in pending.indices) {
+                    val position = pendingIndex[k]
+                    if (entries[position].supersedes > 0L) {
+                        updates.add(k)
+                        continue
+                    }
+                    entryIndex.add(position)
+                    chunk.add(pending[k])
+                    if (chunk.size >= INSERT_CHUNK) flush()
+                }
+                flush()
+                for (part in updates.chunked(INSERT_CHUNK)) {
+                    val json = part.map { pending[it].exportToJson().toCompact() }
+                    // The old row keeps its id, test results and traffic.
+                    SagerDatabase.instance.runInTransaction {
+                        part.forEachIndexed { i, k ->
+                            val entry = entries[pendingIndex[k]]
+                            val outbound = pending[k]
+                            SagerDatabase.proxyDao.updateOutbound(entry.supersedes, outbound.type, outbound.name, json[i])
+                            entry.id = entry.supersedes
+                        }
+                    }
+                }
+                pendingIndex.clear()
+                pending.clear()
+            }
+            flush()
+        }
+
+        suspend fun flush() {
+            if (chunk.isEmpty()) return
+            try {
+                val rows = ProfileManager.addProfileBatch(chunk, gid, notify = reloadEachBatch)
+                rows.forEachIndexed { i, row -> entries[entryIndex[i]].id = row.id }
+                // Named as soon as they land: one reload of a chunk that overtook the last rename still shows
+                // "Vitamin", never what the provider called the server.
+                withContext(Dispatchers.IO) { SubscriptionRenamer.renumber(gid) }
+            } catch (e: Exception) {
+                Logs.w(e)
+            }
+            chunk.clear()
+            entryIndex.clear()
+        }
+    }
+}

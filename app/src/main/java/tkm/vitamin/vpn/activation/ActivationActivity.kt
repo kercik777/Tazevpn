@@ -1,0 +1,396 @@
+package tkm.vitamin.vpn.activation
+
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Bundle
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewTreeObserver
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.ui.DeveloperContactsSheet
+import tkm.vitamin.vpn.ui.MainActivity
+import tkm.vitamin.vpn.ui.MobilePalette
+import tkm.vitamin.vpn.ui.ThemedActivity
+
+/**
+ * The screen of an app without a valid key, and the screen for a new key while the current one is still running:
+ * the device code, the key field, where a key comes from and the developer's contacts.
+ */
+class ActivationActivity : ThemedActivity() {
+
+    private lateinit var deviceIdView: TextView
+    private lateinit var copyButton: ImageView
+    private lateinit var keyInput: EditText
+    private lateinit var messageView: TextView
+
+    private val accentStart = 0xFF7C6BF2.toInt()
+    private val accentEnd = 0xFF4FACFE.toInt()
+    private val danger = 0xFFFF5A5F.toInt()
+    private val warning = 0xFFFFB020.toInt()
+    private val success = 0xFF34C759.toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val renew = intent.getBooleanExtra(EXTRA_RENEW, false)
+        val status = ActivationManager.status(this)
+        // A key is active: there is nothing to activate, unless a new key was asked for.
+        if (!renew && status.isActive) {
+            openMain()
+            return
+        }
+        setContentView(buildContent(renew, status))
+        // The status bar sits on this screen's own background, whatever the theme's toolbar colour is.
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = MobilePalette.light
+            isAppearanceLightNavigationBars = MobilePalette.light
+        }
+        // The key that was here has run out.
+        if (status.state == ActivationManager.State.EXPIRED) {
+            showMessage(status.message.ifEmpty { getString(R.string.activation_expired) }, danger)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!ActivationManager.status(this).isActive) TimeGuard.showDialogIfNeeded(this)
+    }
+
+    private fun openMain() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    private fun activate() {
+        val input = keyInput.text?.toString().orEmpty()
+        if (input.isBlank()) {
+            showMessage(getString(R.string.activation_key_hint), danger)
+            return
+        }
+        when (val result = ActivationManager.activate(this, input)) {
+            is ActivationManager.ActivationResult.Failure -> showMessage(result.message, danger)
+            is ActivationManager.ActivationResult.AlreadyActive ->
+                showMessage(getString(R.string.activation_not_longer, result.time.text), warning)
+            is ActivationManager.ActivationResult.Activated -> {
+                Toast.makeText(this, getString(R.string.activation_activated, result.time.text), Toast.LENGTH_LONG).show()
+                openMain()
+            }
+        }
+    }
+
+    private fun showMessage(text: String, color: Int) {
+        messageView.text = text
+        messageView.setTextColor(color)
+        messageView.background = shape(ColorUtils.setAlphaComponent(color, 30), 14)
+        messageView.visibility = View.VISIBLE
+    }
+
+    private fun copyDeviceCode() {
+        val copied = SagerNet.trySetPrimaryClip(deviceIdView.text.toString())
+        Toast.makeText(this, if (copied) R.string.activation_copied else R.string.action_export_err, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * The text of the clipboard, whatever kind of clip it is; null when the system hands no clip over at all.
+     *
+     * Phones differ: one keeps a plain text clip, another an HTML one that only carries the text inside, a third a
+     * description with no type at all - and asking for a plain text clip first refused all of those, so the button
+     * said the clipboard was empty while it was not. Android 13+ hides the clipboard from an app that is not in
+     * front, and some builds hide it behind a switch of their own; then there is no clip and the person is told to
+     * paste by hand, which the field itself takes.
+     */
+    private fun clipboardText(): String? {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+        val clip = try {
+            clipboard.primaryClip
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        for (index in 0 until clip.itemCount) {
+            val item = clip.getItemAt(index)
+            val text = try {
+                item.coerceToText(this)?.toString()
+            } catch (_: Exception) {
+                null
+            } ?: try {
+                item.text?.toString()
+            } catch (_: Exception) {
+                null
+            }
+            if (!text.isNullOrBlank()) return text
+        }
+        return ""
+    }
+
+    private fun pasteKey() {
+        val text = clipboardText()
+        if (text.isNullOrBlank()) {
+            val message = if (text == null) R.string.activation_paste_denied else R.string.activation_paste_empty
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            // The field takes a paste of its own, so a phone whose clipboard is closed to us still has a way in.
+            keyInput.requestFocus()
+            return
+        }
+        keyInput.setText(text.trim())
+        keyInput.setSelection(keyInput.text?.length ?: 0)
+        messageView.visibility = View.GONE
+    }
+
+    // ------------------------------------------------------------------------------------------------ view
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun shape(color: Int, radiusDp: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radiusDp).toFloat()
+    }
+
+    private fun label(text: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+
+    /** The small heading of a block inside a card. */
+    private fun heading(text: String) = label(text, 11f, MobilePalette.muted, bold = true).apply {
+        letterSpacing = 0.12f
+        isAllCaps = true
+    }
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = MobilePalette.cardShape(this@ActivationActivity)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+    }
+
+    private fun button(text: String, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        background = RippleDrawable(
+            ColorStateList.valueOf(Color.argb(70, 255, 255, 255)),
+            GradientDrawable().apply {
+                colors = intArrayOf(accentStart, accentEnd)
+                cornerRadius = dp(16).toFloat()
+            },
+            null,
+        )
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun buildContent(renew: Boolean, status: ActivationManager.Status): View {
+        val textColor = MobilePalette.text
+        val mutedColor = MobilePalette.muted
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(20))
+        }
+
+        // A new key while the current one still runs: what is left of it, and what a new key does to it.
+        val time = status.time
+        if (renew && status.isActive && time != null) {
+            val notice = card()
+            notice.addView(heading(getString(R.string.activation_remaining_label)))
+            notice.addView(label(time.text, 24f, textColor, bold = true).apply { setPadding(0, dp(6), 0, 0) })
+            notice.addView(
+                label(getString(R.string.activation_renew_note), 13f, mutedColor).apply {
+                    setLineSpacing(dp(3).toFloat(), 1f)
+                    setPadding(0, dp(6), 0, 0)
+                }
+            )
+            column.addView(notice, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
+        }
+
+        // The code the developer issues a key for.
+        val deviceCard = card()
+        val deviceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        deviceIdView = TextView(this).apply {
+            this.text = ActivationManager.deviceCode(this@ActivationActivity)
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            setTextColor(textColor)
+            letterSpacing = 0.06f
+            setTextIsSelectable(true)
+        }
+        deviceRow.addView(deviceIdView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val copy = ImageView(this).apply {
+            setImageResource(R.drawable.ic_activation_copy)
+            setColorFilter(textColor)
+            background = shape(MobilePalette.well, 22)
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            isClickable = true
+            setOnClickListener { copyDeviceCode() }
+        }
+        copyButton = copy
+        deviceRow.addView(copy, LinearLayout.LayoutParams(dp(40), dp(40)))
+        deviceCard.addView(deviceRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
+        deviceCard.addView(
+            label(getString(R.string.activation_device_hint), 12f, mutedColor).apply {
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setPadding(0, dp(8), 0, 0)
+            }
+        )
+        column.addView(deviceCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // The key itself.
+        val keyCard = card()
+        val keyHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        keyHeader.addView(heading(getString(R.string.activation_key)), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        keyHeader.addView(
+            label(getString(R.string.activation_paste), 12f, mutedColor, bold = true).apply {
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                background = shape(MobilePalette.well, 14)
+                isClickable = true
+                setOnClickListener { pasteKey() }
+            }
+        )
+        keyCard.addView(keyHeader)
+        keyInput = EditText(this).apply {
+            hint = getString(R.string.activation_key_hint)
+            setHintTextColor(mutedColor)
+            setTextColor(textColor)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            minLines = 2
+            maxLines = 6
+            gravity = Gravity.TOP or Gravity.START
+            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            backgroundTintList = null
+            background = shape(MobilePalette.well, 16)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            MobilePalette.tintCursor(this)
+        }
+        keyCard.addView(keyInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+        messageView = TextView(this).apply {
+            visibility = View.GONE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        keyCard.addView(messageView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+        keyCard.addView(
+            button(getString(R.string.activation_activate)) { activate() },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(50)).apply { topMargin = dp(12) },
+        )
+        column.addView(keyCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // Where a key comes from: the ways to reach the developer, two to a row. The same grid (and the same class
+        // of links) is behind "Связаться с разработчиком", which stays reachable after the key is in.
+        DeveloperContactsSheet.tiles(this)?.let { grid ->
+            val whereCard = card()
+            whereCard.addView(heading(getString(R.string.activation_where_title)))
+            whereCard.addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+            column.addView(whereCard)
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            background = Glow(MobilePalette.background, ColorUtils.setAlphaComponent(accentStart, 52), dp(460).toFloat())
+            addView(column, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard))
+            insets
+        }
+
+        val root = FrameLayout(this).apply {
+            addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        // The hint points at laid-out views, so it starts on the first layout that has them; a renewal already knows
+        // the way and is left alone.
+        root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                if (root.width == 0 || copyButton.width == 0) return
+                root.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                if (renew || ActivationHintPreference.wasShown(this@ActivationActivity)) return
+                ActivationHintPreference.markShown(this@ActivationActivity)
+                ActivationHintView.show(
+                    root,
+                    copyButton,
+                    getString(R.string.activation_hint_title),
+                    getString(R.string.activation_hint_body),
+                )
+            }
+        })
+        return root
+    }
+
+    /** A flat screen colour with one soft glow at the top, behind the cards. */
+    private class Glow(private val base: Int, private val glow: Int, private val radius: Float) : Drawable() {
+        private val flat = Paint().apply { color = base }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        override fun onBoundsChange(bounds: Rect) {
+            paint.shader = RadialGradient(
+                bounds.exactCenterX(),
+                bounds.top.toFloat(),
+                radius,
+                glow,
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+        }
+
+        override fun draw(canvas: Canvas) {
+            if (bounds.isEmpty) return
+            canvas.drawRect(bounds, flat)
+            canvas.drawRect(bounds, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.OPAQUE
+    }
+
+    companion object {
+        private const val EXTRA_RENEW = "renew"
+
+        /** Opens the screen for a new key while the current one is still active. */
+        fun renewIntent(context: Context) = Intent(context, ActivationActivity::class.java).putExtra(EXTRA_RENEW, true)
+    }
+}

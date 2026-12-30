@@ -1,0 +1,56 @@
+name: Mirror native assets
+
+# Manual only. Copies the pinned native assets (transport archives and carrier bundles) from the upstream releases
+# into a release of this repository, so a build never depends on the upstream repository staying online.
+# The assets are byte-identical: scripts/mirror_assets.py checks every file against the sha256 in the lock files,
+# and the last step downloads them back from our own release and checks them again.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag that will hold the mirrored assets'
+        required: true
+        default: 'assets-v1'
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify the pinned assets
+        run: python3 scripts/mirror_assets.py mirror
+
+      - name: Upload them to this repository's release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag }}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" \
+            --title "Pinned native assets" \
+            --notes "Byte-identical copies of the upstream native assets pinned by native-transports.lock.json and transport-sources.lock.json. Verified by sha256; see scripts/mirror_assets.py."
+          for file in mirror/*; do
+            gh release upload "$tag" "$file" --clobber
+          done
+
+      - name: Read them back and verify again
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag }}"
+          mkdir -p check
+          for file in mirror/*; do
+            name=$(basename "$file")
+            curl -fsSL --retry 3 -o "check/$name" \
+              "https://github.com/${{ github.repository }}/releases/download/$tag/$name"
+            a=$(sha256sum "$file" | cut -d' ' -f1)
+            b=$(sha256sum "check/$name" | cut -d' ' -f1)
+            [ "$a" = "$b" ] || { echo "::error::$name differs after upload"; exit 1; }
+            echo "ok $name"
+          done
+          du -sh mirror

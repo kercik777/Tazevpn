@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The left arm folds under the right one along the seam from the notch to the bottom right corner. -->
+    <path android:pathData="M29 27H41.5L54 62.5L60.5 81H47.5Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="29"
+                android:startY="27"
+                android:endX="54"
+                android:endY="81">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="1" android:color="#FFB8B8BE" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M79 27H66.5L54 62.5L60.5 81Z" android:fillColor="#FFFFFFFF" />
+</vector>
