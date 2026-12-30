@@ -79,6 +79,9 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 Строки (`quick_toggle`, `quick_enable`, `quick_disable`, `create_shortcut`, `shortcut_permission_*`) и иконки
 `ic_qu_shadowsocks_launcher`/`ic_qu_camera_launcher` уже были в дереве — добавлены только манифест и меню.
 
+Прогон CI `52863956008` (Build, `target=apk`, `build_type=release`, `sign=true`): 11m19s, **App APK success** — сборка,
+`Unit tests` (фильтр из трёх классов) и `Upload APKs` прошли.
+
 ### Файловая сверка с `dev` ≠ функциональная
 
 `dev` содержит 592 `.kt`, у нас 504: 123 файла отсутствуют по имени. Почти все они либо отклонены (U012–U025, U035:
