@@ -17,6 +17,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.withContext
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.scan.IpList
@@ -29,6 +32,12 @@ class IpListsActivity : ThemedActivity() {
     private lateinit var rows: ListView
     private lateinit var adapter: ArrayAdapter<String>
     private var lists = emptyList<IpList>()
+
+    private companion object {
+        /** A manual file bigger than this is refused: an IP list is text, not a payload. */
+        const val MAX_IMPORT_BYTES = 16L * 1024 * 1024
+        const val MAX_SHOWN_PROBLEMS = 8
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +59,10 @@ class IpListsActivity : ThemedActivity() {
                 addView(Button(this@IpListsActivity).apply {
                     text = getString(R.string.ipscan_open)
                     setOnClickListener { startActivity(Intent(this@IpListsActivity, IpScansActivity::class.java)) }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(Button(this@IpListsActivity).apply {
+                    text = getString(R.string.iplist_import_files)
+                    setOnClickListener { importPick.launch(arrayOf("*/*")) }
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(Button(this@IpListsActivity).apply {
                     text = getString(R.string.iplist_refresh_all)
@@ -197,6 +210,102 @@ class IpListsActivity : ThemedActivity() {
                 reload()
             }
         }
+    }
+
+    private val importPick = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (!uris.isNullOrEmpty()) importLists(uris)
+    }
+
+    /** importFromFiles: every file becomes a list named after it; what could not be read is said, not dropped. */
+    private fun importLists(uris: List<Uri>) {
+        lifecycleScope.launch {
+            val report = withContext(Dispatchers.IO) { importListsNow(uris) }
+            if (isFinishing || isDestroyed) return@launch
+            AlertDialog.Builder(this@IpListsActivity)
+                .setTitle(R.string.iplist_import_title)
+                .setMessage(report)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            reload()
+        }
+    }
+
+    private fun importListsNow(uris: List<Uri>): String {
+        val taken = IpListsRepo.getAllIpLists().mapTo(HashSet()) { it.name }
+        val problems = ArrayList<String>()
+        var created = 0
+        var imported = 0L
+        for (uri in uris) {
+            val fileName = displayNameOf(uri).ifEmpty { getString(R.string.iplist_new) }
+            val base = fileName.substringBeforeLast('.', fileName).trim().ifEmpty { getString(R.string.iplist_new) }
+            val bytes = try {
+                contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            } catch (error: Exception) {
+                null
+            }
+            if (bytes == null) {
+                problems.add("$fileName: ${getString(R.string.iplist_import_unreadable)}")
+                continue
+            }
+            if (bytes.size > MAX_IMPORT_BYTES) {
+                problems.add("$fileName: ${getString(R.string.iplist_import_too_big, MAX_IMPORT_BYTES / (1024 * 1024))}")
+                continue
+            }
+            val outcome = IpListUpdater.parseImportBytes(bytes)
+            if (outcome.error.isNotEmpty()) {
+                problems.add("$fileName: ${outcome.error}")
+                continue
+            }
+            if (outcome.entries.isEmpty()) {
+                problems.add("$fileName: ${getString(R.string.iplist_error_no_addresses)}")
+                continue
+            }
+            var name = base
+            var suffix = 2
+            while (name in taken) {
+                name = "$base ($suffix)"
+                suffix++
+            }
+            val list = IpList().apply {
+                this.name = name
+                role = IpList.Role.User
+                relatedTestId = -1L
+                sourceKind = IpList.SourceKind.Manual
+                source = ""
+                autoUpdate = false
+                entries = outcome.entries
+                entriesLoaded = true
+            }
+            if (!IpListsRepo.addIpList(list)) {
+                problems.add("$fileName: ${getString(R.string.iplist_error_not_saved)}")
+                continue
+            }
+            taken.add(name)
+            created++
+            imported += outcome.entries.size
+            if (outcome.rejected > 0) {
+                problems.add("$fileName: ${getString(R.string.iplist_import_skipped, outcome.rejected, outcome.samples.joinToString(", "))}")
+            }
+        }
+        return buildString {
+            append(getString(R.string.iplist_import_report, created, imported))
+            if (problems.isNotEmpty()) {
+                append("\n\n")
+                append(getString(R.string.iplist_import_problems))
+                for (problem in problems.take(MAX_SHOWN_PROBLEMS)) {
+                    append("\n• ")
+                    append(problem)
+                }
+            }
+        }
+    }
+
+    private fun displayNameOf(uri: Uri): String = try {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+        }.orEmpty()
+    } catch (_: Exception) {
+        ""
     }
 
     private fun confirmDelete(list: IpList) {

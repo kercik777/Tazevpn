@@ -3057,4 +3057,10 @@
     <string name="kill_switch_summary_root">В режимах TUN и Root блокировать весь трафик в обход Rawline, даже если ни один профиль не запущен</string>
 
     <string name="iplist_import_skipped">Пропущено строк без адреса: %1$d (например: %2$s)</string>
+    <string name="iplist_import_files">Импорт из файлов</string>
+    <string name="iplist_import_title">Импорт завершён</string>
+    <string name="iplist_import_report">Создано списков: %1$d, адресов добавлено: %2$d</string>
+    <string name="iplist_import_problems">Проблемы:</string>
+    <string name="iplist_import_unreadable">не удалось прочитать</string>
+    <string name="iplist_import_too_big">больше %1$d МБ</string>
 </resources>

@@ -3229,4 +3229,10 @@
     <string name="kill_switch_summary_root">In TUN and Root mode, block all traffic outside Rawline, even with no profile on</string>
 
     <string name="iplist_import_skipped">Skipped %1$d line(s) without an address (for example: %2$s)</string>
+    <string name="iplist_import_files">Import files</string>
+    <string name="iplist_import_title">Import finished</string>
+    <string name="iplist_import_report">Lists created: %1$d, addresses added: %2$d</string>
+    <string name="iplist_import_problems">Problems:</string>
+    <string name="iplist_import_unreadable">could not be read</string>
+    <string name="iplist_import_too_big">is larger than %1$d MB</string>
 </resources>
