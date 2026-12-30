@@ -2,7 +2,7 @@
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
 (`f8fa9464`, 10 коммитов и 22 файла после тега; новых коммитов в `dev` с тех пор нет). Реестр —
-`.sync/rawline-sync-state.json` (73 пункта: 50 перенесено, 14 отклонено, 9 в ожидании).
+`.sync/rawline-sync-state.json` (74 пункта: 50 перенесено, 14 отклонено, 10 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -103,6 +103,9 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
 2. **U066** «Extended ports» в Warp Finder — весь `bg/scan/*` и `ui/scan/*` у нас отсутствует (нет `Mobile.scanURLTest`);
    **U067** автоподбор маскировки AWG и **U068** SNI-фолбэк/регион в проверке WARP — нужен `WarpClient.check` поверх ядра.
 3. **U011** обновление пинов транспортов и **U032** (NetBird/Sudoku) — тоже ждут ядро/вендоринг.
+   **U074** несколько WARP-идентичностей со своими серверами в экране WARP: проверка строки идёт через
+   `WarpClient.check` → `ICoreService.checkWarp` (`CheckWarp` из `warp.cpp`), которого в закреплённом ядре нет;
+   UI-часть (строки, диалог новой регистрации, правка, удаление) переносима отдельным проходом после экспорта.
 4. **Тесты** `app/src/test` вне CI-фильтра: `NativeCaptchaPolicyTest`, `InlineSubscriptionsTest`,
    `SubscriptionSettingsTest`, `XrayMuxTest`, `JsonEgressTest`, `RouteFrontProxyTest`, `ProviderGeoTestRulesTest`,
    `RouteSourceTest`, `SimpleRulesTest`, `IpListParseTest` — падают (устарели или требуют Android-контекста).
