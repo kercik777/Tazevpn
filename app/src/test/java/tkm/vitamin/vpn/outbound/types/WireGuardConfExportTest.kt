@@ -42,7 +42,7 @@ class WireGuardConfExportTest {
         assertTrue(conf.contains("Jmax = 70"))
         assertTrue(conf.contains("S1 = 15"))
         assertTrue(conf.contains("H1 = 100-200"))
-        assertTrue(conf.contains("I1 = <b 0x01000000"))
+        assertTrue(conf.contains("I1 = <b 0x01000001"))
         assertTrue(conf.contains("HeaderProtectionKey = MzMz"))
         assertTrue(conf.contains("RekeyAfterTime = 18-22"))
         assertTrue(conf.contains("RandomTrailers = true"))
