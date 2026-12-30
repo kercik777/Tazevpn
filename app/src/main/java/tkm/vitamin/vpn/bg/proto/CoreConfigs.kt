@@ -17,6 +17,7 @@ import tkm.vitamin.vpn.outbound.config.RoutingInput
 import tkm.vitamin.vpn.outbound.config.TestCandidate
 import tkm.vitamin.vpn.route.RouteDns
 import tkm.vitamin.vpn.route.RouteProfile
+import tkm.vitamin.vpn.bg.BundledRuleSets
 
 /**
  * The config generator wired to the app: profiles come from the profile table, the settings and the build-time
@@ -124,7 +125,11 @@ object CoreConfigs {
         }
         // Provider routing below still wins over the routing profile's own DNS, which wins over Settings > DNS.
         val dns = route.activeDns()
-        var settings = SettingsMapper.generatorSettings(dns).copy(deferRuleSets = deferRuleSets)
+        var settings = SettingsMapper.generatorSettings(dns).copy(
+            deferRuleSets = deferRuleSets,
+            // Only a config that will run has bridge ports to lease.
+            bundledRuleSets = if (ports != null) BundledRuleSets.install() else emptySet(),
+        )
         settings = when (diagnosticInbound) {
             "tun-in" -> settings.copy(vpnMode = true)
             "mixed-in", "http-in" -> settings.copy(vpnMode = false, mixedInboundEnabled = true)

@@ -1809,6 +1809,8 @@ class ConfigGenerator @JvmOverloads constructor(
             // (rule_set_remote.go:97-140); the updater then fetches such a set right away (rule_set_updater.go:45-50).
             ruleSet["initial_path"] = EMPTY_RULE_SET_PATH
         }
+        // The presets' sets ship with the app, so their first start needs no download.
+        if (tag in settings.bundledRuleSets) ruleSet["initial_path"] = "$BUNDLED_RULE_SET_DIR/$tag.srs"
         if (downloadDetour.isNotEmpty()) ruleSet["http_client"] = jsonObjectOf("detour" to downloadDetour)
         return ruleSet
     }
@@ -1911,6 +1913,8 @@ class ConfigGenerator @JvmOverloads constructor(
 
         /** The empty binary rule-set a deferred start begins uncached sets with, relative to the core's working dir. */
         const val EMPTY_RULE_SET_PATH = "empty-rule-set.srs"
+        /** Where the bundled rule-sets are unpacked, under the core's working directory. */
+        const val BUNDLED_RULE_SET_DIR = "rule-sets"
 
         /** Root mode's hidden tun takes the default network's MTU: a connected socket's IP_MTU reports the route's. */
         private const val ROOT_HIDDEN_TUN_MTU = 1500

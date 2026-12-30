@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T19:45:27Z",
+  "updated_at": "2026-12-30T19:55:59Z",
   "note": "Сверка RawlineMobile 1.3.1. Перенесена UI-полировка 1.3.1 (U053). Открыты: U011, U032, U048, U049, U054-U059. Отклонено 13 пунктов (VK/MAX, MRTT, deploy, CSQTT, десктопная часть ядра, обновления, нативные транспорты).",
   "repositories": {
     "RawlineMobile": {
@@ -766,14 +766,14 @@
       "repo": "RawlineMobile",
       "area": "app",
       "verdict": "useful",
-      "difficulty": "medium",
+      "difficulty": "high",
       "status": "pending",
       "files": [
         "bg/WarpCheck.kt",
         "ui/warp/WarpClient.kt",
         "ui/warp/WarpProfiles.kt"
       ],
-      "note": "1.3.1; требует переноса подсистемы WarpCheck (проверка рукопожатия + сканер), у нас WARP-сканирование реализовано иначе."
+      "note": "Остаётся pending по ядру. Что нужно и чего у нас нет: (1) Masque.handshake_region — в вендоренном sing-box поля нет (та же причина, что U048), значит «регион» без нового закреплённого ядра невозможен; (2) Psiphon-регионы и Mobile.setPsiphonBinaryPath — нет экспорта gomobile (U049); (3) Mobile.warpRegisterThrough для регистрации WARP через сервер — нет; (4) подсистема WarpCheck (проверка рукопожатия WARP-профиля до сохранения, ICoreService.checkWarp/stopWarpCheck, кнопка на экране WARP) технически переносима на StartURLTest + ConfigGenerator.buildTest, но это новый крупный код в :bg без возможности локальной компиляции — отложено, чтобы не рисковать сборкой; обвязка уже есть: CoreConfig.applyTo(TestRequest), TestTags.holding, PortLease, CarrierPool, WarpPresets и DefaultIpLists.warpSeeds."
     },
     "U058": {
       "title": "Встроенные .srs-наборы правил из assets (BundledRuleSets)",
@@ -781,12 +781,16 @@
       "area": "app+CI",
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
+      "status": "migrated",
       "files": [
-        "bg/BundledRuleSets.kt",
-        "deployment/rule-sets/*"
+        "app/src/main/java/tkm/vitamin/vpn/bg/BundledRuleSets.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/config/GeneratorSettings.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/proto/CoreConfigs.kt",
+        "scripts/fetch_rule_sets.py",
+        ".github/workflows/build.yml"
       ],
-      "note": "1.2.7; нужны и сами .srs файлы и шаг CI, у нас ассетов rule-sets нет."
+      "note": "Перенесено: BundledRuleSets (распаковка assets/rule-sets/*.srs в рабочий каталог ядра раз на установку/версию), GeneratorSettings.bundledRuleSets + initial_path = rule-sets/<tag>.srs в remoteRuleSet, вызов в CoreConfigs.buildMain для конфига, который будет запущен. Добавлен scripts/fetch_rule_sets.py (качает только наборы, которые реально используют вендорные пресеты + базовые, по каталогу vendor/routeprofiles/srslist.h, лимит 4 МБ на файл, офлайн — просто пропуск) и необязательный шаг CI; без скачанных файлов поведение прежнее (наборы грузятся в рантайме)."
     },
     "U059": {
       "title": "Черновик редактора профиля: сохранение при пересоздании процесса и восстановление",
@@ -794,11 +798,11 @@
       "area": "app",
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
+      "status": "migrated",
       "files": [
-        "ui/profile/ProfileSettingsActivity.kt"
+        "app/src/main/java/tkm/vitamin/vpn/ui/profile/ProfileSettingsActivity.kt"
       ],
-      "note": "draftWasDirty/restoreAfterRecreation/afterSaved; у нас редактор профиля другой, перенос требует аккуратной адаптации."
+      "note": "Перенесено: draftWasDirty в Bundle (только факт несохранённых правок, сам черновик с ключами в Bundle не попадает), restoreAfterRecreation() — восстановление модели и профиля из intent + персистентного кэша при пересоздании процесса (фрагмент вызывает его до createPreferences), Toast profile_draft_lost, если черновик не пережил выгрузку, и updateDirtyState больше не сбрасывает флаг правок, когда базовый снимок потерян вместе с Bundle."
     },
     "U060": {
       "title": "IP-списки: дефолтные (сид) списки при первом запуске",

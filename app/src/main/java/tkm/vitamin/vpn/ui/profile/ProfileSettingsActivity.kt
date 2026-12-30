@@ -116,15 +116,24 @@ abstract class ProfileSettingsActivity<T : Outbound>(
         .filterNot { it.string?.isEmpty() == true }
         .associate { it.key to "${it.valueType}:${android.util.Base64.encodeToString(it.value,android.util.Base64.NO_WRAP)}" }
     private fun updateDirtyState() {
-        DataStore.dirty = initialCache?.let { cacheSnapshot() != it } ?: false
+        // Without the baseline the system took away with the Bundle, the cache's own flag stands: the draft in the
+        // profile cache is still the user's unsaved work, and hiding Save would leave it unapplied.
+        initialCache?.let { DataStore.dirty = cacheSnapshot() != it }
         runOnMainDispatcher { invalidateOptionsMenu() }
     }
+
+    /** Whether the editor had unsaved edits when the system ended the process (see [restoreAfterRecreation]). */
+    private var draftWasDirty = false
+
     override fun onSaveInstanceState(outState: Bundle) {
         initialCache?.let { outState.putString("initialProfileCache",org.json.JSONObject(it).toString()) }
+        // Only whether there were unsaved edits: the draft itself (keys, tokens) never goes into the Bundle.
+        outState.putBoolean("profileDraftDirty", DataStore.dirty)
         super.onSaveInstanceState(outState)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        draftWasDirty = savedInstanceState?.getBoolean("profileDraftDirty") == true
         super.onCreate(savedInstanceState)
         savedInstanceState?.getString("initialProfileCache")?.let { value ->
             val json = org.json.JSONObject(value)
@@ -170,8 +179,45 @@ abstract class ProfileSettingsActivity<T : Outbound>(
             }
         } else {
             isSubscription = intent.getBooleanExtra(EXTRA_IS_SUBSCRIPTION, false)
+            // The editor's structure comes back with the fragment; the model and the profile cache are rebuilt here,
+            // so the restored screen edits the same profile instead of a new one.
+            restoreAfterRecreation()
         }
 
+    }
+
+    /**
+     * After the system ended the process the in-memory outbound is gone: the id, the group and the draft come back from
+     * the intent and the profile cache, and a draft that did not survive is reported instead of silently dropped.
+     */
+    internal fun restoreAfterRecreation(): Boolean {
+        if (::editingOutbound.isInitialized) return true
+        isSubscription = intent.getBooleanExtra(EXTRA_IS_SUBSCRIPTION, false)
+        val editingId = intent.getLongExtra(EXTRA_PROFILE_ID, 0L)
+        // The cache keeps the id itself; the intent is the truth when it names one, so an edit never becomes a new profile.
+        if (editingId != 0L && DataStore.editingId != editingId) DataStore.editingId = editingId
+        if (DataStore.editingId == 0L) {
+            val target = intent.getLongExtra("qmobileGroupId", 0L)
+            if (tkm.vitamin.vpn.database.GroupRepo.get(DataStore.editingGroup) == null) {
+                DataStore.editingGroup = target.takeIf { tkm.vitamin.vpn.database.GroupRepo.get(it) != null }
+                    ?: tkm.vitamin.vpn.ui.SubscribeFlows.targetGroupId()
+            }
+            editingOutbound = createEntity()
+        } else {
+            val entity = proxyEntity
+            val loaded = entity?.outbound
+            if (entity == null || loaded == null || !createEntity().javaClass.isInstance(loaded)) return false
+            DataStore.editingGroup = entity.groupId
+            @Suppress("UNCHECKED_CAST")
+            editingOutbound = loaded as T
+        }
+        editingOutbound.init()
+        // Only the id and the group are not a draft: the rest of the cache is the user's unsaved work.
+        val draft = cacheSnapshot()
+        if (draft.isEmpty() && draftWasDirty) {
+            Toast.makeText(this, R.string.profile_draft_lost, Toast.LENGTH_LONG).show()
+        }
+        return true
     }
 
     protected fun ensureEditingOutbound(): T {
@@ -380,7 +426,13 @@ abstract class ProfileSettingsActivity<T : Outbound>(
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             preferenceManager.preferenceDataStore = DataStore.profileCacheStore
             try {
-                activity = (requireActivity() as ProfileSettingsActivity<*>).apply {
+                val host = requireActivity() as ProfileSettingsActivity<*>
+                // The preference screen is rebuilt inside super.onCreate, before onCreate restores the model.
+                if (!host.restoreAfterRecreation()) {
+                    host.finish()
+                    return
+                }
+                activity = host.apply {
                     createPreferences(savedInstanceState, rootKey)
                     attachValidation(this@MyPreferenceFragmentCompat)
                 }

@@ -2957,6 +2957,7 @@
     <string name="service_check_confirm">This checks %d profiles. Each one sends about 20 requests to the checked services. Continue?</string>
     <string name="sub_split_balancers">Split balancer configs</string>
     <string name="sub_split_balancers_sum">A subscription config with Xray balancers becomes one profile per server, so each can be pinged and chained.</string>
+    <string name="profile_draft_lost">The unsaved changes were lost: Android ended the app in the background.</string>
     <string name="xray_auto_select_servers">Auto-select · servers: %1$s</string>
     <string name="service_check_services_unknown">The list of services could not be loaded</string>
     <string name="service_check_too_many">A service check can test up to %d profiles at a time. Select fewer profiles.</string>

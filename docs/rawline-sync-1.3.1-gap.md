@@ -1,7 +1,7 @@
 # Rawline 1.3.1 → Tazevpn: что перенесено и что осталось
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1`. Реестр — `.sync/rawline-sync-state.json`
-(60 пунктов: 40 перенесено, 13 отклонено, 7 в ожидании).
+(60 пунктов: 42 перенесено, 13 отклонено, 5 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -36,14 +36,22 @@
 | Разбиение конфига с балансировщиками на серверы при импорте (настройка «Разделять конфиги с балансировщиками») | `outbound/import/ProfileImport.kt`, `res/xml/settings_subscriptions.xml` |
 | Автовыбор в списке: «Автовыбор · серверов: N» и тип `Xray` | `outbound/types/Custom.kt` |
 
+## Перенесено в проходах U058 (встроенные наборы правил) и U059 (черновик редактора)
+
+| Что | Файлы Tazevpn |
+|---|---|
+| Встроенные `.srs` из assets распаковываются в каталог ядра, конфиг называет их `initial_path` | `bg/BundledRuleSets.kt`, `outbound/config/ConfigGenerator.kt`, `outbound/config/GeneratorSettings.kt`, `bg/proto/CoreConfigs.kt` |
+| Скачивание наборов, которые используют пресеты, при сборке (необязательный шаг CI) | `scripts/fetch_rule_sets.py`, `.github/workflows/build.yml` |
+| Восстановление черновика редактора профиля после пересоздания процесса и сообщение о потере | `ui/profile/ProfileSettingsActivity.kt` |
+
 AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пересборка приложения.
 
 ## Осталось (по приоритету)
 
-1. **U057 MASQUE**: проба HTTP/2 через TCP:443 перед перебором портов 2408/4500/500; регистрация WARP
-   по выбранному региону (требует подсистемы `WarpCheck`); `WarpPresets` и `DefaultIpLists.warpSeeds` уже на месте.
-2. **U058 Bundled rule-sets** (`.srs` в assets + шаг CI).
-3. **U059 Черновик редактора профиля** при пересоздании процесса.
+1. **U057 MASQUE / U048 / U049**: регион рукопожатия (`handshake_region`), Psiphon-библиотека и путь к ней — требуют
+   новых полей и экспортов в закреплённом ядре (gomobile AAR), поэтому ждут пересборки ядра. Подсистема `WarpCheck`
+   (проверка WARP через сервер) в наше ядро переносится вместе с ними.
+2. **U011** обновление пинов транспортов и **U032** (NetBird/Sudoku) — тоже ждут ядро/вендоринг.
 
 Отклонено осознанно (13): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
 окна VK OAuth, деплой серверов (SSH/панель), CSQTT, десктопная часть ядра, переход на `throneproj/*`,
