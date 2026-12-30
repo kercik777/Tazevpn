@@ -325,7 +325,9 @@ jobs:
             # Kotlin prints both "e: file:///...kt:12:5 ..." and "...kt: (12, 5): ..."; warnings start with "w: ".
             grep -E "\.kt:" "$LOG" | grep -vE "^w: " | head -30
             grep -E "Caused by" "$LOG" | head -5
-          } 2>/dev/null | head -60 | while IFS= read -r line; do
+            # Anything the compiler printed that the filters above missed: the tail of the log, as it stands.
+            tail -60 "$LOG"
+          } 2>/dev/null | head -80 | while IFS= read -r line; do
             echo "::error::$line"
           done
           exit 0
@@ -396,7 +398,9 @@ jobs:
             # Kotlin prints both "e: file:///...kt:12:5 ..." and "...kt: (12, 5): ..."; warnings start with "w: ".
             grep -E "\.kt:" "$LOG" | grep -vE "^w: " | head -30
             grep -E "Caused by" "$LOG" | head -5
-          } 2>/dev/null | head -60 | while IFS= read -r line; do
+            # Anything the compiler printed that the filters above missed: the tail of the log, as it stands.
+            tail -60 "$LOG"
+          } 2>/dev/null | head -80 | while IFS= read -r line; do
             echo "::error::$line"
           done
           exit 0
