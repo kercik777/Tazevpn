@@ -127,20 +127,30 @@ class ChainSettingsActivity : ProfileSettingsActivity<Chain>(R.layout.layout_cha
         return scanError(proxyList.map { it.outbound })
     }
 
-    /** edit_chain.cpp editChainScanError: the hops above an auto selector and the ones below it are built as two separate chains. */
+    /** edit_chain.cpp editChainScanError: auto selectors and several full Xray configs split a chain into segments. */
     private fun scanError(topFirst: List<Outbound>): String {
-        var selectorAt = -1
-        for ((i, hop) in topFirst.withIndex()) {
-            if (hop.type != "autoselector") continue
-            if (selectorAt >= 0) return getString(R.string.validation_chain_selector_twice)
-            selectorAt = i
+        var selectorCount = 0
+        var xrayFullCount = 0
+        for (hop in topFirst) {
+            if ((hop as? Custom)?.isFullConfig() == true) {
+                return getString(R.string.validation_chain_custom_full_config)
+            }
+            if (hop.type == "autoselector") selectorCount++
+            if (hop.isXrayFullConfig()) xrayFullCount++
         }
-        if (selectorAt < 0) return segmentError(topFirst)
-        if (topFirst.any { it.isXrayFullConfig() || (it as? Custom)?.isFullConfig() == true }) {
-            return getString(R.string.validation_chain_selector_custom)
+        if (selectorCount == 0 && xrayFullCount <= 1) return segmentError(topFirst)
+        val segment = ArrayList<Outbound>()
+        for (hop in topFirst) {
+            if (hop.type == "autoselector" || hop.isXrayFullConfig()) {
+                if (segment.isNotEmpty()) {
+                    segmentError(segment).takeIf { it.isNotEmpty() }?.let { return it }
+                    segment.clear()
+                }
+                continue
+            }
+            segment.add(hop)
         }
-        // The selector stays in the lower part: an Xray hop below it switches back to sing-box to reach it.
-        return segmentError(topFirst.subList(selectorAt, topFirst.size)).ifEmpty { segmentError(topFirst.subList(0, selectorAt)) }
+        return if (segment.isNotEmpty()) segmentError(segment) else ""
     }
 
     /**
@@ -150,30 +160,21 @@ class ChainSettingsActivity : ProfileSettingsActivity<Chain>(R.layout.layout_cha
     private fun segmentError(topFirst: List<Outbound>): String {
         val count = topFirst.size
         var xrayFullConfigs = 0
-        var xrayFullConfigIndex = -1
-        var xrayHops = 0
         var transitions = 0
         var customFullConfig = false
         var inXray = false
+        // A full Xray config (a balancer) anywhere but alone at the entry runs as one of the chain's Xray hops.
+        val embedded = topFirst.any { it.isXrayFullConfig() } && (topFirst.any { it.isXray() } || !topFirst.first().isXrayFullConfig())
         for (k in 0 until count) {
             val hop = topFirst[count - 1 - k]
-            val xray = hop.isXray()
+            val xray = hop.isXray() || (embedded && hop.isXrayFullConfig())
             if (xray != inXray) transitions++
             inXray = xray
-            if (hop.isXrayFullConfig()) {
-                xrayFullConfigs++
-                xrayFullConfigIndex = k
-            }
-            if (xray) xrayHops++
+            if (hop.isXrayFullConfig()) xrayFullConfigs++
             if ((hop as? Custom)?.isFullConfig() == true) customFullConfig = true
         }
         if (customFullConfig) return getString(R.string.validation_chain_custom_full_config)
         if (xrayFullConfigs > 1) return getString(R.string.validation_chain_xray_full_configs)
-        if (xrayFullConfigs > 0 && xrayHops > 0) return getString(R.string.validation_chain_xray_full_config_mixed)
-        // A custom Xray config is reached through its local socks port, so nothing can come after it.
-        if (xrayFullConfigs == 1 && count > 1 && xrayFullConfigIndex != count - 1) {
-            return getString(R.string.validation_chain_xray_full_config_last)
-        }
         if (transitions > 2) return getString(R.string.validation_chain_transitions)
         return ""
     }
