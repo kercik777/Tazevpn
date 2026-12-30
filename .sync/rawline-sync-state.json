@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "updated_at": "2026-12-30",
-  "note": "Сверка RawlineMobile 1.2.7–1.2.9 продолжается; переносить только полезные не-VK/MAX изменения. Сборки и тесты не запускались и не запускать до окончания выбранных переносов.",
+  "note": "Сверка RawlineMobile 1.2.7–1.2.9 продолжается. Переносимые пункты коммитятся отдельно; компиляция и тесты запрещены до окончания выбранных переносов.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -384,11 +384,15 @@
       "title": "Действия для приложения/отдельного соединения долгим нажатием в списке соединений",
       "repo": "RawlineMobile",
       "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/ConnectionFeed.kt",
+        "app/src/main/java/tkm/vitamin/vpn/route/SimpleRules.kt"
+      ],
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
-      "note": "Изучен исходный код; даёт быстрые точечные правила маршрутизации. Нужна адаптация под Vitamin RouteProfile и меню профилей; риск средний."
+      "status": "migrated",
+      "note": "Перенесено в Vitamin: long-press приложения/соединения, правила для домена/IP/пакета к Direct/Proxy/Block/WARP bypass/серверу, закрытие выбранных соединений через аутентифицированный gRPC-Web, копирование адреса, expand/collapse. Добавлены тесты SimpleRules и закрытия соединения; покрытие не запускалось."
     },
     "U030": {
       "title": "Провайдерская маршрутизация: выключение и смена за один шаг; не отключать её из-за недоступной геобазы",

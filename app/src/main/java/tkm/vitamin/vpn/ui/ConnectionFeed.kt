@@ -22,6 +22,7 @@ internal data class ActiveConnection(
     val route: String,
     val upload: Long,
     val download: Long,
+    val rule: String = "",
 )
 
 internal class ConnectionFeed {
@@ -46,7 +47,7 @@ internal class ConnectionFeed {
                     if (id in active || active.size < MAX_ACTIVE) active[id] = ActiveConnection(
                         id, process, connection.string(8).ifEmpty { connection.string(7) },
                         connection.string(9).ifEmpty { connection.string(5) }, route,
-                        connection.number(16), connection.number(17),
+                        connection.number(16), connection.number(17), connection.string(18),
                     )
                 }
                 1 -> active[id]?.let { row ->
@@ -105,6 +106,42 @@ internal class ConnectionFeed {
         private const val MAX_FRAME = 4 * 1024 * 1024
         private val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false)
             .followSslRedirects(false).connectTimeout(3, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build()
+
+        /** Close selected connection UUIDs through sing-box's authenticated gRPC-Web control API. */
+        fun close(port: Int, secret: String, ids: List<String>): Boolean {
+            if (port !in 1..65535 || secret.isBlank()) return false
+            val quick = client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+            for (id in ids.distinct()) {
+                if (id.isBlank() || id.toByteArray(Charsets.UTF_8).size >= 128) return false
+                val message = Buffer().writeByte(0x0a).writeByte(id.toByteArray(Charsets.UTF_8).size).writeUtf8(id)
+                val framed = Buffer().writeByte(0).writeInt(message.size.toInt()).writeAll(message)
+                val request = Request.Builder()
+                    .url("http://127.0.0.1:$port/daemon.StartedService/CloseConnection")
+                    .header("Authorization", "Bearer $secret")
+                    .header("X-Grpc-Web", "1")
+                    .post(framed.readByteArray().toRequestBody("application/grpc-web+proto".toMediaType()))
+                    .build()
+                quick.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return false
+                    val source = response.body?.source() ?: return false
+                    var grpcStatus: String? = response.header("grpc-status") ?: "0"
+                    while (!source.exhausted()) {
+                        val flags = source.readByte().toInt() and 255
+                        val size = source.readInt()
+                        if (size !in 0..MAX_FRAME) return false
+                        val frame = Buffer()
+                        source.readFully(frame, size.toLong())
+                        if (flags and 0x80 != 0) {
+                            val trailers = frame.readUtf8()
+                            grpcStatus = Regex("(?:^|\\r?\\n)grpc-status: ?([^\\r\\n]+)", RegexOption.IGNORE_CASE)
+                                .find(trailers)?.groupValues?.get(1)?.trim() ?: grpcStatus
+                        } else if (flags != 0) return false
+                    }
+                    if (grpcStatus != "0") return false
+                }
+            }
+            return true
+        }
 
         fun subscribe(port: Int, secret: String) = callbackFlow {
             require(port in 1..65535 && secret.isNotBlank())
