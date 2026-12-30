@@ -3016,7 +3016,7 @@
     <string name="subscription_from_cache">Сервер подписки недоступен, используется последний сохранённый ответ</string>
     <string name="subscription_locked">Подписка задаётся разработчиком и не может быть изменена</string>
     <string name="onboarding_kicker">VITAMIN VPN</string>
-    <string name="onboarding_title">Make your VPN\nready to go</string>
+    <string name="onboarding_title">Set up your VPN</string>
     <string name="onboarding_subtitle">Two quick Android settings help keep your connection alive and put VPN controls right where you need them.</string>
     <string name="onboarding_steps_title">A smoother start</string>
     <string name="onboarding_steps_summary">Choose what works for you — both steps are optional</string>

@@ -1,5 +1,6 @@
 package tkm.vitamin.vpn.bg.test
 
+import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.ProxyEntity
 import tkm.vitamin.vpn.aidl.ITestSessionCallback
 import app.rawline.core.mobile.Mobile
@@ -112,7 +113,7 @@ object TestEngine {
     suspend fun queueUrlTests(
         ids: List<Long>,
         onResult: ((ProxyEntity) -> Unit)? = null,
-        showProgressNotification: Boolean = true,
+        showProgressNotification: Boolean = DataStore.subTestProgressNotification,
     ) {
         if (ids.isEmpty()) return
         session.lock()

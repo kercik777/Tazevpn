@@ -11,8 +11,8 @@
     <string name="sub_settings_selected">Выбранный сервер</string>
     <string name="sub_settings_notify">Уведомлять об обновлении подписок</string>
     <string name="sub_settings_notify_summary">Уведомление при изменении серверов после фонового обновления.</string>
-    <string name="sub_settings_test_notification">Показывать ход проверки серверов</string>
-    <string name="sub_settings_test_notification_summary">Если выключено, серверы всё равно проверяются в фоне, но подробный прогресс скрыт. Android может оставить тихое общее уведомление, пока выполняется фоновая задача.</string>
+    <string name="sub_settings_test_notification">Показывать уведомление URL-test</string>
+    <string name="sub_settings_test_notification_summary">По умолчанию выключено: проверки при подключении VPN и обновлении подписки всё равно выполняются и сохраняют результаты, но карточка прогресса скрыта. Путь: Настройки → Подписки → Обновление подписок. Android может оставить тихое общее уведомление фоновой задачи.</string>
     <string name="sub_settings_request">Запрос подписки</string>
     <string name="sub_settings_timeout">Тайм-аут запроса подписки (сек)</string>
     <string name="sub_settings_timeout_summary">%1$d сек; применяется к подключению и ожиданию данных</string>

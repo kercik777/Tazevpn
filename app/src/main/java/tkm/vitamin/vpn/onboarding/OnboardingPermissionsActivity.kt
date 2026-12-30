@@ -129,7 +129,7 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     private fun buildContent(): View {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(16))
+            setPadding(dp(16), dp(8), dp(16), dp(8))
         }
 
         val hero = FrameLayout(this).apply {
@@ -137,8 +137,7 @@ class OnboardingPermissionsActivity : ThemedActivity() {
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(accentA, 0xFF5B63D8.toInt(), accentB),
             ).apply { cornerRadius = dp(30).toFloat() }
-            setPadding(dp(22), dp(20), dp(22), dp(20))
-            minimumHeight = dp(248)
+            setPadding(dp(17), dp(13), dp(17), dp(13))
         }
         // Soft orbit shapes give the welcome panel depth without a bitmap or sacrificing legibility.
         hero.addView(View(this).apply {
@@ -174,10 +173,10 @@ class OnboardingPermissionsActivity : ThemedActivity() {
         }
         brand.addView(ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher)
-            background = rounded(Color.WHITE, 16)
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = rounded(Color.WHITE, 14)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             contentDescription = getString(R.string.app_name)
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        }, LinearLayout.LayoutParams(dp(36), dp(36)))
         brand.addView(label(getString(R.string.onboarding_kicker), 11f, Color.WHITE, true).apply {
             letterSpacing = 0.12f
             setPadding(dp(11), 0, 0, 0)
@@ -190,28 +189,31 @@ class OnboardingPermissionsActivity : ThemedActivity() {
             setOnClickListener { continueToApp() }
         })
         heroContent.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        heroContent.addView(label(getString(R.string.onboarding_title), 29f, Color.WHITE, true).apply {
-            setLineSpacing(dp(2).toFloat(), 1f)
-            setPadding(0, dp(23), dp(12), 0)
+        heroContent.addView(label(getString(R.string.onboarding_title), 25f, Color.WHITE, true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(11), dp(8), 0)
         })
-        heroContent.addView(label(getString(R.string.onboarding_subtitle), 14f, ColorUtils.setAlphaComponent(Color.WHITE, 224)).apply {
-            setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(0, dp(8), dp(4), 0)
+        heroContent.addView(label(getString(R.string.onboarding_subtitle), 12f, ColorUtils.setAlphaComponent(Color.WHITE, 224)).apply {
+            setLineSpacing(dp(2).toFloat(), 1f)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(5), dp(4), 0)
         })
         progressView = label("", 12f, Color.WHITE, true).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             background = rounded(ColorUtils.setAlphaComponent(Color.WHITE, 34), 16)
             letterSpacing = 0.02f
         }
-        heroContent.addView(progressView, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(18) })
+        heroContent.addView(progressView, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(8) })
         hero.addView(heroContent, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        column.addView(hero, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(20) })
+        column.addView(hero, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
-        column.addView(label(getString(R.string.onboarding_steps_title), 17f, MobilePalette.text, true).apply {
+        column.addView(label(getString(R.string.onboarding_steps_title), 16f, MobilePalette.text, true).apply {
             setPadding(dp(2), 0, 0, dp(4))
         })
-        column.addView(label(getString(R.string.onboarding_steps_summary), 13f, MobilePalette.muted).apply {
-            setPadding(dp(2), 0, 0, dp(14))
+        column.addView(label(getString(R.string.onboarding_steps_summary), 12f, MobilePalette.muted).apply {
+            setPadding(dp(2), 0, 0, dp(8))
         })
 
         column.addView(stepCard(
@@ -254,13 +256,13 @@ class OnboardingPermissionsActivity : ThemedActivity() {
         primaryView = primaryButton("") { primaryAction() }
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(14))
+            setPadding(dp(16), dp(6), dp(16), dp(10))
             addView(label(getString(R.string.onboarding_note), 11f, MobilePalette.muted).apply {
                 gravity = Gravity.CENTER
                 maxLines = 2
-                setPadding(dp(8), 0, dp(8), dp(10))
+                setPadding(dp(8), 0, dp(8), dp(6))
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            addView(primaryView, LinearLayout.LayoutParams(MATCH_PARENT, dp(58)))
+            addView(primaryView, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)))
         }
 
         val root = LinearLayout(this).apply {
@@ -294,62 +296,61 @@ class OnboardingPermissionsActivity : ThemedActivity() {
     ): View {
         val step = Step(done, chip, actionText, action)
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(17), dp(16), dp(17), dp(15))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(11), dp(13), dp(11))
             background = RippleDrawable(
                 ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentA, 28)),
-                rounded(MobilePalette.surface, 24),
+                rounded(MobilePalette.surface, 22),
                 null,
             )
             isClickable = true
             isFocusable = true
             setOnClickListener { step.action() }
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                bottomMargin = dp(12)
+                bottomMargin = dp(8)
             }
         }
 
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
         step.icon = ImageView(this).apply {
             setImageResource(iconRes)
             setColorFilter(accentA)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(9), dp(9), dp(9), dp(9))
             background = halo(accentA)
         }
-        topRow.addView(step.icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+        card.addView(step.icon, LinearLayout.LayoutParams(dp(42), dp(42)))
 
-        val titleView = label(title, 17f, MobilePalette.text, true).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
         }
-        topRow.addView(titleView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-            marginStart = dp(13)
-            marginEnd = dp(8)
-        })
-        step.badge = label("", 10f, MobilePalette.muted, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-        }
-        topRow.addView(step.badge, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        card.addView(topRow)
-
-        card.addView(label(description, 13f, MobilePalette.muted).apply {
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(2), dp(12), dp(2), dp(13))
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        val actionPill = LinearLayout(this).apply {
+        val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = rounded(ColorUtils.setAlphaComponent(accentA, if (MobilePalette.light) 22 else 42), 14)
-            step.actionView = label(actionText() + "  ›", 13f, accentA, true)
-            addView(step.actionView, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        card.addView(actionPill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        heading.addView(label(title, 15f, MobilePalette.text, true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        step.badge = label("", 10f, MobilePalette.muted, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        heading.addView(step.badge, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            marginStart = dp(6)
+        })
+        texts.addView(heading)
+        texts.addView(label(description, 12f, MobilePalette.muted).apply {
+            setLineSpacing(dp(1).toFloat(), 1f)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(3), 0, 0)
+        })
+        step.actionView = label("", 11f, accentA, true).apply {
+            setPadding(0, dp(4), 0, 0)
+        }
+        texts.addView(step.actionView)
+        card.addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
         steps.add(step)
         return card
