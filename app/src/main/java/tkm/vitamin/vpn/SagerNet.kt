@@ -20,9 +20,9 @@ import androidx.core.content.getSystemService
 import tkm.vitamin.vpn.appwidget.Widgets
 import tkm.vitamin.vpn.bg.CoreRuntime
 import tkm.vitamin.vpn.bg.GeoAssetScheduler
-import tkm.vitamin.vpn.scan.IpListUpdater
 import tkm.vitamin.vpn.scan.IpListsRepo
 import tkm.vitamin.vpn.scan.IpScansRepo
+import tkm.vitamin.vpn.scan.ScannerStartup
 import tkm.vitamin.vpn.bg.SagerConnection
 import tkm.vitamin.vpn.bg.autoselector.AutoSelectorRuntime
 import tkm.vitamin.vpn.database.DataStore
@@ -126,7 +126,8 @@ class SagerNet : Application(),
             runOnDefaultDispatcher { File(filesDir, "custom_icon").deleteRecursively() }
             RemoteRouteUpdater.schedule()
             SubscriptionScheduler.schedule()
-            IpListUpdater.schedule()
+            // The seeded IP lists and their migrations, then the list updater.
+            ScannerStartup.start()
             // The scan runner lives in this process; any Running row is stale after a main-process restart.
             runOnDefaultDispatcher {
                 IpScansRepo.normalizeInterrupted()

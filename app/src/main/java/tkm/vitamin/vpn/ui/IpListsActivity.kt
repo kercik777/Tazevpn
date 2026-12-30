@@ -22,6 +22,7 @@ import android.provider.OpenableColumns
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.withContext
 import tkm.vitamin.vpn.R
+import tkm.vitamin.vpn.scan.DefaultIpLists
 import tkm.vitamin.vpn.scan.IpList
 import tkm.vitamin.vpn.scan.IpListParse
 import tkm.vitamin.vpn.scan.IpListUpdater
@@ -65,6 +66,10 @@ class IpListsActivity : ThemedActivity() {
                     setOnClickListener { importPick.launch(arrayOf("*/*")) }
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(Button(this@IpListsActivity).apply {
+                    text = getString(R.string.iplist_add_defaults)
+                    setOnClickListener { addDefaults() }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(Button(this@IpListsActivity).apply {
                     text = getString(R.string.iplist_refresh_all)
                     setOnClickListener {
                         lifecycleScope.launch(Dispatchers.IO) {
@@ -102,6 +107,18 @@ class IpListsActivity : ThemedActivity() {
     override fun onResume() {
         super.onResume()
         reload()
+    }
+
+    /** Puts back the seeded lists (WARP ranges, resolvers) the user deleted; says so when they are all present. */
+    private fun addDefaults() {
+        lifecycleScope.launch {
+            val added = withContext(Dispatchers.IO) { DefaultIpLists.ensureAll() }
+            if (added == 0) {
+                Toast.makeText(this@IpListsActivity, R.string.iplist_defaults_present, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            reload()
+        }
     }
 
     private fun reload() {

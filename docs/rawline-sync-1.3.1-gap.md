@@ -1,7 +1,7 @@
 # Rawline 1.3.1 → Tazevpn: что перенесено и что осталось
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1`. Реестр — `.sync/rawline-sync-state.json`
-(60 пунктов: 38 перенесено, 13 отклонено, 9 в ожидании).
+(60 пунктов: 39 перенесено, 13 отклонено, 8 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -26,17 +26,17 @@
 | Каталог услуг через сервис (`describeServiceChecks`), шаг в модели панели | `bg/CoreService.kt`, `ui/test/TestSessionClient.kt`, `ui/test/TestSessionModel.kt`, `ui/test/TestUiState.kt` |
 | Вход: «Составной тест» в меню группы | `ui/MobileHomeFragment.kt` |
 | Импорт IP-списков из файлов (SAF, отчёт, лимит 16 МБ) | `ui/IpListsActivity.kt` |
+| Списки по умолчанию: WARP WireGuard/MASQUE, резолверы Ирана/России, маркеры и миграции семян, восстановление при старте | `scan/DefaultIpLists.kt`, `scan/WarpPresets.kt`, `scan/ScannerStartup.kt`, `ui/IpListsActivity.kt` |
 
 AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пересборка приложения.
 
 ## Осталось (по приоритету)
 
-1. **U060 IP-списки**: дефолтные (сид) списки при первом запуске.
-2. **U056 Xray balancers**: полные конфиги с `routing.balancers` → серверы и цепочки.
-4. **U057 MASQUE**: проба HTTP/2 через TCP:443 перед перебором портов 2408/4500/500; регистрация WARP
-   по выбранному региону (требует подсистемы `WarpCheck`).
-5. **U058 Bundled rule-sets** (`.srs` в assets + шаг CI).
-6. **U059 Черновик редактора профиля** при пересоздании процесса.
+1. **U056 Xray balancers**: полные конфиги с `routing.balancers` → серверы и цепочки.
+2. **U057 MASQUE**: проба HTTP/2 через TCP:443 перед перебором портов 2408/4500/500; регистрация WARP
+   по выбранному региону (требует подсистемы `WarpCheck`); `WarpPresets` и `DefaultIpLists.warpSeeds` уже на месте.
+3. **U058 Bundled rule-sets** (`.srs` в assets + шаг CI).
+4. **U059 Черновик редактора профиля** при пересоздании процесса.
 
 Отклонено осознанно (13): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
 окна VK OAuth, деплой серверов (SSH/панель), CSQTT, десктопная часть ядра, переход на `throneproj/*`,
