@@ -14,6 +14,22 @@ object Key {
     const val SERVICE_MODE = "serviceMode"
     const val MODE_VPN = "vpn"
     const val MODE_PROXY = "proxy"
+    const val MODE_ROOT = "root"
+
+    /** The kill switch: the tunnel stays up (and the service too) while nothing gets through. */
+    const val KILL_SWITCH = "kill_switch"
+
+    // Root mode: the privileged helper service (RootTunService) and its tether/tproxy options.
+    const val ROOT_HIDE_INTERFACE = "rootHideInterface"
+    const val ROOT_INTERFACE_NAME = "rootInterfaceName"
+    const val ROOT_PORT_LOCK = "rootPortLock"
+    const val ROOT_DNS_ALL_APPS = "rootDnsAllApps"
+    const val ROOT_OTHER_USERS = "rootOtherUsers"
+    const val ROOT_TETHER = "rootTether"
+    const val ROOT_HOTSPOT_ONLY = "rootHotspotOnly"
+    const val ROOT_VPN_REDIRECT = "rootVpnRedirect"
+    const val ROOT_TPROXY = "rootTproxy"
+    const val ROOT_HIDE_VPN_SERVICE = "rootHideVpnService"
 
     const val PROXY_APPS = "proxyApps"
     const val BYPASS_MODE = "bypassMode"
@@ -98,5 +114,11 @@ object Action {
 
     /** The auto-selector [EXTRA_PROFILE_ID] goes back to automatic in the running core. */
     const val AUTO_SELECTOR_AUTOMATIC = "tkm.vitamin.vpn.AUTO_SELECTOR_AUTOMATIC"
+
+    /** The kill switch is turned off: the tunnel that blocks everything goes down. */
+    const val KILL_SWITCH_OFF = "tkm.vitamin.vpn.KILL_SWITCH_OFF"
+
+    /** The kill switch's tunnel is no longer needed: a start of another mode takes over. */
+    const val KILL_SWITCH_RELEASE = "tkm.vitamin.vpn.KILL_SWITCH_RELEASE"
     const val EXTRA_PROFILE_ID = "profileId"
 }

@@ -7,18 +7,25 @@ import android.content.Intent
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.OsConstants
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
+import tkm.vitamin.vpn.Key
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
+import tkm.vitamin.vpn.bg.RootTunService
+import tkm.vitamin.vpn.bg.root.RootAutoRedirect
+import tkm.vitamin.vpn.bg.root.RootClient
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.utils.DefaultNetworkListener
 import tkm.vitamin.vpn.utils.PackageCache
 import tkm.vitamin.vpn.utils.WifiStateAccess
+import app.rawline.core.mobile.AutoRedirectHandler
+import app.rawline.core.mobile.AutoRedirectSession
 import app.rawline.core.mobile.ConnectionOwner
 import app.rawline.core.mobile.InterfaceUpdateListener
 import app.rawline.core.mobile.LocalDNSTransport
@@ -60,6 +67,19 @@ class NativeInterface : PlatformInterface {
         return service.openTun(options)
     }
 
+    override fun usePlatformAutoRedirect(): Boolean = try {
+        DataStore.serviceMode == Key.MODE_VPN && DataStore.rootVpnRedirect
+    } catch (_: Throwable) {
+        false
+    }
+
+    override fun createAutoRedirect(options: ByteArray, handler: AutoRedirectHandler): AutoRedirectSession =
+        RootAutoRedirect.start(options, handler)
+
+    override fun controlTransparentSocket(fd: Int, bindAddress: String, bindPort: Int) {
+        ParcelFileDescriptor.fromFd(fd).use { RootClient.controlTransparentSocket(it, bindAddress, bindPort) }
+    }
+
     override fun useProcFS(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
     override fun findConnectionOwner(
@@ -69,14 +89,19 @@ class NativeInterface : PlatformInterface {
         destinationAddress: String,
         destinationPort: Int,
     ): ConnectionOwner {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            error("android: connection owner lookup requires API 29")
+        var uid = if (DataStore.baseService is RootTunService) {
+            // Only the active VpnService may ask ConnectivityManager; the root helper reads procfs instead.
+            RootClient.findConnectionOwner(ipProtocol, sourceAddress, sourcePort, destinationAddress, destinationPort)
+        } else {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                error("android: connection owner lookup requires API 29")
+            }
+            SagerNet.connectivity.getConnectionOwnerUid(
+                ipProtocol,
+                InetSocketAddress(sourceAddress, sourcePort),
+                InetSocketAddress(destinationAddress, destinationPort),
+            )
         }
-        var uid = SagerNet.connectivity.getConnectionOwnerUid(
-            ipProtocol,
-            InetSocketAddress(sourceAddress, sourcePort),
-            InetSocketAddress(destinationAddress, destinationPort),
-        )
         if (ipProtocol == OsConstants.IPPROTO_UDP) {
             val found = UdpOwnerCache.resolve(
                 "$sourceAddress|$sourcePort|$destinationAddress|$destinationPort",

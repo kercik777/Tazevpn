@@ -424,6 +424,19 @@
             android:process=":bg" />
 
         <service
+            android:name="tkm.vitamin.vpn.bg.RootTunService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted"
+            android:process=":bg"
+            tools:ignore="ForegroundServicePermission" />
+
+        <!-- The root helper's calls for the other processes: only :bg binds the libsu root service. -->
+        <service
+            android:name="tkm.vitamin.vpn.bg.root.RootBridgeService"
+            android:exported="false"
+            android:process=":bg" />
+
+        <service
             android:name="tkm.vitamin.vpn.bg.TileService"
             android:exported="true"
             android:foregroundServiceType="systemExempted"

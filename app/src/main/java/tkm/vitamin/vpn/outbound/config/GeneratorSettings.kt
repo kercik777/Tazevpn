@@ -41,8 +41,22 @@ data class GeneratorSettings(
     val customInboundJson: String = "",
 
     // ---- tun (only in VPN mode)
-    /** spmode_vpn (SettingsRepo.h:48) <- DataStore.serviceMode == Key.MODE_VPN. */
+    /**
+     * spmode_vpn (SettingsRepo.h:48) <- the VPN or Root service mode, which both run the tun inbound ([tproxyRoot]:
+     * a `root_tproxy` one instead).
+     */
     val vpnMode: Boolean = false,
+    /**
+     * DataStore.rootMode (Android-only): the root helper opens the tun, not a VpnService, and its uid rules pick the
+     * apps. FakeIP is off since the apps outside the tun share the system resolver's cache.
+     */
+    val rootMode: Boolean = false,
+    /** DataStore.rootHideInterface: Root mode's tun has no address, so it gets the network's MTU and the gVisor stack. */
+    val rootHideInterface: Boolean = false,
+    /** DataStore.rootTproxy (Android-only): Root mode without an interface, see [tproxyRoot]. */
+    val rootTproxy: Boolean = false,
+    /** DataStore.rootVpnRedirect (Android-only): VPN mode's tun gets `auto_redirect`, which root runs for the platform. */
+    val rootVpnRedirect: Boolean = false,
     /** vpn_mtu (SettingsRepo.h:236). */
     val tunMtu: Int = 1500,
     val tunStack: String = "",
@@ -56,6 +70,8 @@ data class GeneratorSettings(
     val ipv6Enabled: Boolean = false,
     /** !disable_private_range_bypass (SettingsRepo.h:238). */
     val bypassLan: Boolean = true,
+    /** DataStore.killSwitch: the tunnel lets nothing out around itself, so direct ip_cidr values stay in it. */
+    val killSwitch: Boolean = false,
     val lanSharingEnabled: Boolean = false,
     /** VPN mode: a loopback mixed inbound that carries the app's own requests, since the app is outside its tun. */
     val appProxyEnabled: Boolean = false,
@@ -191,6 +207,15 @@ data class GeneratorSettings(
 ) {
     /** The mixed inbound's `listen`: inbound_address as stored. */
     val mixedListen: String get() = inboundAddress
+
+    /** Root mode without an interface: the root helper TPROXYs the captured traffic into a `root_tproxy` inbound. */
+    val tproxyRoot: Boolean get() = rootMode && rootTproxy
+
+    /** Root mode's tun without an address ([rootHideInterface]). */
+    val hiddenRootTun: Boolean get() = rootMode && rootHideInterface && !rootTproxy
+
+    /** VPN + root: VPN mode with [rootVpnRedirect]. */
+    val vpnRedirect: Boolean get() = vpnMode && !rootMode && rootVpnRedirect
 
     companion object {
         /** defaultTunPrivateRanges (SettingsRepo.h:18-21). */

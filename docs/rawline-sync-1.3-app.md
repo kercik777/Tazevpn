@@ -67,6 +67,15 @@
 слушатель уровня логов вызывает `needRestart()` только при другом значении. Повторный выбор того же
 пункта больше не перезапускает сервис.
 
+## Перенесено в этом проходе (Rawline 1.3.0, Android arm64)
+
+| № | Что | Где |
+|---|-----|-----|
+| U039 | Root mode (`MODE_ROOT`): привилегированный хелпер через libsu, root-тун и TPROXY-захват, port lock, tether/hotspot, скрытие интерфейса и VpnService | ядро `rawline-core/core/mobile/root_*.go`, `tproxy_linux.go`, `redirect*.go`, `platform.go`/`context.go`/`service.go`; приложение `bg/RootTunService.kt`, `bg/root/*`, `ui/settings/{RootSettingsScreen,ServiceModes}.kt`, AIDL `IRootService`/`IAutoRedirect*`, `settings_root.xml`, libsu 6.0.0, манифест |
+| U052 | Kill switch: блокирующий туннель на время старта/перезапуска/стопа, удержание уведомления и сервиса, действия `KILL_SWITCH_OFF`/`KILL_SWITCH_RELEASE` | `bg/KillSwitch.kt`, `bg/VpnService.kt`, `bg/BaseService.kt`, `SagerNet`, `Constants`, `settings_general.xml` |
+
+Оба пункта проверяются только на рутированном устройстве (запуск/остановка root-режима, очистка правил, работа kill switch).
+
 ## Осталось (pending)
 
 | № | Что | Почему не сейчас |
@@ -75,7 +84,6 @@
 | U049 | `Mobile.setPsiphonBinaryPath(nativeLibraryDir)` в `CoreRuntime` | метода нет в ядре; нужен новый экспорт gomobile и пересборка AAR |
 | U011 | olcRTC-бандл | транспорт живёт в исключённом VK/relay-семействе (`internal/relay`, `bg/carrier`, `deploy`): запрет ваш, не технический |
 | U032 | NetBird / Sudoku | реализованы только в десктопном C++-ядре (`src/configs/outbounds/netbird.cpp`, `sudoku.cpp`); в мобильном Go-ядре типа нет ни у нас, ни у upstream — редактор создавал бы нерабочий профиль |
-| U039 | Root mode и маршрутизация hotspot | код есть в мобильном Go-ядре (`core/mobile/root_*.go`, `tproxy_*.go`) и в приложении, но это единый lifecycle/security path и он требует рутированного устройства для проверки |
 | U048 | MASQUE Psiphon-регионы (`handshake_region`) | ядро поднимает внешний процесс `psiphon-tunnel-core`; `script/build_psiphon.sh` собирает его только для Windows/macOS/Linux, Android-артефакта нет |
 | U049 | `Mobile.setPsiphonBinaryPath` | указатель на `libpsiphon.so`, которого в APK нет по той же причине |
 

@@ -40,6 +40,8 @@ class GeneratedConfig(
     @JvmField val routeRuleOrigins: List<RouteRuleOrigin> = emptyList(),
     @JvmField val outboundNames: Map<String, String> = emptyMap(),
     @JvmField val optionalCarrierKeys: Set<String> = emptySet(),
+    /** Root mode without an interface: what the root helper captures for the TPROXY inbound, null otherwise. */
+    @JvmField val rootTproxy: RootTproxyCapture? = null,
 ) {
     val ok: Boolean get() = error == null
 
@@ -114,4 +116,13 @@ class ChainStepBuild(
     @JvmField val invalidHops: Set<Int> = emptySet(),
     @JvmField val vpnEndpointTags: List<String> = emptyList(),
     @JvmField val hasLanding: Boolean = false,
+)
+
+/** What Root mode without an interface captures: the per-app lists, the bypassed destinations and IPv6 (rootTproxy). */
+class RootTproxyCapture(
+    @JvmField val includePackages: List<String>,
+    @JvmField val excludePackages: List<String>,
+    /** The destinations left out of the capture, both families. */
+    @JvmField val bypass: List<String>,
+    @JvmField val ipv6: Boolean,
 )

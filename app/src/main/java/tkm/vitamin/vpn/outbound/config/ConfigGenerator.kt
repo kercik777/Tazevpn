@@ -68,9 +68,15 @@ class ConfigGenerator @JvmOverloads constructor(
         if (custom != null && custom.isFullConfig()) {
             val core = custom.build(buildContext).json
             if (core.isEmpty()) return GeneratedConfig.failure("Custom full config is not a valid JSON object")
+            var tproxy: RootTproxyCapture? = null
             if(settings.vpnMode && core.array("inbounds").filterIsInstance<JsonObject>().none { it.string("type")=="tun" }) {
                 val inbounds=core.array("inbounds")
-                inbounds.add(buildTunInbound(BuildState(forTest=false, ports)))
+                val state=BuildState(forTest=false, ports)
+                if(settings.tproxyRoot) {
+                    inbounds.add(buildTproxyInbound(state) ?: return GeneratedConfig.failure(state.error.orEmpty()))
+                    inbounds.add(dnsInbound())
+                    tproxy=rootTproxyCapture(state)
+                } else inbounds.add(buildTunInbound(state))
                 core["inbounds"]=inbounds
                 if(core.obj("dns").array("servers").isEmpty()) {
                     core["dns"]=jsonObjectOf("servers" to JsonArray.of(jsonObjectOf(
@@ -84,7 +90,7 @@ class ConfigGenerator @JvmOverloads constructor(
                 }
                 core["route"]=route
             }
-            if(settings.vpnMode && settings.perAppEnabled) VpnAppGuard.apply(core,settings.perAppAllowedUids,settings.perAppBypass)
+            if(appGuard) VpnAppGuard.apply(core,settings.perAppAllowedUids,settings.perAppBypass)
             return GeneratedConfig(
                 coreConfig = core.toCompact(),
                 xrayConfig = null,
@@ -97,6 +103,7 @@ class ConfigGenerator @JvmOverloads constructor(
                 skipped = emptyMap(),
                 tunIPv4Cidr = tunIPv4CidrOf(core),
                 error = null,
+                rootTproxy = tproxy,
                 involvedProfileIds = reads.ids,
             )
         }
@@ -146,7 +153,7 @@ class ConfigGenerator @JvmOverloads constructor(
         val routeOrigins = routeRules.filterIsInstance<JsonObject>().map { rule ->
             state.routeRuleOrigins[rule] ?: RouteRuleOrigin(RouteRuleOriginKind.QUIC_GUARD)
         }
-        if(settings.vpnMode && settings.perAppEnabled) VpnAppGuard.apply(state.coreConfig,settings.perAppAllowedUids,settings.perAppBypass)
+        if(appGuard) VpnAppGuard.apply(state.coreConfig,settings.perAppAllowedUids,settings.perAppBypass)
         val guardCount = (state.coreConfig.obj("route").array("rules").size - routeRules.size).coerceAtLeast(0)
         buildExperimentalSection(state)
         buildServicesSection(state)
@@ -168,6 +175,7 @@ class ConfigGenerator @JvmOverloads constructor(
             error = null,
             involvedProfileIds = reads.ids,
             autoSelector = state.autoSelector,
+            rootTproxy = if (settings.tproxyRoot) rootTproxyCapture(state) else null,
             carrierPlans = state.carrierPlans.values.toList(),
             optionalCarrierKeys = state.selectorCarriers.mapNotNull { state.carrierPlans[it]?.key }.toSet() -
                 state.requiredCarriers.mapNotNull { state.carrierPlans[it]?.key }.toSet(),
@@ -733,13 +741,53 @@ class ConfigGenerator @JvmOverloads constructor(
         state.coreConfig["certificate"] = jsonObjectOf("store" to if (settings.useMozillaCerts) "mozilla" else "system")
     }
 
+    /** Not in Root mode: its uid rules pick the apps, and it also carries other apps' DNS and tethered devices. */
+    private val appGuard: Boolean get() = settings.vpnMode && !settings.rootMode && settings.perAppEnabled
+
+    private fun dnsInbound(): JsonObject =
+        jsonObjectOf("tag" to Tags.DNS_IN, "type" to "direct", "listen" to "127.0.0.1", "listen_port" to settings.dnsInPort)
+
+    /**
+     * Root mode without an interface: the root helper TPROXYs the captured traffic into this listener, which takes the
+     * tun's place in the rules. Its port is leased with the bridge ports, a free one each start.
+     */
+    private fun buildTproxyInbound(state: BuildState): JsonObject? {
+        val port = state.ports.reserve(1, "::")[0].takeIf { it > 0 } ?: state.ports.reserve(1, "0.0.0.0")[0]
+        if (port <= 0) {
+            state.error = "No free port for the TPROXY inbound"
+            return null
+        }
+        return jsonObjectOf("tag" to Tags.TPROXY_IN, "type" to ROOT_TPROXY_TYPE, "listen" to "::", "listen_port" to port)
+    }
+
+    /**
+     * Root mode without an interface (TPROXY) has no tun inbound to carry what the root helper captures: the per-app
+     * lists, IPv6, and the tun's route_exclude_address minus the tun's own subnets.
+     */
+    private fun rootTproxyCapture(state: BuildState): RootTproxyCapture {
+        val packages = perAppList()
+        return RootTproxyCapture(
+            includePackages = if (settings.perAppBypass) emptyList() else packages,
+            excludePackages = if (settings.perAppBypass) packages else emptyList(),
+            bypass = routeExcludeAddresses(state, tunSubnets = false),
+            ipv6 = settings.ipv6Enabled,
+        )
+    }
+
+    /** The per-app packages, empty while the per-app mode is off. */
+    private fun perAppList(): List<String> =
+        if (settings.perAppEnabled) settings.perAppPackages.map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+
+    /** The inbound of the platform's captured traffic: tun-in, or tproxy-in in Root mode without an interface. */
+    private val captureInbound: String get() = if (settings.tproxyRoot) Tags.TPROXY_IN else Tags.TUN_IN
+
     /** buildInboundSection (:1118-1210): dns-in, mixed-in, tun-in, then the custom inbounds; bridges come later. */
     private fun buildInboundSection(state: BuildState) {
         if (state.forTest) return
         val inbounds = JsonArray()
         // Android apps share loopback across UIDs. VPN uses the core's native TUN,
         // so exposing a second proxy/DNS listener would bypass per-app VPN selection.
-        if (!settings.vpnMode) inbounds.add(jsonObjectOf("tag" to Tags.DNS_IN, "type" to "direct", "listen" to "127.0.0.1", "listen_port" to settings.dnsInPort))
+        if (!settings.vpnMode || settings.tproxyRoot) inbounds.add(dnsInbound())
         if ((settings.mixedInboundEnabled && !settings.vpnMode) || (settings.vpnMode && (settings.lanSharingEnabled || settings.appProxyEnabled))) {
             require(settings.mixedPort != settings.httpPort) { "SOCKS5 and HTTP ports must differ" }
             val mixed = jsonObjectOf(
@@ -760,7 +808,10 @@ class ConfigGenerator @JvmOverloads constructor(
                 if (!settings.httpProxyAuth && settings.vpnMode && settings.lanSharingEnabled) http.remove("users")
             })
         }
-        if (settings.vpnMode) inbounds.add(buildTunInbound(state))
+        when {
+            settings.tproxyRoot -> buildTproxyInbound(state)?.let { inbounds.add(it) }
+            settings.vpnMode -> inbounds.add(buildTunInbound(state))
+        }
         for (item in JsonInput.parseObject(settings.customInboundJson).array("inbounds")) inbounds.add(item)
         state.coreConfig["inbounds"] = inbounds
     }
@@ -791,8 +842,13 @@ class ConfigGenerator @JvmOverloads constructor(
         tun["tag"] = Tags.TUN_IN
         tun["type"] = "tun"
         tun["auto_route"] = true
-        tun["mtu"] = settings.tunMtu
-        if (settings.tunStack.isNotEmpty()) {
+        // VPN + root: root runs the redirect for the platform.
+        if (settings.vpnRedirect) tun["auto_redirect"] = true
+        tun["mtu"] = if (settings.hiddenRootTun) ROOT_HIDDEN_TUN_MTU else settings.tunMtu
+        if (settings.hiddenRootTun) {
+            // The system stack answers TCP from the tun's own address, which the kernel only takes while it is assigned.
+            tun["stack"] = "gvisor"
+        } else if (settings.tunStack.isNotEmpty()) {
             require(settings.tunStack in setOf("system", "gvisor", "mixed")) { "Unknown TUN stack" }
             tun["stack"] = settings.tunStack
         }
@@ -826,7 +882,7 @@ class ConfigGenerator @JvmOverloads constructor(
      * address sets (D13). The desktop cuts the tun subnet out only on macOS; Android needs it too, since the tun DNS
      * address (tun address + 1) lies in 172.16.0.0/12 and an excluded one takes every query out of the tunnel (D13).
      */
-    private fun routeExcludeAddresses(state: BuildState): List<String> {
+    private fun routeExcludeAddresses(state: BuildState, tunSubnets: Boolean = true): List<String> {
         val pre = state.prerequisites
         var excluded: List<String> = ArrayList<String>().apply {
             if (settings.bypassLan) {
@@ -834,7 +890,8 @@ class ConfigGenerator @JvmOverloads constructor(
                 add("255.255.255.255/32")
                 addAll(pre.bypassedPrivateRanges)
             }
-            if (settings.enableTunRouting && !state.remotePrivateNetworks) {
+            // The kill switch lets nothing out around the tun, so direct IPs reach the direct outbound.
+            if (settings.enableTunRouting && !settings.killSwitch && !state.remotePrivateNetworks) {
                 // The route rule drops a bare IPv6's zone (Prefixable), so the exclusion must too; anything unparsable fails that rule anyway.
                 for (item in pre.directIpCidrs) {
                     var text = item.trim()
@@ -845,6 +902,7 @@ class ConfigGenerator @JvmOverloads constructor(
             }
             if (state.sstpRemoteLan && settings.bypassLan) addAll(settings.localLanCidrs)
         }
+        if (!tunSubnets) return excluded
         excluded = Cidrs.subtract(excluded, settings.tunIPv4Cidr)
         if (settings.ipv6Enabled) excluded = Cidrs.subtract(excluded, settings.tunIPv6Cidr)
         return excluded
@@ -1443,7 +1501,7 @@ class ConfigGenerator @JvmOverloads constructor(
             else -> return null
         }
         return jsonObjectOf(
-            "inbound" to JsonArray.of(Tags.DNS_IN, Tags.MIXED_IN, Tags.TUN_IN),
+            "inbound" to JsonArray.of(Tags.DNS_IN, Tags.MIXED_IN, captureInbound),
             "query_type" to JsonArray.of(dropped),
             "action" to "predefined",
         )
@@ -1599,7 +1657,7 @@ class ConfigGenerator @JvmOverloads constructor(
             append(jsonObjectOf("action" to "sniff").also { if (!settings.sniffRouteOnly) it["override_destination"] = true }, RouteRuleOriginKind.SNIFF)
         }
         if (settings.resolveDomainStrategy.isNotEmpty()) {
-            append(jsonObjectOf("inbound" to JsonArray.of(Tags.MIXED_IN, "http-in", Tags.TUN_IN), "action" to "resolve", "strategy" to settings.resolveDomainStrategy), RouteRuleOriginKind.RESOLVE)
+            append(jsonObjectOf("inbound" to JsonArray.of(Tags.MIXED_IN, "http-in", captureInbound), "action" to "resolve", "strategy" to settings.resolveDomainStrategy), RouteRuleOriginKind.RESOLVE)
         }
         append(jsonObjectOf("protocol" to "dns", "action" to "hijack-dns"), RouteRuleOriginKind.DNS_HIJACK)
         if (!state.forTest) append(jsonObjectOf("inbound" to Tags.DNS_IN, "action" to "reject"), RouteRuleOriginKind.DNS_INBOUND_REJECT)
@@ -1853,6 +1911,12 @@ class ConfigGenerator @JvmOverloads constructor(
 
         /** The empty binary rule-set a deferred start begins uncached sets with, relative to the core's working dir. */
         const val EMPTY_RULE_SET_PATH = "empty-rule-set.srs"
+
+        /** Root mode's hidden tun takes the default network's MTU: a connected socket's IP_MTU reports the route's. */
+        private const val ROOT_HIDDEN_TUN_MTU = 1500
+
+        /** The core's transparent listener of Root mode without an interface (Rawline core/mobile). */
+        const val ROOT_TPROXY_TYPE = "root_tproxy"
 
         private val SELECTOR_PREFIXES = listOf("ruleset:", "domain:", "suffix:", "keyword:", "regex:", "ip:")
 

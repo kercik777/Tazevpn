@@ -87,14 +87,16 @@ class MobileHomeFragment : ToolbarFragment() {
     private fun homeSwitchesOn()=DataStore.configurationStore.getString("qmobileHomeControl")=="switches"
     /** A switch starts or stops its own mode; turning on the other one moves the running connection over. */
     private fun pickMode(mode: String) {
+        // With Root chosen, the TUN switch runs Root's tun.
+        val target = tkm.vitamin.vpn.ui.settings.ServiceModes.ofSwitch(mode)
         val state=DataStore.serviceState
         if(powerCovered() || state==tkm.vitamin.vpn.bg.BaseService.State.Stopping) return
         if(state.canStop) {
-            host().modeSwitch.request(DataStore.serviceMode, mode)
+            host().modeSwitch.request(DataStore.serviceMode, target)
             SagerNet.stopService()
         } else {
             host().modeSwitch.cancel()
-            DataStore.serviceMode=mode
+            tkm.vitamin.vpn.ui.settings.ServiceModes.store(requireContext(), target)
             host().toggleService()
         }
     }

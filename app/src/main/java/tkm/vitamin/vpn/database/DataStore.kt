@@ -63,6 +63,22 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var uiStyle by configurationStore.string("qmobileUiStyle") { "new" }
     /** Показывать адрес сервера в его плитке на главном экране (Rawline 1.3). */
     var showServerAddress by configurationStore.boolean("showServerAddress") { true }
+
+    // Root mode (RootTunService): the helper's interface, port lock, tether capture and tproxy.
+    val rootMode: Boolean get() = serviceMode == Key.MODE_ROOT
+    val captureMode: Boolean get() = serviceMode == Key.MODE_VPN || rootMode
+    var killSwitch by configurationStore.boolean(Key.KILL_SWITCH) { false }
+
+    var rootHideInterface by configurationStore.boolean(Key.ROOT_HIDE_INTERFACE) { true }
+    var rootInterfaceName by configurationStore.string(Key.ROOT_INTERFACE_NAME) { "ifb9" }
+    var rootPortLock by configurationStore.boolean(Key.ROOT_PORT_LOCK) { true }
+    var rootDnsAllApps by configurationStore.boolean(Key.ROOT_DNS_ALL_APPS) { true }
+    var rootOtherUsers by configurationStore.boolean(Key.ROOT_OTHER_USERS)
+    var rootTether by configurationStore.boolean(Key.ROOT_TETHER) { true }
+    var rootHotspotOnly by configurationStore.boolean(Key.ROOT_HOTSPOT_ONLY)
+    var rootVpnRedirect by configurationStore.boolean(Key.ROOT_VPN_REDIRECT)
+    var rootTproxy by configurationStore.boolean(Key.ROOT_TPROXY)
+    var rootHideVpnService by configurationStore.boolean(Key.ROOT_HIDE_VPN_SERVICE)
     var serverListRaised by configurationStore.boolean(Key.SERVER_LIST_RAISED)
     var providerGeoRestored by configurationStore.boolean(Key.PROVIDER_GEO_RESTORED)
     var batteryPromptShown by configurationStore.boolean(Key.BATTERY_PROMPT_SHOWN)

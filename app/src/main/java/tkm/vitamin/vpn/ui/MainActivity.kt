@@ -104,7 +104,7 @@ class MainActivity : ThemedActivity(),
     private fun finishModeSwitch(state: BaseService.State) {
         if (!modeSwitchForeground) return
         val mode = modeSwitch.takeAfterStop(state) ?: return
-        DataStore.serviceMode = mode
+        tkm.vitamin.vpn.ui.settings.ServiceModes.store(this, mode)
         tkm.vitamin.vpn.ui.test.TestSessionClient.stop()
         startFromUi()
     }

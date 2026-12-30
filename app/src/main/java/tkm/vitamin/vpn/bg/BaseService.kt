@@ -98,6 +98,8 @@ class BaseService {
                 Action.REFRESH_NOTIFICATION -> refreshNotification()
                 Action.PING_CURRENT -> runOnMainDispatcher { notification?.ping() }
                 Action.AUTO_SELECTOR_AUTOMATIC -> AutoSelectorRuntime.releasePin(intent.getLongExtra(Action.EXTRA_PROFILE_ID, 0L))
+                Action.KILL_SWITCH_OFF -> service.killSwitchOff()
+                Action.KILL_SWITCH_RELEASE -> KillSwitch.holder?.endBlock()
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> afterStart { applyIdleMode() }
                 Intent.ACTION_SCREEN_OFF -> { screenOffAt = SystemClock.elapsedRealtime(); proxy?.cancelWakeCheck() }
                 Intent.ACTION_SCREEN_ON -> resetAfterSleep()
@@ -347,6 +349,22 @@ class BaseService {
         fun onBind(intent: Intent): IBinder? =
             if (intent.action == Action.SERVICE) data.binder else null
 
+        /** The kill switch's tunnel is up (VpnService). */
+        val trafficBlocked: Boolean get() = false
+
+        /** A stop now would leave the kill switch's tunnel up. */
+        fun keepsBlock(): Boolean = false
+
+        /** VpnService puts the kill switch's tunnel up for the start; any other service ends a hold of it. */
+        fun killSwitchBeforeStart() {
+            KillSwitch.holder?.endBlock()
+        }
+
+        /** The kill switch was turned off, in the settings or from the notification. */
+        fun killSwitchOff() {
+            DataStore.killSwitch = false
+        }
+
         fun reload() {
             if (DataStore.selectedProxy == 0L) {
                 stopRunner(false, (this as Context).getString(R.string.profile_empty))
@@ -504,7 +522,9 @@ class BaseService {
                     data.connectingJob = null
                 }
 
-                var keepNotification = restart && data.notification != null
+                // A start that already came in keeps the notification too; so does a stop behind the kill switch, whose
+                // service stays.
+                var keepNotification = (restart || keepsBlock()) && data.notification != null
                 if (keepNotification) {
                     try {
                         data.notification?.postNotificationTitle(getString(R.string.notification_switching))
@@ -541,7 +561,7 @@ class BaseService {
                 }
                 val finishRestart = restart && !stopInstead
 
-                if (!keepNotification) {
+                if (!keepNotification && !trafficBlocked) {
                     try {
                         if (data.closeReceiverRegistered) {
                             unregisterReceiver(data.receiver)
@@ -795,6 +815,8 @@ class BaseService {
                     delay(status.time?.millisLeft?.plus(500)?.coerceIn(1_000L, 60_000L) ?: 60_000L)
                 }
             }
+            // Before this start's notification: a VpnService held by the kill switch shares its id and removes it.
+            killSwitchBeforeStart()
             // startForeground before anything can stop the service (see the link above).
             val title = ServiceNotification.genTitle(profile)
             val notification = data.notification

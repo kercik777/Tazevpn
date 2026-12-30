@@ -1,698 +1,712 @@
 {
-  "schema": 1,
-  "updated_at": "2026-12-30T18:00:00Z",
-  "note": "Сверка RawlineMobile 1.3. Перенесены U040 (WARP-сканирование рукопожатием), U042–U047 (QR-раздача VPN, адрес сервера, IP выхода, geoip-rule_set в dns.rules, снифинг UDP/TCP-53 для endpoint-профилей, перезапуск сервиса только при реальном изменении), U050 (переписанный выбор профиля + FirstFrame) и U051 (размытие диалогов, свайп-снекбара). Открыты: U011 (olcRTC — внутри исключённого VK/relay-семейства), U032 (netbird/sudoku реализованы только в десктопном C++-ядре, в мобильном Go-ядре типа нет), U039 (root mode: код ядра и приложения есть в upstream, перенос большой и требует рутированного устройства), U048/U049 (MASQUE Psiphon-регионы: ядро запускает внешний psiphon-tunnel-core, который upstream собирает только для десктопа — на Android артефакта нет). Сборки не запускались: Go/JDK/Android SDK в окружении нет.",
-  "repositories": {
-    "RawlineMobile": {
-      "url": "https://github.com/ttrroyy/RawlineMobile",
-      "branch": "refs/tags/rawline-1.3.0",
-      "checked_sha": "dbf8a857b3ffb2e7b98d071fa2e6995afa525b36",
-      "checked_release": "rawline-1.3.0",
-      "checked_at": "2026-12-30T00:00:00Z",
-      "our_base_sha": "38a7d41",
-      "our_base_release": "Vitamin 1.2.8 (local branch snapshot)",
-      "our_core_ref": "407a68a5d0053a70011c7baca604dc8f8686ae04",
-      "commits_since_base": 179,
-      "upstream_core_ref": "cd8326412d31c62a70fb85dfbc2dcd64a3b4bc54"
-    },
-    "Rawline": {
-      "url": "https://github.com/ttrroyy/Rawline",
-      "branch": "dev",
-      "checked_sha": "5ef3195ac890b4010cfeee659dbcbc75018abc5d",
-      "checked_release": "dev (last tag rawline-1.2.2)",
-      "checked_at": "2026-12-05T14:09:14Z",
-      "our_base_sha": "2d9976898fd994fc8e8a7e636c29de9cb8e75a98",
-      "our_base_release": "rawline-1.2.2",
-      "upstream_core_ref": "75b842b9540531ab2b33a77b649e708888f6dd59",
-      "commits_since_base": 24
-    }
+ "schema": 1,
+ "updated_at": "2026-12-30T16:50:55Z",
+ "note": "Сверка RawlineMobile 1.3. Перенесены U040 (WARP-сканирование рукопожатием), U042–U047 (QR-раздача VPN, адрес сервера, IP выхода, geoip-rule_set в dns.rules, снифинг UDP/TCP-53 для endpoint-профилей, перезапуск сервиса только при реальном изменении), U050 (переписанный выбор профиля + FirstFrame) и U051 (размытие диалогов, свайп-снекбара). Открыты: U011 (olcRTC — внутри исключённого VK/relay-семейства), U032 (netbird/sudoku реализованы только в десктопном C++-ядре, в мобильном Go-ядре типа нет), U039 (root mode: код ядра и приложения есть в upstream, перенос большой и требует рутированного устройства), U048/U049 (MASQUE Psiphon-регионы: ядро запускает внешний psiphon-tunnel-core, который upstream собирает только для десктопа — на Android артефакта нет). Сборки не запускались: Go/JDK/Android SDK в окружении нет.",
+ "repositories": {
+  "RawlineMobile": {
+   "url": "https://github.com/ttrroyy/RawlineMobile",
+   "branch": "refs/tags/rawline-1.3.0",
+   "checked_sha": "dbf8a857b3ffb2e7b98d071fa2e6995afa525b36",
+   "checked_release": "rawline-1.3.0",
+   "checked_at": "2026-12-30T00:00:00Z",
+   "our_base_sha": "38a7d41",
+   "our_base_release": "Vitamin 1.2.8 (local branch snapshot)",
+   "our_core_ref": "407a68a5d0053a70011c7baca604dc8f8686ae04",
+   "commits_since_base": 179,
+   "upstream_core_ref": "cd8326412d31c62a70fb85dfbc2dcd64a3b4bc54"
   },
-  "changes": {
-    "U001": {
-      "title": "IPsec/L2TP: доводка (ProfileSettingsRouter, ConfigGenerator.sstpRemoteLan, свежий ipsec.go)",
-      "repo": "both",
-      "area": "core+app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/ui/profile/ProfileSettingsRouter.kt",
-        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt",
-        "core-patches/obfs/ipsec.go"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Проверено: уже в дереве (Ipsec.kt, OutboundFactory l2tp/ikev2, sstpRemoteLan, ProfileSettingsRouter). Переносить нечего."
-    },
-    "U002": {
-      "title": "Готовность Xray перед тестами: AwaitObservations + awaitBox в xraydns",
-      "repo": "Rawline",
-      "area": "core",
-      "files": [
-        "rawline-core/core/internal/xray/observe.go",
-        "rawline-core/core/internal/xraydns/resolver.go",
-        "rawline-core/core/mobile/test.go"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Перенесено: core/internal/xray/observe.go(+тест), awaitBox в xraydns, вызов в mobile/test.go. Файлы идентичны upstream dev."
-    },
-    "U003": {
-      "title": "Мгновенный автовыбор при tolerance=0 (EnableImmediateSelection в форке sing-box)",
-      "repo": "Rawline",
-      "area": "core+app",
-      "files": [
-        "rawline-core/core/internal/karing/selector.go",
-        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt"
-      ],
-      "verdict": "study",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено в ядре: internal/karing/selector.go вызывает EnableImmediateSelection при Tolerance=0. Метод добавляет штатный оверлей сборки (script/reality_overlay.py), вендоренный sing-box остаётся чистым."
-    },
-    "U004": {
-      "title": "Независимые URL-пробы вместо батчей",
-      "repo": "both",
-      "area": "app+core",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/bg/test/UrlTestRunner.kt",
-        "app/src/main/java/tkm/vitamin/vpn/bg/test/TestProbe.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Проверено: уже в дереве (UrlTestRunner.runIndependentProbes, TestProbe URL-скоуп)."
-    },
-    "U005": {
-      "title": "Этапы подключения carrier в главном экране (NativeConnectionStatus/NativeConnectionStage)",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/NativeConnectionStatus.kt",
-        "app/src/main/java/tkm/vitamin/vpn/bg/proto/BoxInstance.kt",
-        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/NativeTransportHealth.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt"
-      ],
-      "verdict": "study",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено: bg/carrier/NativeConnectionStatus.kt (снимок+broadcast), этапы PREPARING/CONNECTED в BoxInstance, watchdog переподключения по recoveryFailure(), приём статуса в MobileHomeFragment (подпись кнопки вместо бесконечного «Подключение…»), строки qmobile_carrier_authorizing/captcha/waiting. Счётчик воркеров не переносил: он нужен только клиентам qWDTT/CSQTT/MRTT."
-    },
-    "U006": {
-      "title": "Соединения процесса внутри раскрытой строки",
-      "repo": "RawlineMobile",
-      "area": "app-ui",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено: ui/CurrentConnectionsFragment.kt — соединения внутри раскрытой строки процесса, showConnections() для теста. Файл идентичен upstream (кроме имени пакета)."
-    },
-    "U007": {
-      "title": "Мелкие правки UI 1.1.9 (метка задержки, MTU-тест, меню цепочки, подпись OpenConnect)",
-      "repo": "RawlineMobile",
-      "area": "app-ui",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
-        "app/src/main/res/menu/chain_settings_menu.xml",
-        "app/src/main/java/tkm/vitamin/vpn/ui/profile/NativeTransportSettingsActivity.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Перенесено: подпись поля OpenConnect (values/values-ru), убран tooltip пункта меню цепочки, добавлен провайдер ktalk в разбор olcRTC-ссылок. Остальные правки 1.1.9 у нас уже были."
-    },
-    "U008": {
-      "title": "Удаление настройки «сворачивать подписку»",
-      "repo": "RawlineMobile",
-      "area": "app-ui",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/ui/GroupSettingsActivity.kt",
-        "app/src/main/res/xml/group_preferences.xml"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Перенесено: убрана настройка «сворачивать подписку» (xml + строки + ключ в списке видимости). Ключ и поле allowCollapse сохранены для чтения старых значений, как в upstream. check_settings_keys.py проходит."
-    },
-    "U009": {
-      "title": "Зависимость androidx.profileinstaller:1.3.1",
-      "repo": "RawlineMobile",
-      "area": "build",
-      "files": [
-        "app/build.gradle.kts"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Проверено: androidx.profileinstaller:1.3.1 уже в app/build.gradle.kts."
-    },
-    "U010": {
-      "title": "Go 1.27.2 в CI для ядра/gomobile",
-      "repo": "RawlineMobile",
-      "area": "build",
-      "files": [
-        ".github/workflows/build.yml"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Сделано: go-version 1.27.0 -> 1.27.2 в .github/workflows/build.yml; добавлен шаг «Apply the sing-box overlay» перед проверкой протоколов (иначе go list не видит EnableImmediateSelection)."
-    },
-    "U011": {
-      "title": "Обновление транспортов: MasterDnsVPN 7198b45b, патч LAN-bypass olcRTC",
-      "repo": "RawlineMobile",
-      "area": "transports",
-      "files": [
-        "native-transports.lock.json",
-        "transport-sources.lock.json",
-        "scripts/build_olcrtc.sh"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "pending",
-      "note": "Сверил текущие vendor pins и сборочные источники с Rawline 1.2.9: Vitamin build_carrier_clients.sh и transport-sources.lock.json закрепляют MasterDnsVPN 4052a6b95e75 и olcRTC локальную ревизию, а Rawline 1.2.9 ожидает MasterDnsVPN 7198b45b (retransmission race fix) и новый olcRTC LAN-bypass патч/ревизию. Сценарий Tazevpn собирает из локальных carriers и собственного release bundle, не должен скачивать qThrone артефакт; новый bundle/ревизию нельзя подтвердить без запуска пользовательской сборки и локального release процесса. Не менял pin вслепую. Pending до обновления и независимой проверки bundle с сохранением Vitamin carrier patches. Досверка по rawline-1.3.0: upstream script/build_olcrtc.sh собирает olcRTC из github.com/ghostlane-project/olcrtc ревизии d79316302c56a0515504f28225afb4221bb8a44d (PR #101 perf/room-rate) и добавляет свой VK-Teams-хук (script/olcrtc/patch/hook.py) — исключённое семейство, копировать нельзя. Наше дерево держит две разные привязки: transport-sources.lock.json — f3ad8fb7c0d0… через локальный бандл assets-v1/olcrtc-f3ad8fb7c0d0.bundle (sha256 c8476fa8678d2b85fd8f756c20823c2356cf567b145cbb5c819f8b48ff09920f), scripts/build_olcrtc.sh — 02ae1fdc… . Совместимость API проверена статически: git diff 02ae1fd..d793163 -- pkg/olcrtc/client меняет только тесты, т.е. carriers/olcrtc/main.go (client.Config/New/RunWithReady, VP8Options/SEIOptions/VideoOptions) собрался бы без правок; крупный диф 288 файлов (+30860/−2919) — внутренности engine/provider. Блокер: для нового пина нужен новый локальный бандл (сборка Go+NDK и публикация в assets-v1), согласованные transport-sources.lock.json, native-transports.lock.json и scripts/build_olcrtc.sh, и проверка бандла workflow владельца; вручную бандлы не создаются, сборку здесь запускать нельзя. MasterDnsVPN 7198b45b — то же самое."
-    },
-    "U012": {
-      "title": "Account lab: несколько VK/MAX-аккаунтов для релеев",
-      "repo": "both",
-      "area": "app+core",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/AccountLab.kt",
-        "rawline-core/core/internal/relay/accounts.go"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "high",
-      "status": "rejected",
-      "note": "Исключено решением пользователя: VK/MAX-инфраструктура и связанные аккаунты."
-    },
-    "U013": {
-      "title": "MRTT 1.3/1.4/1.5 (клиент, серверный деплой, admin API, MDTT)",
-      "repo": "both",
-      "area": "app+core",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Mrtt.kt",
-        "rawline-core/core/internal/relay/deploy_mrtt.go"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "high",
-      "status": "rejected",
-      "note": "Исключено решением пользователя: MRTT и связанный серверный деплой/API."
-    },
-    "U014": {
-      "title": "FreeTurn 5.0.0, WDTT Plus, qWDTT-bridge на VK-токене",
-      "repo": "both",
-      "area": "app+core",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Freeturn.kt",
-        "rawline-core/core/internal/relay/deploy_freeturn.go"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "high",
-      "status": "rejected",
-      "note": "Исключено решением пользователя: FreeTurn, WDTT Plus, qWDTT и связанные VK-транспорты."
-    },
-    "U015": {
-      "title": "Режим хешей (hash-check) для ключей MRTT/CSQTT",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/CarrierHashCheck.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/VkHashesActivity.kt"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "medium",
-      "status": "rejected",
-      "note": "Исключено решением пользователя: hash-check для MRTT/CSQTT."
-    },
-    "U016": {
-      "title": "Окна VK OAuth/токена; политика доверенных origin и адресов капчи",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/bg/carrier/VkRelayOAuth.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/MobileCaptchaController.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/CaptchaAddressPolicy.kt"
-      ],
-      "verdict": "study",
-      "difficulty": "medium",
-      "status": "rejected",
-      "note": "Отклонено: полезная часть (проверка доверенного origin) живёт в VkRelayOAuth/VkTurnPayload, которые не переносим; наша CaptchaAddressPolicy уже строже."
-    },
-    "U017": {
-      "title": "Подсистема деплоя серверов (SSH, панель, jsch)",
-      "repo": "both",
-      "area": "app+core",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/deploy/",
-        "rawline-core/core/internal/relay/panel.go"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "high",
-      "status": "rejected",
-      "note": "Исключено решением пользователя: серверный deploy/panel/SSH — инфраструктура исключённых транспортов."
-    },
-    "U018": {
-      "title": "Транспорт CSQTT (тип, ссылки, epoch)",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Csqtt.kt",
-        "app/src/main/java/tkm/vitamin/vpn/outbound/link/CsqttLinks.kt"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "medium",
-      "status": "rejected",
-      "note": "Исключено решением пользователя: CSQTT."
-    },
-    "U019": {
-      "title": "Десктопная часть ядра (relay/rpc, darwin setgroups, cronet darwin)",
-      "repo": "Rawline",
-      "area": "core",
-      "files": [
-        "rawline-core/core/internal/relay/",
-        "rawline-core/core/internal/rpc/",
-        "rawline-core/core/internal/process/process_unix.go"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "low",
-      "status": "rejected",
-      "note": "Исключено решением пользователя: desktop-only изменения ядра (internal/relay/rpc и платформенные правки)."
-    },
-    "U020": {
-      "title": "Переход ядра с локального вендоринга на throneproj/*-модули",
-      "repo": "Rawline",
-      "area": "core-build",
-      "files": [
-        "rawline-core/core/go.mod"
-      ],
-      "verdict": "not_needed",
-      "difficulty": "high",
-      "status": "rejected",
-      "note": "Отклонено по явному ограничению docs/rawline-sync-task.md: сохранять локальные vendor source configuration и пять third_party replace; не переключать на throneproj/*."
-    },
-    "U021": {
-      "title": "Центр обновлений приложения (update/, UpdateSettingsFragment, значок в главном экране)",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/update/",
-        "app/src/main/res/xml/settings_updates.xml"
-      ],
-      "verdict": "rejected",
-      "difficulty": "medium",
-      "status": "rejected",
-      "note": "Решение пользователя 2026-12-05: сейчас не нужен. Upstream тянет релизы ttrroyy/RawlineMobile и ставит APK app.rawline.mobile. Позже пользователь создаст свой JSON на GitHub и будет управлять обновлениями оттуда — тогда реализуем против его источника."
-    },
-    "U022": {
-      "title": "Сборка №46 падала на шаге «Apply auto-selection and Android system TUN fixes»",
-      "repo": "сборка",
-      "area": "ci",
-      "files": [
-        ".github/workflows/build.yml",
-        "core-patches/auto-selection-and-system-tun.patch"
-      ],
-      "verdict": "fixed",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Причина: правка EnableImmediateSelection пришла в vendored selector.go вместе с U003, и git apply считал её повторной (patch does not apply, строка 48). Шаг сделан идемпотентным: применяет патч, если тот ещё ложится; принимает «уже применено» через --reverse --check; падает только при настоящем конфликте. Добавлены три проверки: вызов EnableImmediateSelection в selector.go, объявление метода и Android system TUN после оверлея. Патч оставлен как запасной для ядра, которое старше этой правки. Проверено локально: три сценария (уже применено / применяется / конфликт), оверлей прогнан на копии дерева."
-    },
-    "U023": {
-      "title": "VMess поверх XHTTP не импортируется (2 ноды в подписке владельца)",
-      "repo": "своя доработка",
-      "area": "app",
-      "files": [
-        "outbound/types/Vmess.kt",
-        "outbound/import/CoreSupport.kt"
-      ],
-      "verdict": "not needed",
-      "difficulty": "medium",
-      "status": "rejected",
-      "note": "sing-box не реализует xhttp (это транспорт Xray), поэтому импорт честно отклоняет vmess+xhttp с понятным сообщением. Апстрим ведёт себя точно так же: CoreSupport.kt у нас идентичен, Xray-профиль есть только для vless (XrayVless.kt). Решение владельца 2026-12-05: не делать. При необходимости обход — Custom Xray outbound (protocol vmess + network xhttp) или vless-вариант тех же нод у провайдера. Отдельный тип «VMess (Xray)» не создаём."
-    },
-    "U024": {
-      "title": "Сборка зависела от релизов апстрима: 15 нативных ассетов скачивались с ttrroyy/*",
-      "repo": "своя доработка",
-      "area": "ci",
-      "files": [
-        "native-transports.lock.json",
-        "transport-sources.lock.json",
-        "scripts/mirror_assets.py",
-        ".github/workflows/mirror-assets.yml"
-      ],
-      "verdict": "fixed",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Транспортные архивы (transports/dns/aivpn/sstp по трём ABI) и бандлы olcRTC/OpenFlux/MasterDnsVPN качались из релизов ttrroyy/RawlineMobile и ttrroyy/qThrone. Теперь они скопированы побайтово в наш релиз `assets-v1` (15 файлов, 342 МБ), sha256 в lock-файлах не менялись, поэтому проверки остались прежними. Прогон mirror-assets.yml: скачал, сверил, залил, скачал обратно из нашего релиза и сверил повторно — success. Сборка больше не зависит от апстрима; при обновлении транспортов повторить мирроринг и обновить sha256."
-    },
-    "U025": {
-      "title": "Нативные транспорты (olcRTC/OpenFlux/MasterDNS/SSTP/AIVPN/dnstun/Soar/S3Bypass/Slipstream) в APK не поставляются",
-      "repo": "своя доработка",
-      "area": "ci",
-      "files": [
-        "scripts/stage_native_transports.py",
-        ".github/workflows/build.yml"
-      ],
-      "verdict": "not needed",
-      "difficulty": "low",
-      "status": "rejected",
-      "note": "Проверено: ни один шаг сборки не распаковывал .so в deployment/carriers, поэтому APK выходил без нативных клиентов, а CarrierPool падал бы на «Transport client is not installed». Я добавил шаг установки arm64-транспортов, но владелец решил 2026-12-06: они не нужны — приложение работает через подписку, стандартные протоколы и WARP/Masque, всё это внутри AAR; APK должен оставаться минимальным (49 МБ). Шаг откачен (revert 31c18d7), скрипт и workflow вернулись к состоянию 6403d74. Зеркало assets-v1 остаётся: оно нужно только для независимости, на размер APK не влияет."
-    },
-    "U026": {
-      "title": "Подписочные URL GeoIP/Geosite можно редактировать",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/ui/ProviderRoutingActivity.kt",
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Перенесено в Vitamin; commit 58a30dd Allow editing subscription Geo asset URLs."
-    },
-    "U027": {
-      "title": "Отдельные WARP-профили, выбор режима WG/AmneziaWG/MASQUE и импорт WARP в цепочки",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/ui/warp/WarpProfiles.kt",
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Перенесено в Vitamin; commit 38a7d41 Add independent WARP profiles. Проверки кода без сборки."
-    },
-    "U028": {
-      "title": "Фильтр подписок по стране выхода",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/group/SubscriptionCountryRules.kt",
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Перенесено в Vitamin; commit a2d7f02 Add subscription exit-country filtering. Статически проверены API соседних модулей, XML и ресурсы; сборка запрещена до завершения всей сверки."
-    },
-    "U029": {
-      "title": "Действия для приложения/отдельного соединения долгим нажатием в списке соединений",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/ConnectionFeed.kt",
-        "app/src/main/java/tkm/vitamin/vpn/route/SimpleRules.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено в Vitamin: long-press приложения/соединения, правила для домена/IP/пакета к Direct/Proxy/Block/WARP bypass/серверу, закрытие выбранных соединений через аутентифицированный gRPC-Web, копирование адреса, expand/collapse. Добавлены тесты SimpleRules и закрытия соединения; покрытие не запускалось."
-    },
-    "U030": {
-      "title": "Провайдерская маршрутизация: выключение и смена за один шаг; не отключать её из-за недоступной геобазы",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/route/ProviderGeoAssets.kt",
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено: providerRouting можно вернуть из быстрого переключателя, выбор локального route автоматически отключает override провайдера и фиксирует ручной выбор. Добавлены тесты RouteSource; сборка и тесты не запускались."
-    },
-    "U031": {
-      "title": "Большие списки подписок открываются с чтением только видимой страницы",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt",
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Проверено: Vitamin уже постранично читает сущности и отображает ограниченное число профилей; повторный перенос не требуется."
-    },
-    "U032": {
-      "title": "NetBird/Sudoku outbounds: app editors require missing pinned-core protocol support",
-      "repo": "RawlineMobile",
-      "area": "core+app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/outbound/types/NetBird.kt",
-      "verdict": "requires study",
-      "difficulty": "high",
-      "status": "pending",
-      "note": "Повторная сверка: локальный core не содержит netbird/sudoku ни в third_party/sing-box, ни в option/protocol; upstream Kotlin-модели действительно генерируют outbound type netbird и sudoku (это не просто editor-only UI). Поэтому нельзя переносить parsers/editors отдельно: core/AAR acceptance обязателен. Установка этого протокола потребует полного аудита pin/replaces/локальных патчей и Android gomobile сборки, которую по условию запускает пользователь; сохранить локальный vendor source configuration и Vitamin поведение. Пока pending, не добавлял модель, чтобы не создавать неработающие конфиги. Досверка по rawline-1.3.0: в вендоренном third_party/sing-box (v1.15.0-alpha.13) набор протоколов не содержит netbird и sudoku (есть tailscale, warpmasque, masque и др.); upstream-модели NetBird.kt/Sudoku.kt и NetBirdSettingsActivity/SudokuSettingsActivity действительно генерируют outbound-типы. Tailscale из этого же релиза уже присутствует в нашем дереве (outbound/types/Tailscale.kt, OutboundFactory, ConfigGenerator, SchemaStore, protocol/tailscale, тег with_tailscale), т.е. переносить по U032 остаётся только NetBird и Sudoku. NetBird требует sing-netbird (throneproj/sing-netbird), Sudoku — протокол из форка sing-box; оба надо вендорить и собирать, а зависимости на throneproj/* запрещены. Отдельный крупный блок, не пакетная правка."
-    },
-    "U033": {
-      "title": "Дублирование правила маршрутизации из long-press и редактора",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/route/RouteRuleCopy.kt",
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Проверено: Vitamin уже имеет RouteRuleCopy, long-press в RouteProfileActivity и тесты. Переносить нечего."
-    },
-    "U034": {
-      "title": "Импорт набора конфигураций как подписки (rawline://add set)",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/ui/SubscribeFlows.kt",
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Без MRTT перенесено rawline://add как локальная subscription-группа: её refresh разбирает встроенный bundle локально без HTTP, новая группа пропускает auto-update, UI предлагает импортировать профили в выбранную группу или сохранить набор отдельно. Внешние HTTP subscriptions по-прежнему запрещены. Static checks passed; tests/build not run."
-    },
-    "U035": {
-      "title": "Account transfer через VK/MAX и связанные TURN-сервисы",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": "app/src/main/java/tkm/vitamin/vpn/bg/carrier/AccountTransfer.kt",
-      "verdict": "not needed",
-      "difficulty": "low",
-      "status": "rejected",
-      "note": "Исключено по решению пользователя: VK/MAX и связанные интеграции."
-    },
-    "U036": {
-      "title": "Недоступные GeoIP/Geosite данные не должны валить подключение; потерянные правила безопасно исключаются",
-      "repo": "RawlineMobile",
-      "area": "app+reliability",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/route/ProviderGeoAssets.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено в ProviderGeoAssets.resolve + CoreConfigs: ошибки скачивания/конвертации обрабатываются по селектору, потерянные selectors удаляются, пустые rules убираются; если потерян proxy rule при DIRECT default, поднимается PROXY default и provider GlobalProxy ставится в true до расчёта DNS. Добавлены unit tests на fail-closed; сборка и тесты не запускались."
-    },
-    "U037": {
-      "title": "Включение/выключение маршрутизации подписки в один шаг из главного экрана и переключателя профилей",
-      "repo": "RawlineMobile",
-      "area": "app+ui",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/route/RouteSource.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/route/RouteQuickSwitch.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено вместе с U030: доступная маршрутизация провайдера отображается и когда выключена; выбор local route снимает override, включение provider option сохраняет providerRoutingManual и перезагружает соединение только для группы выбранного сервера."
-    },
-    "U038": {
-      "title": "Tailscale endpoint/outbound import, editor, and Android core build tag",
-      "repo": "RawlineMobile",
-      "area": "core+app",
-      "files": [
-        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Tailscale.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/profile/TailscaleSettingsActivity.kt",
-        "rawline-core/script/build_android.sh"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесены исходники Tailscale type/editor (сверены с Rawline 1.2.9 с нормализацией пакета), импорт/export ts://, фабрика/роутер, Activity, манифест, resources, тестовый fixture; в локальную сборку ядра добавлен with_tailscale (сохраняются ./third_party/* и наш aar package). Проверены XML/resources/settings keys и git diff --check; сборка и тесты не запускались. Runtime/core integration остаётся непроверенной до пользовательской сборки."
-    },
-    "U039": {
-      "title": "Root mode and VPN traffic capture for tethered/hotspot clients",
-      "repo": "RawlineMobile",
-      "area": "app+core+security",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/bg/RootTunService.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/bg/root/RootServer.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/VpnAppGuard.kt"
-      ],
-      "verdict": "requires study",
-      "difficulty": "high",
-      "status": "pending",
-      "note": "Проверена интеграция Rawline 1.2.9: RootTunService + 6 root helper classes, libsu core/service, IRootService/auto-redirect AIDL, service-mode switching, root-aware ConfigGenerator/GeneratorSettings/CoreConfigs, VPN kill-switch hold/unlock, tether interface listeners, settings/manifest/backup/diagnostics. Vitamin сейчас не содержит root service/libsu/RootTunService/MODE_ROOT; простой UI-only перенос не маршрутизирует hotspot и может оставить root firewall rules. Нужно переносить весь lifecycle/security path вместе, сохраняя существующие BaseService/kill-switch/activation code. Не переносилось в этом шаге. Измерено по rawline-1.3.0: объём только в ядре — core/mobile/root_linux.go 23672 B, root_iptables_linux.go 19379 B, root_rules_linux.go 18578 B, tproxy_linux.go 14832 B (плюс internal/…), в приложении — bg/root/RootTunOptions.kt, ui/settings/RootSettingsScreen.kt, правки LanSharingSettingsFragment, VpnAppGuard, Constants, ключи SettingsRegistry/DataStore и AIDL root-сессии. В нашем дереве нет root_*.go/tproxy_*.go, libsu и MODE_ROOT. Это единый lifecycle/security path (su, iptables/nft, TUN привилегированного процесса, kill-switch hold/unlock, очистка firewall): частичный перенос оставил бы root-правила висеть и не маршрутизировал hotspot. Блокер — объём и невозможность проверить на рутированном устройстве в этом окружении."
-    },
-    "U040": {
-      "title": "Resolver/IP-list management and WARP endpoint scanning",
-      "repo": "RawlineMobile",
-      "area": "app+network+data",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/scan/IpListsRepo.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/bg/scan/WarpFinderRun.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/scan/WarpFinderActivity.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "high",
-      "status": "migrated",
-      "note": "Портирована основа Rawline 1.2.9: parser + IpListEntry/IpList/ScanConfig/IpScan models, Room entities/DAOs/schema и миграция Vitamin DB 19→20 для generation-backed lists и scans; IpListsRepo с generation-safe транзакциями; URL updater с периодическим WorkManager и ограничением ответа; BackupExport/BackupRestore и desktop-совместимая schema; UI-менеджер списков из меню Routing; Android resolver-list выбор и разворачивание для MasterDNS, DNSTT и Xdns; IpScansRepo (CRUD, порядок, статусы/прогресс, нормализация прерванных запусков, очистка осиротевших снимков); :bg помечает оставшиеся Running-сканы Paused при старте; source-level мост core/mobile (ScanProbe/QueryScan/StopScan/ScanCheckNetwork), пересылка через :bg AIDL и Kotlin JSON/CoreServiceClient; возобновляемый initial TCP-раннер по замороженным 128-записным страницам; DNS-tunnel путь для DNSTT/VayDNS, MasterDNS и XDNS. Новое в этом проходе (Rawline 1.3, U040 закрыт): (1) ядро — новый пакет internal/warpprobe: инициация WireGuard Noise_IKpsk2 148 байт с профильными ключами, mac1 (keyed BLAKE2s-128), TAI64N, резервные байты WARP в байтах 1..3 поля типа, проверка ответа расшифровкой (3 DH + KDF3 с PSK + encrypted_nothing), по умолчанию 3 попытки/максимум 10, медиана RTT, каждый сокет через переданный control.Func; (2) internal/scan — WARPOptions, PhaseWARP, Result.Sent/Answered/HandshakeMs, warpTarget, порт цели → порт эндпоинта профиля → 2408, запрет совмещения с dns/icmp/tcp/http; (3) mobile/scan.go — sent/answered/handshakeMs в JSON; (4) приложение — scan/WarpScanIdentity.kt (идентичность из настроек WARP, blocker Masque/Missing, дайджест для возобновления), IpScanProbe.WarpSettings + разбор новых полей, IpScanRunner (таймаут 1,5 с, 3 попытки, порт профиля, дайджест в отпечатке), UI-тип скана «WARP endpoint · WireGuard handshake» с проверкой идентичности, строки EN/RU; (5) исправлена ошибка компиляции — R.string.iplist_entries_hint отсутствовала во всех локалях; (6) юнит-тесты ядра (warpprobe: инициация/ответ/таймаут/битые ключи; scan: фаза warp, конфликт фаз, порт профиля) — написаны, но не запускались. Ограничения: MASQUE-эндпоинты рукопожатием не проверяются (в нашем third_party/sing-box нет warpmasque.ProbeHandshake/wireguard.ProbeHandshake, а переход на throneproj/* запрещён) — MASQUE-профиль честно блокируется в UI; обфускация AmneziaWG (junk/I1–I5) не воспроизводится, рукопожатие идёт обычным WireGuard-потоком; мультипорты задаются записями списка. Новых символов gomobile и методов AIDL нет (ScanProbe уже экспортирован), поэтому приёмка = штатная пересборка AAR из rawline-core/ + сборка приложения + ручная проверка; сборка, AAR-линковка и поведение на устройстве не проверялись. См. docs/rawline-sync-1.3-warp.md."
-    },
-    "U041": {
-      "title": "Treat rawline://add profile bundles as reusable inline subscriptions",
-      "repo": "RawlineMobile",
-      "area": "app+subscriptions",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/group/InlineSubscriptions.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/SubscribeFlows.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесена безопасная часть без MRTT: rawline://add profile sets можно импортировать в текущую группу или сохранить отдельной локальной subscription-группой; feed хранит локальный payload, refresh разбирает его без HTTP, skipAutoUpdate включён. Обычные HTTP/deep-link subscriptions всё ещё блокируются SubscriptionLinks. Добавлен тест классификации ссылок; тесты не запускались."
-    },
-    "U042": {
-      "title": "Sharing the VPN by QR code",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/res/values/sharing.xml",
-        "app/src/main/res/values-ru/sharing.xml",
-        "app/src/main/res/xml/settings_tun_combined.xml",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/settings/LanSharingSettingsFragment.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Перенесено (код есть уже в rawline-1.2.9, в 1.3 без изменений). В «Общий доступ (LAN)» добавлен пункт «Поделиться VPN по QR-коду»: при выключенном lanSharingEnabled он включается сам, переключатель обновляется, при запущенном сервисе вызывается SagerNet.reloadService(); адрес берётся из первого IPv4 локальных интерфейсов (кэшируется в refresh), порт — inboundSocksPort, креды добавляются как user:pass (Uri.encode) при inboundAuth или lanSharingEnabled; ссылка socks5://[user:pass@]ip:port#<модель> показывается в QRCodeDialog (zxing-lite уже подключён, QrBitmap/QRCodeDialog в дереве были). Новые строки EN/RU: lan_sharing_qr, lan_sharing_qr_summary, lan_sharing_qr_title (%1$s:%2$d). Нет адреса — Toast lan_sharing_no_address. Ядро не требуется."
-    },
-    "U043": {
-      "title": "Server address in the home tile with a setting",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/database/DataStore.kt",
-        "app/src/main/res/xml/settings_appearance.xml",
-        "app/src/main/res/values/strings.xml"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Rawline 1.3. В плитке сервера под названием выводится profile.displayAddress() (11.5sp, alpha 0.85, одна строка, ellipsize), включается настройкой DataStore.showServerAddress (ключ showServerAddress, по умолчанию true; configurationStore.boolean(\"showServerAddress\"){true}), переключатель SwitchPreference в settings_appearance.xml с иконкой ic_mobile_globe и строкой show_server_address (EN/RU). Значение входит в tilesKey, поэтому переключатель перерисовывает список без перезагрузки сервиса."
-    },
-    "U044": {
-      "title": "Exit IP next to the ping result",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Rawline 1.3. После успешного пинга второй строкой показывается адрес выхода: lookupCurrentExitIp() последовательно опрашивает https://ipwho.is/ и https://ipinfo.io/json (connect/read 3 с, заголовок Accept: application/json), берёт поле ip, кэширует на 30 с на текущий профиль, работает в Dispatchers.IO; строка живёт 5 с (было 2.5 с) и обновляется только при подключённом сервисе. Разбор ответа — через собственный JsonInput.parseObject (org.json не понадобился)."
-    },
-    "U045": {
-      "title": "GeoIP rule-sets dropped from dns.rules",
-      "repo": "RawlineMobile",
-      "area": "app+config",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Rawline 1.3. В appendDnsRoutingRules селекторы rule_set фильтруются: теги, начинающиеся с geoip-/geoip:, в DNS-правило не попадают (адресный набор не может совпасть с доменом, а sing-box 1.14+ отвергает такие правила как Legacy Address Filter Fields и падает на старте). Фильтр применяется только к DNS-ветке; маршрутные правила geoip сохраняют."
-    },
-    "U046": {
-      "title": "TCP sniff skipped for endpoint profiles",
-      "repo": "RawlineMobile",
-      "area": "app+config",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Rawline 1.3. При sniffRouteOnly и непустых endpoints (WARP/WireGuard-профиль забирает весь TCP-поток) глобальный sniff заменяется двумя узкими: network=udp и network=tcp+port=53, но только если ни одно правило профиля не требует домена/протокола. Добавлен rulesNeedTcpSniff(): рекурсивно по logical-правилам, учитывает network (строка или массив), domain/domain_suffix/domain_keyword/domain_regex/geosite/rule_set/client и protocol, отличный от dns. Экономит лишний терминейт TCP и сохраняет работу доменных правил."
-    },
-    "U047": {
-      "title": "Reload only on a real settings change",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/settings/SettingsScreenFragment.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/settings/CoreSettingsScreens.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "low",
-      "status": "migrated",
-      "note": "Rawline 1.3. reloadOn()/checkText() перезагружают сервис только когда значение действительно изменилось (TwoStatePreference.isChecked, ListPreference.value, EditTextPreference.text), а слушатель уровня логов вызывает needRestart() лишь при другом значении. Убирает перезапуски при повторном выборе того же пункта."
-    },
-    "U048": {
-      "title": "MASQUE Psiphon regions and fallback ports",
-      "repo": "RawlineMobile",
-      "area": "app+core",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/warp/WarpClient.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/warp/WarpSettingsScreen.kt"
-      ],
-      "verdict": "requires core change",
-      "difficulty": "high",
-      "status": "pending",
-      "note": "Rawline 1.3: Masque.handshake_region (проверка через Psiphon-регион) и автоматический перебор портов 2408/4500/500 при неудаче на 443. В нашем вендоренном third_party/sing-box поля handshake_region нет, а правки ядра/переход на throneproj/* запрещены. Перенос UI без ядра дал бы переключатель, который ничего не делает, поэтому пункт остаётся pending до появления поля в закреплённом ядре."
-    },
-    "U049": {
-      "title": "Psiphon binary path in core runtime",
-      "repo": "RawlineMobile",
-      "area": "core+app",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/bg/CoreRuntime.kt"
-      ],
-      "verdict": "requires core change",
-      "difficulty": "medium",
-      "status": "pending",
-      "note": "Rawline 1.3: CoreRuntime рефлексивно вызывает Mobile.setPsiphonBinaryPath(nativeLibraryDir). В нашем ядре такого метода нет (grep по core/mobile и core/internal пуст), рефлексия без него бессмысленна; нужен новый экспорт gomobile, то есть пересборка AAR и новый контракт моста. Ждёт вместе с U048."
-    },
-    "U050": {
-      "title": "Profile picker with search and groups",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/ProfileSelectActivity.kt",
-        "app/src/main/java/io/nekohasekai/sagernet/ui/FirstFrame.kt"
-      ],
-      "verdict": "useful",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено из Rawline 1.3. Экран выбора профиля переписан: вместо фрагмента-списка — свой экран с тулбаром, переключателем группы (MobileSelector), поиском по названию и протоколу, пустым состоянием, строкой с флагом/пингом и подсветкой текущего профиля; выбор возвращается через EXTRA_PROFILE_ID, контракт для вызывающих не изменился. Вместе с ним перенесён ui/FirstFrame.kt (holdFirstFrame/showRowsNow), которого в дереве не было: экран ждёт первой отрисовки, пока читаются группы и профили, и не показывает пустой список. Приёмка — открыть выбор профиля из текущих подключений, из настроек группы и из цепочки: смена группы, поиск и возврат выбранного."
-    },
-    "U051": {
-      "title": "Dialog blur and sideways snackbar dismissal",
-      "repo": "RawlineMobile",
-      "area": "app",
-      "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/ThemedActivity.kt"
-      ],
-      "verdict": "cosmetic",
-      "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено из Rawline 1.3. Диалоги (isDialog) больше не рисуют собственный фон: прозрачный фон, dimAmount из MobilePalette.windowDim и размытие подложки через FLAG_BLUR_BEHIND + blurBehindRadius на API 31+ (поля BLUR_DP/windowDim в палитре уже были). Снекбар теперь уходит и свайпом в сторону, а не только вниз: жест различает оси, тянет плашку за пальцем, гасит alpha и закрывает при 20dp вниз или 48dp вбок; без жеста плашка возвращается на место. Приёмка — открыть диалог на светлой и тёмной теме и смахнуть снекбар вниз и вбок."
-    }
-  },
-  "parity_sweep": {
-    "at": "2026-12-30",
-    "rule": "полный паритет с RawlineMobile 1.1.9, кроме VK/MAX, MRTT, FreeTurn, qWDTT, WDTT Plus, CSQTT и всего, что с ними связано",
-    "result": "все не-VK изменения 1.1.9 перенесены (10 пунктов). Остаток: центр обновлений (update/) — требует собственного канала релизов, так как upstream ставит APK app.rawline.mobile.",
-    "left_out_by_rule": [
-      "bg/carrier/{AccountLab,MaxAccount,TurnAccountHelper,VkRelay*,VkTokenRequest,HeadlessCaptcha,CarrierHashCheck,HashCheckProtocol,NativeHashPolicy,CsqttEpoch,QwdttPing,WdttPlus*}.kt",
-      "outbound/types/{Csqtt,Mrtt,Freeturn,Qwdtt,WdttPlus,VkCallHash}.kt",
-      "deploy/*",
-      "ui/{AccountLabFragment,Deploy*,Panel*,Server,Vk*,WdttPlus*,Qwdtt*,MaxLogin,Freeturn*,MrttDeployJobs,HashTextPreference,CaptchaAutoScripts,VkTurn*}.kt",
-      "outbound/config/TransportIpPolicy.kt",
-      "outbound/link/CsqttLinks.kt",
-      "bg/carrier/NativeProbeStartupGate.kt",
-      "core/internal/relay/*",
-      "Root mode / tether routing (U039): whole root lifecycle/security path missing; no safe partial migration.",
-      "Resolver/IP-list and WARP scan (U040): перенесены parser, list/scan persistence, updater, backup/restore, list-management UI, MasterDNS/DNSTT/Xdns resolver integration, resumable TCP runner, resolver-DNS probes и WARP-сканирование настоящим рукопожатием WireGuard профиля (internal/warpprobe + фаза warp + мост + UI). Не перенесено: проверка MASQUE-эндпоинтов (нет ProbeHandshake в нашем вендоренном sing-box, throneproj/* запрещён) и обфускация AmneziaWG. AAR-линковка и поведение на устройстве не проверялись — сборка за владельцем."
-    ],
-    "left_out_pending": [
-      "MasterDnsVPN 7198b45b — ждёт пересборки архива транспортов (сборку запускает пользователь)"
-    ],
-    "update_center": "отложен по решению пользователя: свой JSON на GitHub, затем реализация против него (см. U021)"
+  "Rawline": {
+   "url": "https://github.com/ttrroyy/Rawline",
+   "branch": "dev",
+   "checked_sha": "5ef3195ac890b4010cfeee659dbcbc75018abc5d",
+   "checked_release": "dev (last tag rawline-1.2.2)",
+   "checked_at": "2026-12-05T14:09:14Z",
+   "our_base_sha": "2d9976898fd994fc8e8a7e636c29de9cb8e75a98",
+   "our_base_release": "rawline-1.2.2",
+   "upstream_core_ref": "75b842b9540531ab2b33a77b649e708888f6dd59",
+   "commits_since_base": 24
   }
+ },
+ "changes": {
+  "U001": {
+   "title": "IPsec/L2TP: доводка (ProfileSettingsRouter, ConfigGenerator.sstpRemoteLan, свежий ipsec.go)",
+   "repo": "both",
+   "area": "core+app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/ui/profile/ProfileSettingsRouter.kt",
+    "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt",
+    "core-patches/obfs/ipsec.go"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Проверено: уже в дереве (Ipsec.kt, OutboundFactory l2tp/ikev2, sstpRemoteLan, ProfileSettingsRouter). Переносить нечего."
+  },
+  "U002": {
+   "title": "Готовность Xray перед тестами: AwaitObservations + awaitBox в xraydns",
+   "repo": "Rawline",
+   "area": "core",
+   "files": [
+    "rawline-core/core/internal/xray/observe.go",
+    "rawline-core/core/internal/xraydns/resolver.go",
+    "rawline-core/core/mobile/test.go"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Перенесено: core/internal/xray/observe.go(+тест), awaitBox в xraydns, вызов в mobile/test.go. Файлы идентичны upstream dev."
+  },
+  "U003": {
+   "title": "Мгновенный автовыбор при tolerance=0 (EnableImmediateSelection в форке sing-box)",
+   "repo": "Rawline",
+   "area": "core+app",
+   "files": [
+    "rawline-core/core/internal/karing/selector.go",
+    "app/src/main/java/tkm/vitamin/vpn/outbound/config/ConfigGenerator.kt"
+   ],
+   "verdict": "study",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено в ядре: internal/karing/selector.go вызывает EnableImmediateSelection при Tolerance=0. Метод добавляет штатный оверлей сборки (script/reality_overlay.py), вендоренный sing-box остаётся чистым."
+  },
+  "U004": {
+   "title": "Независимые URL-пробы вместо батчей",
+   "repo": "both",
+   "area": "app+core",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/bg/test/UrlTestRunner.kt",
+    "app/src/main/java/tkm/vitamin/vpn/bg/test/TestProbe.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Проверено: уже в дереве (UrlTestRunner.runIndependentProbes, TestProbe URL-скоуп)."
+  },
+  "U005": {
+   "title": "Этапы подключения carrier в главном экране (NativeConnectionStatus/NativeConnectionStage)",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/bg/carrier/NativeConnectionStatus.kt",
+    "app/src/main/java/tkm/vitamin/vpn/bg/proto/BoxInstance.kt",
+    "app/src/main/java/tkm/vitamin/vpn/bg/carrier/NativeTransportHealth.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt"
+   ],
+   "verdict": "study",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено: bg/carrier/NativeConnectionStatus.kt (снимок+broadcast), этапы PREPARING/CONNECTED в BoxInstance, watchdog переподключения по recoveryFailure(), приём статуса в MobileHomeFragment (подпись кнопки вместо бесконечного «Подключение…»), строки qmobile_carrier_authorizing/captcha/waiting. Счётчик воркеров не переносил: он нужен только клиентам qWDTT/CSQTT/MRTT."
+  },
+  "U006": {
+   "title": "Соединения процесса внутри раскрытой строки",
+   "repo": "RawlineMobile",
+   "area": "app-ui",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено: ui/CurrentConnectionsFragment.kt — соединения внутри раскрытой строки процесса, showConnections() для теста. Файл идентичен upstream (кроме имени пакета)."
+  },
+  "U007": {
+   "title": "Мелкие правки UI 1.1.9 (метка задержки, MTU-тест, меню цепочки, подпись OpenConnect)",
+   "repo": "RawlineMobile",
+   "area": "app-ui",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
+    "app/src/main/res/menu/chain_settings_menu.xml",
+    "app/src/main/java/tkm/vitamin/vpn/ui/profile/NativeTransportSettingsActivity.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Перенесено: подпись поля OpenConnect (values/values-ru), убран tooltip пункта меню цепочки, добавлен провайдер ktalk в разбор olcRTC-ссылок. Остальные правки 1.1.9 у нас уже были."
+  },
+  "U008": {
+   "title": "Удаление настройки «сворачивать подписку»",
+   "repo": "RawlineMobile",
+   "area": "app-ui",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/ui/GroupSettingsActivity.kt",
+    "app/src/main/res/xml/group_preferences.xml"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Перенесено: убрана настройка «сворачивать подписку» (xml + строки + ключ в списке видимости). Ключ и поле allowCollapse сохранены для чтения старых значений, как в upstream. check_settings_keys.py проходит."
+  },
+  "U009": {
+   "title": "Зависимость androidx.profileinstaller:1.3.1",
+   "repo": "RawlineMobile",
+   "area": "build",
+   "files": [
+    "app/build.gradle.kts"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Проверено: androidx.profileinstaller:1.3.1 уже в app/build.gradle.kts."
+  },
+  "U010": {
+   "title": "Go 1.27.2 в CI для ядра/gomobile",
+   "repo": "RawlineMobile",
+   "area": "build",
+   "files": [
+    ".github/workflows/build.yml"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Сделано: go-version 1.27.0 -> 1.27.2 в .github/workflows/build.yml; добавлен шаг «Apply the sing-box overlay» перед проверкой протоколов (иначе go list не видит EnableImmediateSelection)."
+  },
+  "U011": {
+   "title": "Обновление транспортов: MasterDnsVPN 7198b45b, патч LAN-bypass olcRTC",
+   "repo": "RawlineMobile",
+   "area": "transports",
+   "files": [
+    "native-transports.lock.json",
+    "transport-sources.lock.json",
+    "scripts/build_olcrtc.sh"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "pending",
+   "note": "Сверил текущие vendor pins и сборочные источники с Rawline 1.2.9: Vitamin build_carrier_clients.sh и transport-sources.lock.json закрепляют MasterDnsVPN 4052a6b95e75 и olcRTC локальную ревизию, а Rawline 1.2.9 ожидает MasterDnsVPN 7198b45b (retransmission race fix) и новый olcRTC LAN-bypass патч/ревизию. Сценарий Tazevpn собирает из локальных carriers и собственного release bundle, не должен скачивать qThrone артефакт; новый bundle/ревизию нельзя подтвердить без запуска пользовательской сборки и локального release процесса. Не менял pin вслепую. Pending до обновления и независимой проверки bundle с сохранением Vitamin carrier patches. Досверка по rawline-1.3.0: upstream script/build_olcrtc.sh собирает olcRTC из github.com/ghostlane-project/olcrtc ревизии d79316302c56a0515504f28225afb4221bb8a44d (PR #101 perf/room-rate) и добавляет свой VK-Teams-хук (script/olcrtc/patch/hook.py) — исключённое семейство, копировать нельзя. Наше дерево держит две разные привязки: transport-sources.lock.json — f3ad8fb7c0d0… через локальный бандл assets-v1/olcrtc-f3ad8fb7c0d0.bundle (sha256 c8476fa8678d2b85fd8f756c20823c2356cf567b145cbb5c819f8b48ff09920f), scripts/build_olcrtc.sh — 02ae1fdc… . Совместимость API проверена статически: git diff 02ae1fd..d793163 -- pkg/olcrtc/client меняет только тесты, т.е. carriers/olcrtc/main.go (client.Config/New/RunWithReady, VP8Options/SEIOptions/VideoOptions) собрался бы без правок; крупный диф 288 файлов (+30860/−2919) — внутренности engine/provider. Блокер: для нового пина нужен новый локальный бандл (сборка Go+NDK и публикация в assets-v1), согласованные transport-sources.lock.json, native-transports.lock.json и scripts/build_olcrtc.sh, и проверка бандла workflow владельца; вручную бандлы не создаются, сборку здесь запускать нельзя. MasterDnsVPN 7198b45b — то же самое."
+  },
+  "U012": {
+   "title": "Account lab: несколько VK/MAX-аккаунтов для релеев",
+   "repo": "both",
+   "area": "app+core",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/bg/carrier/AccountLab.kt",
+    "rawline-core/core/internal/relay/accounts.go"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "high",
+   "status": "rejected",
+   "note": "Исключено решением пользователя: VK/MAX-инфраструктура и связанные аккаунты."
+  },
+  "U013": {
+   "title": "MRTT 1.3/1.4/1.5 (клиент, серверный деплой, admin API, MDTT)",
+   "repo": "both",
+   "area": "app+core",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/outbound/types/Mrtt.kt",
+    "rawline-core/core/internal/relay/deploy_mrtt.go"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "high",
+   "status": "rejected",
+   "note": "Исключено решением пользователя: MRTT и связанный серверный деплой/API."
+  },
+  "U014": {
+   "title": "FreeTurn 5.0.0, WDTT Plus, qWDTT-bridge на VK-токене",
+   "repo": "both",
+   "area": "app+core",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/outbound/types/Freeturn.kt",
+    "rawline-core/core/internal/relay/deploy_freeturn.go"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "high",
+   "status": "rejected",
+   "note": "Исключено решением пользователя: FreeTurn, WDTT Plus, qWDTT и связанные VK-транспорты."
+  },
+  "U015": {
+   "title": "Режим хешей (hash-check) для ключей MRTT/CSQTT",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/bg/carrier/CarrierHashCheck.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/VkHashesActivity.kt"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "medium",
+   "status": "rejected",
+   "note": "Исключено решением пользователя: hash-check для MRTT/CSQTT."
+  },
+  "U016": {
+   "title": "Окна VK OAuth/токена; политика доверенных origin и адресов капчи",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/bg/carrier/VkRelayOAuth.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/MobileCaptchaController.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/CaptchaAddressPolicy.kt"
+   ],
+   "verdict": "study",
+   "difficulty": "medium",
+   "status": "rejected",
+   "note": "Отклонено: полезная часть (проверка доверенного origin) живёт в VkRelayOAuth/VkTurnPayload, которые не переносим; наша CaptchaAddressPolicy уже строже."
+  },
+  "U017": {
+   "title": "Подсистема деплоя серверов (SSH, панель, jsch)",
+   "repo": "both",
+   "area": "app+core",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/deploy/",
+    "rawline-core/core/internal/relay/panel.go"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "high",
+   "status": "rejected",
+   "note": "Исключено решением пользователя: серверный deploy/panel/SSH — инфраструктура исключённых транспортов."
+  },
+  "U018": {
+   "title": "Транспорт CSQTT (тип, ссылки, epoch)",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/outbound/types/Csqtt.kt",
+    "app/src/main/java/tkm/vitamin/vpn/outbound/link/CsqttLinks.kt"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "medium",
+   "status": "rejected",
+   "note": "Исключено решением пользователя: CSQTT."
+  },
+  "U019": {
+   "title": "Десктопная часть ядра (relay/rpc, darwin setgroups, cronet darwin)",
+   "repo": "Rawline",
+   "area": "core",
+   "files": [
+    "rawline-core/core/internal/relay/",
+    "rawline-core/core/internal/rpc/",
+    "rawline-core/core/internal/process/process_unix.go"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "low",
+   "status": "rejected",
+   "note": "Исключено решением пользователя: desktop-only изменения ядра (internal/relay/rpc и платформенные правки)."
+  },
+  "U020": {
+   "title": "Переход ядра с локального вендоринга на throneproj/*-модули",
+   "repo": "Rawline",
+   "area": "core-build",
+   "files": [
+    "rawline-core/core/go.mod"
+   ],
+   "verdict": "not_needed",
+   "difficulty": "high",
+   "status": "rejected",
+   "note": "Отклонено по явному ограничению docs/rawline-sync-task.md: сохранять локальные vendor source configuration и пять third_party replace; не переключать на throneproj/*."
+  },
+  "U021": {
+   "title": "Центр обновлений приложения (update/, UpdateSettingsFragment, значок в главном экране)",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/update/",
+    "app/src/main/res/xml/settings_updates.xml"
+   ],
+   "verdict": "rejected",
+   "difficulty": "medium",
+   "status": "rejected",
+   "note": "Решение пользователя 2026-12-05: сейчас не нужен. Upstream тянет релизы ttrroyy/RawlineMobile и ставит APK app.rawline.mobile. Позже пользователь создаст свой JSON на GitHub и будет управлять обновлениями оттуда — тогда реализуем против его источника."
+  },
+  "U022": {
+   "title": "Сборка №46 падала на шаге «Apply auto-selection and Android system TUN fixes»",
+   "repo": "сборка",
+   "area": "ci",
+   "files": [
+    ".github/workflows/build.yml",
+    "core-patches/auto-selection-and-system-tun.patch"
+   ],
+   "verdict": "fixed",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Причина: правка EnableImmediateSelection пришла в vendored selector.go вместе с U003, и git apply считал её повторной (patch does not apply, строка 48). Шаг сделан идемпотентным: применяет патч, если тот ещё ложится; принимает «уже применено» через --reverse --check; падает только при настоящем конфликте. Добавлены три проверки: вызов EnableImmediateSelection в selector.go, объявление метода и Android system TUN после оверлея. Патч оставлен как запасной для ядра, которое старше этой правки. Проверено локально: три сценария (уже применено / применяется / конфликт), оверлей прогнан на копии дерева."
+  },
+  "U023": {
+   "title": "VMess поверх XHTTP не импортируется (2 ноды в подписке владельца)",
+   "repo": "своя доработка",
+   "area": "app",
+   "files": [
+    "outbound/types/Vmess.kt",
+    "outbound/import/CoreSupport.kt"
+   ],
+   "verdict": "not needed",
+   "difficulty": "medium",
+   "status": "rejected",
+   "note": "sing-box не реализует xhttp (это транспорт Xray), поэтому импорт честно отклоняет vmess+xhttp с понятным сообщением. Апстрим ведёт себя точно так же: CoreSupport.kt у нас идентичен, Xray-профиль есть только для vless (XrayVless.kt). Решение владельца 2026-12-05: не делать. При необходимости обход — Custom Xray outbound (protocol vmess + network xhttp) или vless-вариант тех же нод у провайдера. Отдельный тип «VMess (Xray)» не создаём."
+  },
+  "U024": {
+   "title": "Сборка зависела от релизов апстрима: 15 нативных ассетов скачивались с ttrroyy/*",
+   "repo": "своя доработка",
+   "area": "ci",
+   "files": [
+    "native-transports.lock.json",
+    "transport-sources.lock.json",
+    "scripts/mirror_assets.py",
+    ".github/workflows/mirror-assets.yml"
+   ],
+   "verdict": "fixed",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Транспортные архивы (transports/dns/aivpn/sstp по трём ABI) и бандлы olcRTC/OpenFlux/MasterDnsVPN качались из релизов ttrroyy/RawlineMobile и ttrroyy/qThrone. Теперь они скопированы побайтово в наш релиз `assets-v1` (15 файлов, 342 МБ), sha256 в lock-файлах не менялись, поэтому проверки остались прежними. Прогон mirror-assets.yml: скачал, сверил, залил, скачал обратно из нашего релиза и сверил повторно — success. Сборка больше не зависит от апстрима; при обновлении транспортов повторить мирроринг и обновить sha256."
+  },
+  "U025": {
+   "title": "Нативные транспорты (olcRTC/OpenFlux/MasterDNS/SSTP/AIVPN/dnstun/Soar/S3Bypass/Slipstream) в APK не поставляются",
+   "repo": "своя доработка",
+   "area": "ci",
+   "files": [
+    "scripts/stage_native_transports.py",
+    ".github/workflows/build.yml"
+   ],
+   "verdict": "not needed",
+   "difficulty": "low",
+   "status": "rejected",
+   "note": "Проверено: ни один шаг сборки не распаковывал .so в deployment/carriers, поэтому APK выходил без нативных клиентов, а CarrierPool падал бы на «Transport client is not installed». Я добавил шаг установки arm64-транспортов, но владелец решил 2026-12-06: они не нужны — приложение работает через подписку, стандартные протоколы и WARP/Masque, всё это внутри AAR; APK должен оставаться минимальным (49 МБ). Шаг откачен (revert 31c18d7), скрипт и workflow вернулись к состоянию 6403d74. Зеркало assets-v1 остаётся: оно нужно только для независимости, на размер APK не влияет."
+  },
+  "U026": {
+   "title": "Подписочные URL GeoIP/Geosite можно редактировать",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/ui/ProviderRoutingActivity.kt",
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Перенесено в Vitamin; commit 58a30dd Allow editing subscription Geo asset URLs."
+  },
+  "U027": {
+   "title": "Отдельные WARP-профили, выбор режима WG/AmneziaWG/MASQUE и импорт WARP в цепочки",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/ui/warp/WarpProfiles.kt",
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Перенесено в Vitamin; commit 38a7d41 Add independent WARP profiles. Проверки кода без сборки."
+  },
+  "U028": {
+   "title": "Фильтр подписок по стране выхода",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/group/SubscriptionCountryRules.kt",
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Перенесено в Vitamin; commit a2d7f02 Add subscription exit-country filtering. Статически проверены API соседних модулей, XML и ресурсы; сборка запрещена до завершения всей сверки."
+  },
+  "U029": {
+   "title": "Действия для приложения/отдельного соединения долгим нажатием в списке соединений",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/ConnectionFeed.kt",
+    "app/src/main/java/tkm/vitamin/vpn/route/SimpleRules.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено в Vitamin: long-press приложения/соединения, правила для домена/IP/пакета к Direct/Proxy/Block/WARP bypass/серверу, закрытие выбранных соединений через аутентифицированный gRPC-Web, копирование адреса, expand/collapse. Добавлены тесты SimpleRules и закрытия соединения; покрытие не запускалось."
+  },
+  "U030": {
+   "title": "Провайдерская маршрутизация: выключение и смена за один шаг; не отключать её из-за недоступной геобазы",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/route/ProviderGeoAssets.kt",
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено: providerRouting можно вернуть из быстрого переключателя, выбор локального route автоматически отключает override провайдера и фиксирует ручной выбор. Добавлены тесты RouteSource; сборка и тесты не запускались."
+  },
+  "U031": {
+   "title": "Большие списки подписок открываются с чтением только видимой страницы",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt",
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Проверено: Vitamin уже постранично читает сущности и отображает ограниченное число профилей; повторный перенос не требуется."
+  },
+  "U032": {
+   "title": "NetBird/Sudoku outbounds: app editors require missing pinned-core protocol support",
+   "repo": "RawlineMobile",
+   "area": "core+app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/outbound/types/NetBird.kt",
+   "verdict": "requires study",
+   "difficulty": "high",
+   "status": "pending",
+   "note": "Повторная сверка: локальный core не содержит netbird/sudoku ни в third_party/sing-box, ни в option/protocol; upstream Kotlin-модели действительно генерируют outbound type netbird и sudoku (это не просто editor-only UI). Поэтому нельзя переносить parsers/editors отдельно: core/AAR acceptance обязателен. Установка этого протокола потребует полного аудита pin/replaces/локальных патчей и Android gomobile сборки, которую по условию запускает пользователь; сохранить локальный vendor source configuration и Vitamin поведение. Пока pending, не добавлял модель, чтобы не создавать неработающие конфиги. Досверка по rawline-1.3.0: в вендоренном third_party/sing-box (v1.15.0-alpha.13) набор протоколов не содержит netbird и sudoku (есть tailscale, warpmasque, masque и др.); upstream-модели NetBird.kt/Sudoku.kt и NetBirdSettingsActivity/SudokuSettingsActivity действительно генерируют outbound-типы. Tailscale из этого же релиза уже присутствует в нашем дереве (outbound/types/Tailscale.kt, OutboundFactory, ConfigGenerator, SchemaStore, protocol/tailscale, тег with_tailscale), т.е. переносить по U032 остаётся только NetBird и Sudoku. NetBird требует sing-netbird (throneproj/sing-netbird), Sudoku — протокол из форка sing-box; оба надо вендорить и собирать, а зависимости на throneproj/* запрещены. Отдельный крупный блок, не пакетная правка."
+  },
+  "U033": {
+   "title": "Дублирование правила маршрутизации из long-press и редактора",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/route/RouteRuleCopy.kt",
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Проверено: Vitamin уже имеет RouteRuleCopy, long-press в RouteProfileActivity и тесты. Переносить нечего."
+  },
+  "U034": {
+   "title": "Импорт набора конфигураций как подписки (rawline://add set)",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/ui/SubscribeFlows.kt",
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Без MRTT перенесено rawline://add как локальная subscription-группа: её refresh разбирает встроенный bundle локально без HTTP, новая группа пропускает auto-update, UI предлагает импортировать профили в выбранную группу или сохранить набор отдельно. Внешние HTTP subscriptions по-прежнему запрещены. Static checks passed; tests/build not run."
+  },
+  "U035": {
+   "title": "Account transfer через VK/MAX и связанные TURN-сервисы",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": "app/src/main/java/tkm/vitamin/vpn/bg/carrier/AccountTransfer.kt",
+   "verdict": "not needed",
+   "difficulty": "low",
+   "status": "rejected",
+   "note": "Исключено по решению пользователя: VK/MAX и связанные интеграции."
+  },
+  "U036": {
+   "title": "Недоступные GeoIP/Geosite данные не должны валить подключение; потерянные правила безопасно исключаются",
+   "repo": "RawlineMobile",
+   "area": "app+reliability",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/route/ProviderGeoAssets.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено в ProviderGeoAssets.resolve + CoreConfigs: ошибки скачивания/конвертации обрабатываются по селектору, потерянные selectors удаляются, пустые rules убираются; если потерян proxy rule при DIRECT default, поднимается PROXY default и provider GlobalProxy ставится в true до расчёта DNS. Добавлены unit tests на fail-closed; сборка и тесты не запускались."
+  },
+  "U037": {
+   "title": "Включение/выключение маршрутизации подписки в один шаг из главного экрана и переключателя профилей",
+   "repo": "RawlineMobile",
+   "area": "app+ui",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/route/RouteSource.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/route/RouteQuickSwitch.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено вместе с U030: доступная маршрутизация провайдера отображается и когда выключена; выбор local route снимает override, включение provider option сохраняет providerRoutingManual и перезагружает соединение только для группы выбранного сервера."
+  },
+  "U038": {
+   "title": "Tailscale endpoint/outbound import, editor, and Android core build tag",
+   "repo": "RawlineMobile",
+   "area": "core+app",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/outbound/types/Tailscale.kt",
+    "app/src/main/java/tkm/vitamin/vpn/ui/profile/TailscaleSettingsActivity.kt",
+    "rawline-core/script/build_android.sh"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесены исходники Tailscale type/editor (сверены с Rawline 1.2.9 с нормализацией пакета), импорт/export ts://, фабрика/роутер, Activity, манифест, resources, тестовый fixture; в локальную сборку ядра добавлен with_tailscale (сохраняются ./third_party/* и наш aar package). Проверены XML/resources/settings keys и git diff --check; сборка и тесты не запускались. Runtime/core integration остаётся непроверенной до пользовательской сборки."
+  },
+  "U039": {
+   "title": "Root mode and VPN traffic capture for tethered/hotspot clients",
+   "repo": "RawlineMobile",
+   "area": "app+core+security",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/bg/RootTunService.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/bg/root/RootServer.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/outbound/config/VpnAppGuard.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "high",
+   "status": "migrated",
+   "note": "Перенесено из Rawline 1.3.0 целиком (Android arm64-часть). Ядро: core/mobile/root_{linux,other,probe_linux,rules_linux,singtun_linux,tproxy_linux,watch_linux}.go, root_iptables_linux.go, tproxy_linux.go (+тест), redirect{,_linux,_other}.go; platform.go/context.go/service.go — UsePlatformAutoRedirect, CreateAutoRedirect, ControlTransparentSocket, AutoRedirectHandler/AutoRedirectSession, registerRootTProxy. Приложение: bg/RootTunService.kt, bg/root/{RootClient,RootServer,RootAutoRedirect,RootExtras,RootServiceSupport,RootTunOptions}.kt (RootBridgeService внутри RootClient), ui/settings/{RootSettingsScreen,ServiceModes}.kt, AIDL IRootService/IAutoRedirectHandler/IAutoRedirectSession; libsu core+service 6.0.0 и оба <service> в манифесте; MODE_ROOT в SagerConnection/Constants/DataStore; ConfigGenerator/GeneratorSettings/GeneratedConfig — rootMode/tproxyRoot/rootTproxy (root_tproxy inbound, tproxy-in, hidden tun, auto_redirect), SettingsMapper; kill switch (KillSwitch.kt, Action.KILL_SWITCH_OFF/RELEASE, trafficBlocked/keepsBlock, VpnService hold); settings_root.xml + 37 строк root_*/kill_switch* в values и values-ru. Проверка — только на рутированном устройстве (за пользователем)."
+  },
+  "U040": {
+   "title": "Resolver/IP-list management and WARP endpoint scanning",
+   "repo": "RawlineMobile",
+   "area": "app+network+data",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/scan/IpListsRepo.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/bg/scan/WarpFinderRun.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/ui/scan/WarpFinderActivity.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "high",
+   "status": "migrated",
+   "note": "Портирована основа Rawline 1.2.9: parser + IpListEntry/IpList/ScanConfig/IpScan models, Room entities/DAOs/schema и миграция Vitamin DB 19→20 для generation-backed lists и scans; IpListsRepo с generation-safe транзакциями; URL updater с периодическим WorkManager и ограничением ответа; BackupExport/BackupRestore и desktop-совместимая schema; UI-менеджер списков из меню Routing; Android resolver-list выбор и разворачивание для MasterDNS, DNSTT и Xdns; IpScansRepo (CRUD, порядок, статусы/прогресс, нормализация прерванных запусков, очистка осиротевших снимков); :bg помечает оставшиеся Running-сканы Paused при старте; source-level мост core/mobile (ScanProbe/QueryScan/StopScan/ScanCheckNetwork), пересылка через :bg AIDL и Kotlin JSON/CoreServiceClient; возобновляемый initial TCP-раннер по замороженным 128-записным страницам; DNS-tunnel путь для DNSTT/VayDNS, MasterDNS и XDNS. Новое в этом проходе (Rawline 1.3, U040 закрыт): (1) ядро — новый пакет internal/warpprobe: инициация WireGuard Noise_IKpsk2 148 байт с профильными ключами, mac1 (keyed BLAKE2s-128), TAI64N, резервные байты WARP в байтах 1..3 поля типа, проверка ответа расшифровкой (3 DH + KDF3 с PSK + encrypted_nothing), по умолчанию 3 попытки/максимум 10, медиана RTT, каждый сокет через переданный control.Func; (2) internal/scan — WARPOptions, PhaseWARP, Result.Sent/Answered/HandshakeMs, warpTarget, порт цели → порт эндпоинта профиля → 2408, запрет совмещения с dns/icmp/tcp/http; (3) mobile/scan.go — sent/answered/handshakeMs в JSON; (4) приложение — scan/WarpScanIdentity.kt (идентичность из настроек WARP, blocker Masque/Missing, дайджест для возобновления), IpScanProbe.WarpSettings + разбор новых полей, IpScanRunner (таймаут 1,5 с, 3 попытки, порт профиля, дайджест в отпечатке), UI-тип скана «WARP endpoint · WireGuard handshake» с проверкой идентичности, строки EN/RU; (5) исправлена ошибка компиляции — R.string.iplist_entries_hint отсутствовала во всех локалях; (6) юнит-тесты ядра (warpprobe: инициация/ответ/таймаут/битые ключи; scan: фаза warp, конфликт фаз, порт профиля) — написаны, но не запускались. Ограничения: MASQUE-эндпоинты рукопожатием не проверяются (в нашем third_party/sing-box нет warpmasque.ProbeHandshake/wireguard.ProbeHandshake, а переход на throneproj/* запрещён) — MASQUE-профиль честно блокируется в UI; обфускация AmneziaWG (junk/I1–I5) не воспроизводится, рукопожатие идёт обычным WireGuard-потоком; мультипорты задаются записями списка. Новых символов gomobile и методов AIDL нет (ScanProbe уже экспортирован), поэтому приёмка = штатная пересборка AAR из rawline-core/ + сборка приложения + ручная проверка; сборка, AAR-линковка и поведение на устройстве не проверялись. См. docs/rawline-sync-1.3-warp.md."
+  },
+  "U041": {
+   "title": "Treat rawline://add profile bundles as reusable inline subscriptions",
+   "repo": "RawlineMobile",
+   "area": "app+subscriptions",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/group/InlineSubscriptions.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/ui/SubscribeFlows.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесена безопасная часть без MRTT: rawline://add profile sets можно импортировать в текущую группу или сохранить отдельной локальной subscription-группой; feed хранит локальный payload, refresh разбирает его без HTTP, skipAutoUpdate включён. Обычные HTTP/deep-link subscriptions всё ещё блокируются SubscriptionLinks. Добавлен тест классификации ссылок; тесты не запускались."
+  },
+  "U042": {
+   "title": "Sharing the VPN by QR code",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/res/values/sharing.xml",
+    "app/src/main/res/values-ru/sharing.xml",
+    "app/src/main/res/xml/settings_tun_combined.xml",
+    "app/src/main/java/io/nekohasekai/sagernet/ui/settings/LanSharingSettingsFragment.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Перенесено (код есть уже в rawline-1.2.9, в 1.3 без изменений). В «Общий доступ (LAN)» добавлен пункт «Поделиться VPN по QR-коду»: при выключенном lanSharingEnabled он включается сам, переключатель обновляется, при запущенном сервисе вызывается SagerNet.reloadService(); адрес берётся из первого IPv4 локальных интерфейсов (кэшируется в refresh), порт — inboundSocksPort, креды добавляются как user:pass (Uri.encode) при inboundAuth или lanSharingEnabled; ссылка socks5://[user:pass@]ip:port#<модель> показывается в QRCodeDialog (zxing-lite уже подключён, QrBitmap/QRCodeDialog в дереве были). Новые строки EN/RU: lan_sharing_qr, lan_sharing_qr_summary, lan_sharing_qr_title (%1$s:%2$d). Нет адреса — Toast lan_sharing_no_address. Ядро не требуется."
+  },
+  "U043": {
+   "title": "Server address in the home tile with a setting",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/database/DataStore.kt",
+    "app/src/main/res/xml/settings_appearance.xml",
+    "app/src/main/res/values/strings.xml"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Rawline 1.3. В плитке сервера под названием выводится profile.displayAddress() (11.5sp, alpha 0.85, одна строка, ellipsize), включается настройкой DataStore.showServerAddress (ключ showServerAddress, по умолчанию true; configurationStore.boolean(\"showServerAddress\"){true}), переключатель SwitchPreference в settings_appearance.xml с иконкой ic_mobile_globe и строкой show_server_address (EN/RU). Значение входит в tilesKey, поэтому переключатель перерисовывает список без перезагрузки сервиса."
+  },
+  "U044": {
+   "title": "Exit IP next to the ping result",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Rawline 1.3. После успешного пинга второй строкой показывается адрес выхода: lookupCurrentExitIp() последовательно опрашивает https://ipwho.is/ и https://ipinfo.io/json (connect/read 3 с, заголовок Accept: application/json), берёт поле ip, кэширует на 30 с на текущий профиль, работает в Dispatchers.IO; строка живёт 5 с (было 2.5 с) и обновляется только при подключённом сервисе. Разбор ответа — через собственный JsonInput.parseObject (org.json не понадобился)."
+  },
+  "U045": {
+   "title": "GeoIP rule-sets dropped from dns.rules",
+   "repo": "RawlineMobile",
+   "area": "app+config",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Rawline 1.3. В appendDnsRoutingRules селекторы rule_set фильтруются: теги, начинающиеся с geoip-/geoip:, в DNS-правило не попадают (адресный набор не может совпасть с доменом, а sing-box 1.14+ отвергает такие правила как Legacy Address Filter Fields и падает на старте). Фильтр применяется только к DNS-ветке; маршрутные правила geoip сохраняют."
+  },
+  "U046": {
+   "title": "TCP sniff skipped for endpoint profiles",
+   "repo": "RawlineMobile",
+   "area": "app+config",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Rawline 1.3. При sniffRouteOnly и непустых endpoints (WARP/WireGuard-профиль забирает весь TCP-поток) глобальный sniff заменяется двумя узкими: network=udp и network=tcp+port=53, но только если ни одно правило профиля не требует домена/протокола. Добавлен rulesNeedTcpSniff(): рекурсивно по logical-правилам, учитывает network (строка или массив), domain/domain_suffix/domain_keyword/domain_regex/geosite/rule_set/client и protocol, отличный от dns. Экономит лишний терминейт TCP и сохраняет работу доменных правил."
+  },
+  "U047": {
+   "title": "Reload only on a real settings change",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/ui/settings/SettingsScreenFragment.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/ui/settings/CoreSettingsScreens.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "low",
+   "status": "migrated",
+   "note": "Rawline 1.3. reloadOn()/checkText() перезагружают сервис только когда значение действительно изменилось (TwoStatePreference.isChecked, ListPreference.value, EditTextPreference.text), а слушатель уровня логов вызывает needRestart() лишь при другом значении. Убирает перезапуски при повторном выборе того же пункта."
+  },
+  "U048": {
+   "title": "MASQUE Psiphon regions and fallback ports",
+   "repo": "RawlineMobile",
+   "area": "app+core",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/ui/warp/WarpClient.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/ui/warp/WarpSettingsScreen.kt"
+   ],
+   "verdict": "requires core change",
+   "difficulty": "high",
+   "status": "pending",
+   "note": "Rawline 1.3: Masque.handshake_region (проверка через Psiphon-регион) и автоматический перебор портов 2408/4500/500 при неудаче на 443. В нашем вендоренном third_party/sing-box поля handshake_region нет, а правки ядра/переход на throneproj/* запрещены. Перенос UI без ядра дал бы переключатель, который ничего не делает, поэтому пункт остаётся pending до появления поля в закреплённом ядре."
+  },
+  "U049": {
+   "title": "Psiphon binary path in core runtime",
+   "repo": "RawlineMobile",
+   "area": "core+app",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/bg/CoreRuntime.kt"
+   ],
+   "verdict": "requires core change",
+   "difficulty": "medium",
+   "status": "pending",
+   "note": "Rawline 1.3: CoreRuntime рефлексивно вызывает Mobile.setPsiphonBinaryPath(nativeLibraryDir). В нашем ядре такого метода нет (grep по core/mobile и core/internal пуст), рефлексия без него бессмысленна; нужен новый экспорт gomobile, то есть пересборка AAR и новый контракт моста. Ждёт вместе с U048."
+  },
+  "U050": {
+   "title": "Profile picker with search and groups",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/ui/ProfileSelectActivity.kt",
+    "app/src/main/java/io/nekohasekai/sagernet/ui/FirstFrame.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено из Rawline 1.3. Экран выбора профиля переписан: вместо фрагмента-списка — свой экран с тулбаром, переключателем группы (MobileSelector), поиском по названию и протоколу, пустым состоянием, строкой с флагом/пингом и подсветкой текущего профиля; выбор возвращается через EXTRA_PROFILE_ID, контракт для вызывающих не изменился. Вместе с ним перенесён ui/FirstFrame.kt (holdFirstFrame/showRowsNow), которого в дереве не было: экран ждёт первой отрисовки, пока читаются группы и профили, и не показывает пустой список. Приёмка — открыть выбор профиля из текущих подключений, из настроек группы и из цепочки: смена группы, поиск и возврат выбранного."
+  },
+  "U051": {
+   "title": "Dialog blur and sideways snackbar dismissal",
+   "repo": "RawlineMobile",
+   "area": "app",
+   "files": [
+    "app/src/main/java/io/nekohasekai/sagernet/ui/ThemedActivity.kt"
+   ],
+   "verdict": "cosmetic",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено из Rawline 1.3. Диалоги (isDialog) больше не рисуют собственный фон: прозрачный фон, dimAmount из MobilePalette.windowDim и размытие подложки через FLAG_BLUR_BEHIND + blurBehindRadius на API 31+ (поля BLUR_DP/windowDim в палитре уже были). Снекбар теперь уходит и свайпом в сторону, а не только вниз: жест различает оси, тянет плашку за пальцем, гасит alpha и закрывает при 20dp вниз или 48dp вбок; без жеста плашка возвращается на место. Приёмка — открыть диалог на светлой и тёмной теме и смахнуть снекбар вниз и вбок."
+  },
+  "U052": {
+   "title": "Kill switch (удержание блокирующего туннеля в VPN/Root режиме)",
+   "repo": "RawlineMobile",
+   "area": "app+security",
+   "files": [
+    "app/src/main/java/tkm/vitamin/vpn/bg/KillSwitch.kt",
+    "app/src/main/java/tkm/vitamin/vpn/bg/VpnService.kt",
+    "app/src/main/java/tkm/vitamin/vpn/bg/BaseService.kt"
+   ],
+   "verdict": "useful",
+   "difficulty": "medium",
+   "status": "migrated",
+   "note": "Перенесено вместе с U039: KillSwitch.establish с per-app списками, blockConn/revoked в VpnService, trafficBlocked/keepsBlock/killSwitchBeforeStart/killSwitchOff в BaseService.Interface, действия KILL_SWITCH_OFF/RELEASE, SagerNet.killSwitchOff/killSwitchRelease, удержание уведомления и сервиса при стопе за kill switch, пункт в settings_general."
+  }
+ },
+ "parity_sweep": {
+  "at": "2026-12-30",
+  "rule": "полный паритет с RawlineMobile 1.1.9, кроме VK/MAX, MRTT, FreeTurn, qWDTT, WDTT Plus, CSQTT и всего, что с ними связано",
+  "result": "все не-VK изменения 1.1.9 перенесены (10 пунктов). Остаток: центр обновлений (update/) — требует собственного канала релизов, так как upstream ставит APK app.rawline.mobile.",
+  "left_out_by_rule": [
+   "bg/carrier/{AccountLab,MaxAccount,TurnAccountHelper,VkRelay*,VkTokenRequest,HeadlessCaptcha,CarrierHashCheck,HashCheckProtocol,NativeHashPolicy,CsqttEpoch,QwdttPing,WdttPlus*}.kt",
+   "outbound/types/{Csqtt,Mrtt,Freeturn,Qwdtt,WdttPlus,VkCallHash}.kt",
+   "deploy/*",
+   "ui/{AccountLabFragment,Deploy*,Panel*,Server,Vk*,WdttPlus*,Qwdtt*,MaxLogin,Freeturn*,MrttDeployJobs,HashTextPreference,CaptchaAutoScripts,VkTurn*}.kt",
+   "outbound/config/TransportIpPolicy.kt",
+   "outbound/link/CsqttLinks.kt",
+   "bg/carrier/NativeProbeStartupGate.kt",
+   "core/internal/relay/*",
+   "Root mode / tether routing (U039): whole root lifecycle/security path missing; no safe partial migration.",
+   "Resolver/IP-list and WARP scan (U040): перенесены parser, list/scan persistence, updater, backup/restore, list-management UI, MasterDNS/DNSTT/Xdns resolver integration, resumable TCP runner, resolver-DNS probes и WARP-сканирование настоящим рукопожатием WireGuard профиля (internal/warpprobe + фаза warp + мост + UI). Не перенесено: проверка MASQUE-эндпоинтов (нет ProbeHandshake в нашем вендоренном sing-box, throneproj/* запрещён) и обфускация AmneziaWG. AAR-линковка и поведение на устройстве не проверялись — сборка за владельцем."
+  ],
+  "left_out_pending": [
+   "MasterDnsVPN 7198b45b — ждёт пересборки архива транспортов (сборку запускает пользователь)"
+  ],
+  "update_center": "отложен по решению пользователя: свой JSON на GitHub, затем реализация против него (см. U021)"
+ }
 }

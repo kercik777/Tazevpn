@@ -89,6 +89,8 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("org.yaml:snakeyaml:2.5")
     implementation("com.github.daniel-stoneuk:material-about-library:3.2.0-rc01")
+    implementation("com.github.topjohnwu.libsu:core:6.0.0")
+    implementation("com.github.topjohnwu.libsu:service:6.0.0")
     implementation("com.jakewharton:process-phoenix:2.1.2")
 
     testImplementation("junit:junit:4.13.2")
