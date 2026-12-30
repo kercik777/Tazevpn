@@ -1,10 +1,10 @@
 package mobile
 
 import (
+	"RawlineCore/internal/obfs"
 	"context"
 	"net/netip"
 	"os"
-	"RawlineCore/internal/obfs"
 
 	"RawlineCore/internal/xray"
 
