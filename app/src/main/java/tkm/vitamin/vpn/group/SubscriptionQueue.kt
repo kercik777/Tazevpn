@@ -324,7 +324,7 @@ object SubscriptionQueue {
                 try {
                     TestEngine.queueUrlTests(
                         profileIds,
-                        showProgressNotification = DataStore.subTestProgressNotification,
+                        showProgressNotification = true,
                     )
                 } catch (e: Exception) {
                     if (e is CancellationException) ensureActive() else Logs.w(e)

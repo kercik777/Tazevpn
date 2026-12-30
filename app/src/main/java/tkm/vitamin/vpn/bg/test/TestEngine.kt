@@ -113,7 +113,7 @@ object TestEngine {
     suspend fun queueUrlTests(
         ids: List<Long>,
         onResult: ((ProxyEntity) -> Unit)? = null,
-        showProgressNotification: Boolean = DataStore.subTestProgressNotification,
+        showProgressNotification: Boolean = true,
     ) {
         if (ids.isEmpty()) return
         session.lock()

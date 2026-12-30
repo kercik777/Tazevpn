@@ -14,7 +14,6 @@ import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.bg.CoreForeground
 import tkm.vitamin.vpn.bg.proto.SpeedTestSnapshot
-import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.utils.PlatformNotifications
@@ -39,10 +38,9 @@ internal class TestNotification(private val session: TestSession) {
     private var receiver: BroadcastReceiver? = null
     private val silent = session.interactive && session.kind == TestSpec.KIND_URL
     private val showProgress = session.spec.showProgressNotification
-    private val needsForeground = showProgress || session.kind != TestSpec.KIND_URL || !DataStore.serviceState.connected
 
     fun start() {
-        if (silent || !needsForeground) return
+        if (silent) return
         if (showProgress) {
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) = TestEngine.stop()
@@ -54,8 +52,7 @@ internal class TestNotification(private val session: TestSession) {
                 Logs.w(e)
             }
         }
-        // While a VPN foreground service is already active, silent URL tests use its lifetime. Otherwise the test
-        // requires its own foreground service to satisfy Android's background-execution rules.
+        // Keep the required foreground-service lifetime while showing the test's progress notification.
         CoreForeground.acquire(REASON, if (showProgress) build() else null)
         runCatching { NotificationManagerCompat.from(app).cancel(WARNING_TAG, WARNING_ID) }
     }
@@ -92,7 +89,7 @@ internal class TestNotification(private val session: TestSession) {
     fun finish(assetProblems: Collection<String>) {
         receiver?.let { runCatching { app.unregisterReceiver(it) } }
         receiver = null
-        if (!silent && needsForeground) CoreForeground.release(REASON)
+        if (!silent) CoreForeground.release(REASON)
         if (assetProblems.isNotEmpty()) warnAssets(assetProblems)
     }
 
