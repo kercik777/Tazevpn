@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "updated_at": "2026-12-30",
-  "note": "Сверка RawlineMobile 1.2.7–1.2.9 продолжается; код переносится по отдельным логичным наборам. Сборки и тесты не запускать до окончания выбранных переносов.",
+  "note": "Сверка RawlineMobile 1.2.7–1.2.9 продолжается; переносить только полезные не-VK/MAX изменения. Сборки и тесты не запускались и не запускать до окончания выбранных переносов.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -398,7 +398,7 @@
       "verdict": "useful",
       "difficulty": "medium",
       "status": "migrated",
-      "note": "Проверено и частично перенесено: провайдерскую маршрутизацию теперь можно включать обратно из быстрого переключателя, а выбор локального профиля автоматически отключает её с сохранением providerRoutingManual. Отдельно требуется перенос обработки недоступной геобазы (U036)."
+      "note": "Перенесено: providerRouting можно вернуть из быстрого переключателя, выбор локального route автоматически отключает override провайдера и фиксирует ручной выбор. Добавлены тесты RouteSource; сборка и тесты не запускались."
     },
     "U031": {
       "title": "Большие списки подписок открываются с чтением только видимой страницы",
@@ -459,8 +459,22 @@
       ],
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
-      "note": "В Rawline 1.2.9 resolve продолжает генерацию, удаляет только потерянные selectors и безопасно меняет default DIRECT на PROXY, если потерянные proxy rules иначе открыли бы прямой выход. Vitamin сейчас выбрасывает исключение из resolve; нужно тщательно адаптировать, чтобы не было обхода правил или трафик-утечки."
+      "status": "migrated",
+      "note": "Перенесено в ProviderGeoAssets.resolve + CoreConfigs: ошибки скачивания/конвертации обрабатываются по селектору, потерянные selectors удаляются, пустые rules убираются; если потерян proxy rule при DIRECT default, поднимается PROXY default и provider GlobalProxy ставится в true до расчёта DNS. Добавлены unit tests на fail-closed; сборка и тесты не запускались."
+    },
+    "U037": {
+      "title": "Включение/выключение маршрутизации подписки в один шаг из главного экрана и переключателя профилей",
+      "repo": "RawlineMobile",
+      "area": "app+ui",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/route/RouteSource.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/route/RouteQuickSwitch.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "migrated",
+      "note": "Перенесено вместе с U030: доступная маршрутизация провайдера отображается и когда выключена; выбор local route снимает override, включение provider option сохраняет providerRoutingManual и перезагружает соединение только для группы выбранного сервера."
     }
   },
   "parity_sweep": {

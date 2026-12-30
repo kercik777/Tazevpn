@@ -1793,6 +1793,7 @@
     <string name="provider_routing_hosts">DNS Hosts (JSON)</string>
     <string name="provider_routing_geoip">URL GeoIP</string>
     <string name="provider_routing_geosite">URL GeoSite</string>
+    <string name="provider_geo_skipped">Правила маршрутизации пропущены из-за отсутствующих геоданных: %1$s</string>
     <string name="provider_routing_direct_sites">Домены напрямую</string>
     <string name="provider_routing_direct_ips">IP напрямую</string>
     <string name="provider_routing_proxy_sites">Домены через прокси</string>

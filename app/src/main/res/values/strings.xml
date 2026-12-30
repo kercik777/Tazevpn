@@ -1908,6 +1908,7 @@
     <string name="provider_routing_hosts">DNS hosts (JSON)</string>
     <string name="provider_routing_geoip">GeoIP URL</string>
     <string name="provider_routing_geosite">GeoSite URL</string>
+    <string name="provider_geo_skipped">Routing selectors skipped because geo data is unavailable: %1$s</string>
     <string name="provider_routing_direct_sites">Direct domains</string>
     <string name="provider_routing_direct_ips">Direct IPs</string>
     <string name="provider_routing_proxy_sites">Proxied domains</string>

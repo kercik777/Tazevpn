@@ -150,8 +150,9 @@ object CoreConfigs {
                 settings = settings.copy(remoteDns = tunnel.remoteDns, dnsPredefinedRules = tunnel.dnsPredefinedRules, fakeDns = false)
                 routing = SettingsMapper.routingInput(tkm.vitamin.vpn.route.RouteProfile.defaultProfile())
             } else {
-                settings = tkm.vitamin.vpn.route.ProviderRouting.settings(document, settings)
+                // Geo resolution may switch a direct default to proxy when lost geo rules would leak traffic.
                 val catalog = tkm.vitamin.vpn.route.ProviderGeoAssets.resolve(route, document, routing.catalog, localOnly = diagnostic)
+                settings = tkm.vitamin.vpn.route.ProviderRouting.settings(document, settings)
                 routing = RoutingInput(route, catalog, routing.selectors, routing.memberCheck)
             }
         }
