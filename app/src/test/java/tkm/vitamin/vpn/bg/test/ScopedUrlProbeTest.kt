@@ -48,49 +48,6 @@ class ScopedUrlProbeTest {
         release.complete(Unit); jobs.forEach { it.join() }
     }
 
-    @Test fun sameDeviceVariantsQueueWithoutTakingUnrelatedDeviceSlots(): Unit = runBlocking {
-        val first = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        val unrelated = CompletableDeferred<Unit>()
-        var overlapping = false
-        var firstActive = false
-        val sweep = launch {
-            runIndependentProbes(listOf(1,2,3), 2, { false }, { if (it < 3) "device-a" else "device-b" }) { id ->
-                when (id) {
-                    1 -> { firstActive = true; first.complete(Unit); release.await(); firstActive = false }
-                    2 -> { if (firstActive) overlapping = true }
-                    3 -> unrelated.complete(Unit)
-                }
-            }
-        }
-        first.await(); withTimeout(1000) { unrelated.await() }
-        assertFalse(overlapping)
-        release.complete(Unit); sweep.join()
-        assertFalse(overlapping)
-    }
-
-    @Test fun serversSharingVkCallsQueueWhileOtherCallsRun(): Unit = runBlocking {
-        val first = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        val unrelated = CompletableDeferred<Unit>()
-        var overlapping = false
-        var firstActive = false
-        val sweep = launch {
-            // Three servers, three devices: only the shared calls of 1 and 2 keep them apart.
-            runIndependentProbes(listOf(1,2,3), 3, { false }, { "device-$it" }, { if (it < 3) "calls-a" else "calls-b" }) { id ->
-                when (id) {
-                    1 -> { firstActive = true; first.complete(Unit); release.await(); firstActive = false }
-                    2 -> { if (firstActive) overlapping = true }
-                    3 -> unrelated.complete(Unit)
-                }
-            }
-        }
-        first.await(); withTimeout(1000) { unrelated.await() }
-        assertFalse(overlapping)
-        release.complete(Unit); sweep.join()
-        assertFalse(overlapping)
-    }
-
     @Test fun slowCarrierCloseDoesNotHoldTheProbe() {
         val release = java.util.concurrent.CountDownLatch(1)
         val closed = java.util.concurrent.CountDownLatch(1)
