@@ -320,10 +320,12 @@ jobs:
           LOG="$GITHUB_WORKSPACE/gradle.log"
           [ -f "$LOG" ] || exit 0
           {
-            grep -E "FAILED$|^[A-Za-z].*> .*FAILED|^[0-9]+ tests? completed" "$LOG" | head -20
-            awk '/What went wrong/{flag=1} flag' "$LOG" | head -30
-            grep -E "^e: |Caused by|Execution failed for task" "$LOG" | head -20
-          } 2>/dev/null | head -70 | while IFS= read -r line; do
+            grep -E "FAILED$|^[0-9]+ tests? completed" "$LOG" | head -10
+            awk '/What went wrong/{flag=1} flag' "$LOG" | head -20
+            # Kotlin prints both "e: file:///...kt:12:5 ..." and "...kt: (12, 5): ..."; warnings start with "w: ".
+            grep -E "\.kt:" "$LOG" | grep -vE "^w: " | head -30
+            grep -E "Caused by" "$LOG" | head -5
+          } 2>/dev/null | head -60 | while IFS= read -r line; do
             echo "::error::$line"
           done
           exit 0
@@ -389,10 +391,12 @@ jobs:
           LOG="$GITHUB_WORKSPACE/gradle.log"
           [ -f "$LOG" ] || exit 0
           {
-            grep -E "FAILED$|^[A-Za-z].*> .*FAILED|^[0-9]+ tests? completed" "$LOG" | head -20
-            awk '/What went wrong/{flag=1} flag' "$LOG" | head -30
-            grep -E "^e: |Caused by|Execution failed for task" "$LOG" | head -20
-          } 2>/dev/null | head -70 | while IFS= read -r line; do
+            grep -E "FAILED$|^[0-9]+ tests? completed" "$LOG" | head -10
+            awk '/What went wrong/{flag=1} flag' "$LOG" | head -20
+            # Kotlin prints both "e: file:///...kt:12:5 ..." and "...kt: (12, 5): ..."; warnings start with "w: ".
+            grep -E "\.kt:" "$LOG" | grep -vE "^w: " | head -30
+            grep -E "Caused by" "$LOG" | head -5
+          } 2>/dev/null | head -60 | while IFS= read -r line; do
             echo "::error::$line"
           done
           exit 0
