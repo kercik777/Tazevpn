@@ -312,7 +312,12 @@ jobs:
           set -uo pipefail
           LOG="$GITHUB_WORKSPACE/gradle.log"
           [ -f "$LOG" ] || exit 0
-          grep -E "^(e|w): |error:|^FAILURE:|What went wrong|A problem occurred" -A2 "$LOG" | head -60 | while IFS= read -r line; do
+          {
+            echo "disk: $(df -h "$GITHUB_WORKSPACE" | tail -1)"
+            grep -E "^(e|w): " "$LOG" | head -20
+            awk '/What went wrong/{flag=1} flag' "$LOG" | head -40
+            grep -E "Caused by|error:|Execution failed for task" "$LOG" | head -10
+          } 2>/dev/null | head -80 | while IFS= read -r line; do
             echo "::error::$line"
           done
           exit 0
@@ -377,7 +382,12 @@ jobs:
           set -uo pipefail
           LOG="$GITHUB_WORKSPACE/gradle.log"
           [ -f "$LOG" ] || exit 0
-          grep -E "^(e|w): |error:|^FAILURE:|What went wrong|A problem occurred" -A2 "$LOG" | head -60 | while IFS= read -r line; do
+          {
+            echo "disk: $(df -h "$GITHUB_WORKSPACE" | tail -1)"
+            grep -E "^(e|w): " "$LOG" | head -20
+            awk '/What went wrong/{flag=1} flag' "$LOG" | head -40
+            grep -E "Caused by|error:|Execution failed for task" "$LOG" | head -10
+          } 2>/dev/null | head -80 | while IFS= read -r line; do
             echo "::error::$line"
           done
           exit 0

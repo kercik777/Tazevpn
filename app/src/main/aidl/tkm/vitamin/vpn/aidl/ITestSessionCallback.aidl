@@ -8,7 +8,7 @@ import tkm.vitamin.vpn.bg.proto.SpeedTestSnapshot;
 oneway interface ITestSessionCallback {
   void onStarted(int session, int kind, int total);
   // A compound session begins the next step over the profiles the one before passed.
-  void onStep(int session, int kind, long[] ids);
+  void onStep(int session, int kind, in long[] ids);
   void onUrlResult(long profileId, int latency, String error);
   void onIpResult(long profileId, String ip, String country, String error);
   void onSpeedProgress(in SpeedTestSnapshot snapshot);
