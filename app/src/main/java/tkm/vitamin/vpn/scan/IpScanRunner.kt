@@ -13,12 +13,19 @@ import tkm.vitamin.vpn.outbound.types.Dnstt
 import tkm.vitamin.vpn.outbound.types.MasterDns
 import tkm.vitamin.vpn.outbound.types.XrayVless
 
-/** Runs resumable, bounded TCP or DNS-tunnel probes against a frozen IP-list snapshot through the active core. */
+/**
+ * Runs resumable, bounded probes against a frozen IP-list snapshot through the active core: TCP reachability, a DNS
+ * tunnelling profile's own handshake, or the WARP WireGuard handshake of the stored identity.
+ */
 object IpScanRunner {
     private const val PAGE_ENTRIES = 128
     private const val DEFAULT_CHUNK_TARGETS = 128
     private const val DEFAULT_TIMEOUT_MS = 2_000L
     private const val DEFAULT_DNS_TIMEOUT_MS = 5_000L
+    private const val DEFAULT_WARP_TIMEOUT_MS = 1_500L
+
+    /** Handshakes one endpoint gets, the core's default: a WARP edge that drops the first initiation often answers. */
+    private const val WARP_ATTEMPTS = 3
 
     class Outcome(@JvmField val status: IpScan.Status, @JvmField val cursor: Long, @JvmField val total: Long, @JvmField val error: String = "")
 
@@ -34,6 +41,10 @@ object IpScanRunner {
         if (scanId < 0 || sessionId.isBlank()) return@withContext Outcome(IpScan.Status.Failed, scan.cursor, scan.total, "invalid scan request")
         if (scan.status == IpScan.Status.Running) return@withContext Outcome(scan.status, scan.cursor, scan.total, "scan is already running")
         if (scan.status == IpScan.Status.Completed) return@withContext Outcome(scan.status, scan.cursor, scan.total, "scan is already complete")
+        val warpIdentity = if (scan.kind == IpScan.Kind.Warp) {
+            WarpScanIdentity.current()
+                ?: return@withContext fail(scan, "the WARP handshake scan needs a complete WireGuard WARP identity; generate or switch WARP to WireGuard first")
+        } else null
         val dnsSettings = if (scan.kind == IpScan.Kind.Resolver) {
             try {
                 resolverDnsSettings(scan)
@@ -41,9 +52,22 @@ object IpScanRunner {
                 return@withContext fail(scan, e.message ?: "could not prepare the resolver probe")
             }
         } else null
-        val effectiveTimeoutMs = if (timeoutMs > 0) timeoutMs else if (dnsSettings != null) DEFAULT_DNS_TIMEOUT_MS else DEFAULT_TIMEOUT_MS
-        val effectiveFallbackPort = fallbackPort ?: if (dnsSettings != null) 53 else 443
-        val probeFingerprint = "${dnsSettings?.protocol.orEmpty()}|${dnsSettings?.level.orEmpty()}|${dnsSettings?.configJson.orEmpty()}|$effectiveFallbackPort|${effectiveTimeoutMs.coerceIn(100, 60_000)}"
+        val effectiveTimeoutMs = if (timeoutMs > 0) {
+            timeoutMs
+        } else when {
+            dnsSettings != null -> DEFAULT_DNS_TIMEOUT_MS
+            warpIdentity != null -> DEFAULT_WARP_TIMEOUT_MS
+            else -> DEFAULT_TIMEOUT_MS
+        }
+        val warpSettings = warpIdentity?.let {
+            IpScanProbe.WarpSettings(it.json, it.digest, it.port, WARP_ATTEMPTS, effectiveTimeoutMs)
+        }
+        val effectiveFallbackPort = fallbackPort ?: when {
+            dnsSettings != null -> 53
+            warpIdentity != null -> warpIdentity.port
+            else -> 443
+        }
+        val probeFingerprint = "${dnsSettings?.protocol.orEmpty()}|${dnsSettings?.level.orEmpty()}|${dnsSettings?.configJson.orEmpty()}|$effectiveFallbackPort|${effectiveTimeoutMs.coerceIn(100, 60_000)}|${warpSettings?.digest.orEmpty()}"
         val specHash = scan.config.targetSpecHash(scan.baseListId, scan.kind.code, probeFingerprint)
         val resume = (scan.status == IpScan.Status.Paused || scan.status == IpScan.Status.Failed) && scan.snapshotListId >= 0 &&
             scan.resultListId >= 0 && scan.mode == IpScan.Mode.Initial && scan.specHash == specHash && scan.cursor >= 0 &&
@@ -116,7 +140,7 @@ object IpScanRunner {
                 val expectedEntries = minOf(PAGE_ENTRIES, snapshotEntries - entryOffset)
                 val entries = IpListsRepo.getEntries(scan.snapshotListId, entryOffset, PAGE_ENTRIES)
                 if (entries.size != expectedEntries) return@withContext fail(scan, "could not read the complete scan snapshot")
-                val countRequest = IpScanProbe.request(scan, entries, 0, 0, effectiveTimeoutMs, effectiveFallbackPort, dnsSettings)
+                val countRequest = IpScanProbe.request(scan, entries, 0, 0, effectiveTimeoutMs, effectiveFallbackPort, dnsSettings, warpSettings)
                 val counted = IpScanProbe.probe(sessionId, countRequest)
                 if (counted.error.isNotEmpty()) return@withContext fail(scan, counted.error)
                 if (counted.total > Long.MAX_VALUE - total) return@withContext fail(scan, "scan target count exceeds the database limit")
@@ -161,7 +185,7 @@ object IpScanRunner {
                     val requestedChunk = chunkTargets.coerceIn(1, 4096).toLong()
                     val remainingHits = if (stopAfter > 0) (stopAfter - scan.found).coerceAtLeast(1).toLong() else Long.MAX_VALUE
                     val amount = minOf(requestedChunk, pageTotal - pageCursor, remainingHits).toInt()
-                    val request = IpScanProbe.request(scan, entries, pageCursor, amount, effectiveTimeoutMs, effectiveFallbackPort, dnsSettings)
+                    val request = IpScanProbe.request(scan, entries, pageCursor, amount, effectiveTimeoutMs, effectiveFallbackPort, dnsSettings, warpSettings)
                     val batch = IpScanProbe.probe(sessionId, request)
                     if (batch.error.isNotEmpty()) return@withContext pause(scan, sessionId, batch.error)
                     val chunkEnd = pageCursor + amount

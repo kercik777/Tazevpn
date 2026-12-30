@@ -1678,7 +1678,7 @@
     <string name="ipscan_name_required">Enter a name</string>
     <string name="ipscan_base_list">Source list</string>
     <string name="ipscan_kind_label">Probe type</string>
-    <string name="ipscan_kind_warp_tcp">WARP endpoint · TCP reachability</string>
+    <string name="ipscan_kind_warp_handshake">WARP endpoint · WireGuard handshake</string>
     <string name="ipscan_kind_resolver_dns">DNS tunnel resolver</string>
     <string name="ipscan_resolver_profile">DNS tunnel profile</string>
     <string name="ipscan_resolver_required">Choose a supported resolver profile</string>
@@ -1687,12 +1687,14 @@
     <string name="ipscan_stop_after_invalid">Enter a value from 0 to 1000000000</string>
     <string name="ipscan_select_list">Choose an IP list</string>
     <string name="ipscan_no_lists">Create an IP list first</string>
-    <string name="ipscan_run">Start or resume TCP scan</string>
+    <string name="ipscan_run">Start or resume scan</string>
     <string name="ipscan_pause">Pause scan</string>
     <string name="ipscan_delete_confirm">Delete scan “%1$s”? Its snapshots will be cleaned up.</string>
     <string name="ipscan_create_failed">Could not save the scan</string>
     <string name="ipscan_run_result">Scan: %1$s (%2$d / %3$d targets)</string>
-    <string name="ipscan_tcp_notice">WARP endpoint scans check TCP reachability only; they do not verify a WARP handshake. Resolver scans probe supported DNS tunnel protocols.</string>
+    <string name="ipscan_tcp_notice">WARP scans send the WARP profile\'s own WireGuard handshake to every endpoint and keep only the endpoints that answer it; no profile, no scan. Resolver scans probe the selected DNS tunnel profile. TCP reachability is no longer reported as a WARP result.</string>
+    <string name="ipscan_warp_missing">The WARP handshake scan needs a complete WARP identity. Generate the WARP config in WARP settings first.</string>
+    <string name="ipscan_warp_masque">WARP is set to MASQUE, which speaks HTTP/2 or HTTP/3 over TLS instead of a WireGuard handshake. Switch WARP to WireGuard to scan endpoints by handshake.</string>
     <string name="ipscan_status_idle">Ready</string>
     <string name="ipscan_status_running">Running</string>
     <string name="ipscan_status_paused">Paused</string>
@@ -1707,6 +1709,7 @@
     <string name="iplist_name">Name</string>
     <string name="iplist_name_required">Enter a name</string>
     <string name="iplist_url_hint">Optional source URL (http or https)</string>
+    <string name="iplist_entries_hint">Entries: CIDR, address or address:port, one per line</string>
     <string name="iplist_manual_badge">manual</string>
     <string name="iplist_remote_badge">URL</string>
     <string name="iplist_refresh_all">Fetch URL lists</string>

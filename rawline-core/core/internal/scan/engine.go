@@ -55,6 +55,7 @@ type ProbeRequest struct {
 	TCP           TCPOptions
 	HTTP          HTTPOptions
 	DNS           DNSOptions
+	WARP          WARPOptions
 	Concurrency   int
 	SpawnInterval time.Duration
 }
@@ -75,6 +76,11 @@ type Result struct {
 	UploadMTU    int32
 	DownloadMTU  int32
 	DNSStage     string
+	// A WARP phase's attempts: handshakes sent, handshakes the endpoint answered, and the round trip of the answered
+	// ones. Answered == 0 is a failure even when nothing errored.
+	Sent         int32
+	Answered     int32
+	HandshakeMs  int32
 	ProbePort    uint16
 	LocalFailure bool
 
@@ -104,6 +110,7 @@ type probePlan struct {
 	tcp  TCPOptions
 	http *httpPlan
 	dns  *dnsPlan
+	warp *warpPlan
 }
 
 func clampTimeout(timeout, fallback time.Duration) time.Duration {
@@ -121,6 +128,16 @@ func phasePort(fallback int32) uint16 {
 }
 
 func newProbePlan(ctx context.Context, req ProbeRequest) (*probePlan, error) {
+	if req.WARP.Enabled {
+		if req.DNS.Enabled || req.ICMP.Enabled || req.TCP.Enabled || req.HTTP.Enabled {
+			return nil, errWARPConflict
+		}
+		warp, err := newWARPPlan(req.WARP)
+		if err != nil {
+			return nil, err
+		}
+		return &probePlan{warp: warp}, nil
+	}
 	if req.DNS.Enabled {
 		dns, err := newDNSPlan(req.DNS)
 		if err != nil {
@@ -144,11 +161,13 @@ func newProbePlan(ctx context.Context, req ProbeRequest) (*probePlan, error) {
 }
 
 func (p *probePlan) anyPhase() bool {
-	return p.dns != nil || p.icmp.Enabled || p.tcp.Enabled || p.http != nil
+	return p.dns != nil || p.warp != nil || p.icmp.Enabled || p.tcp.Enabled || p.http != nil
 }
 
 func (p *probePlan) lastPhase() string {
 	switch {
+	case p.warp != nil:
+		return PhaseWARP
 	case p.dns != nil:
 		return PhaseDNS
 	case p.http != nil && p.http.method != "":
@@ -342,6 +361,9 @@ func (r *probeRun) safeTarget(ctx context.Context, target Target) (result Result
 }
 
 func (r *probeRun) target(ctx context.Context, target Target) Result {
+	if r.plan.warp != nil {
+		return r.warpTarget(ctx, target)
+	}
 	if r.plan.dns != nil {
 		return r.dnsTarget(ctx, target)
 	}

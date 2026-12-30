@@ -29,9 +29,13 @@ import tkm.vitamin.vpn.scan.IpListsRepo
 import tkm.vitamin.vpn.scan.IpScan
 import tkm.vitamin.vpn.scan.IpScanRunner
 import tkm.vitamin.vpn.scan.IpScansRepo
+import tkm.vitamin.vpn.scan.WarpScanIdentity
 import java.util.UUID
 
-/** Runs resumable TCP-reachability passes over saved IP lists through the active core's safe physical egress. */
+/**
+ * Runs resumable passes over saved IP lists through the active core's safe physical egress: a WARP handshake with the
+ * stored identity, a DNS-tunnel profile's own probe, or plain TCP reachability.
+ */
 class IpScansActivity : ThemedActivity() {
     private lateinit var rows: ListView
     private lateinit var adapter: ArrayAdapter<String>
@@ -118,7 +122,7 @@ class IpScansActivity : ThemedActivity() {
                     lists.map { "${it.name} (${it.entryCount})" })
             }
             val scanKinds = buildList {
-                add(getString(R.string.ipscan_kind_warp_tcp))
+                add(getString(R.string.ipscan_kind_warp_handshake))
                 if (resolverProfiles.isNotEmpty()) add(getString(R.string.ipscan_kind_resolver_dns))
             }
             val kindSpinner = Spinner(this@IpScansActivity).apply {
@@ -184,6 +188,21 @@ class IpScansActivity : ThemedActivity() {
                             return@setOnClickListener
                         }
                         config.stopAfter = stopAfter
+                    }
+                    if (kind == IpScan.Kind.Warp) {
+                        when (WarpScanIdentity.blocker()) {
+                            WarpScanIdentity.Blocker.Masque -> {
+                                Toast.makeText(this@IpScansActivity, R.string.ipscan_warp_masque, Toast.LENGTH_LONG).show()
+                                return@setOnClickListener
+                            }
+
+                            WarpScanIdentity.Blocker.Missing -> {
+                                Toast.makeText(this@IpScansActivity, R.string.ipscan_warp_missing, Toast.LENGTH_LONG).show()
+                                return@setOnClickListener
+                            }
+
+                            null -> Unit
+                        }
                     }
                     if (kind == IpScan.Kind.Resolver) {
                         val resolver = resolverProfiles.getOrNull(profileSpinner.selectedItemPosition)

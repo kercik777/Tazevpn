@@ -14,6 +14,18 @@ object IpScanProbe {
         @JvmField val level: String,
     )
 
+    /**
+     * A WARP handshake probe: the stored profile's identity ([WarpScanIdentity]), the port its endpoint uses when a
+     * list entry carries none, and the attempts one endpoint gets.
+     */
+    class WarpSettings(
+        @JvmField val identityJson: String,
+        @JvmField val digest: String,
+        @JvmField val port: Int,
+        @JvmField val attempts: Int,
+        @JvmField val timeoutMs: Long,
+    )
+
     class Result(
         @JvmField val address: String,
         @JvmField val port: Int,
@@ -22,6 +34,10 @@ object IpScanProbe {
         @JvmField val failedPhase: String,
         @JvmField val error: String,
         @JvmField val latencyMs: Int,
+        /** WARP phase only: handshakes sent, handshakes the endpoint answered, and their median round trip. */
+        @JvmField val sent: Int,
+        @JvmField val answered: Int,
+        @JvmField val handshakeMs: Int,
     )
 
     class Batch(
@@ -34,7 +50,10 @@ object IpScanProbe {
         @JvmField val results: List<Result>,
     )
 
-    /** Make a bounded reachability or DNS-tunnel probe chunk; WARP handshake policy remains a separate workflow. */
+    /**
+     * Make one bounded chunk: a reachability probe, a DNS-tunnel probe of the selected profile, or the WARP handshake of
+     * the stored identity. The core refuses a WARP phase that is combined with the other phases.
+     */
     @JvmStatic
     fun request(
         scan: IpScan,
@@ -44,6 +63,7 @@ object IpScanProbe {
         timeoutMs: Long,
         fallbackPort: Int,
         dns: DnsSettings? = null,
+        warp: WarpSettings? = null,
     ): String {
         val specEntries = JsonArray()
         for (entry in entries) specEntries.add(jsonObjectOf("cidr" to entry.cidr, "port" to entry.port))
@@ -64,7 +84,7 @@ object IpScanProbe {
             "cursor" to cursor.coerceAtLeast(0),
             "maxTargets" to maxTargets.coerceIn(0, 65_536),
             "tcp" to jsonObjectOf(
-                "enabled" to (dns == null),
+                "enabled" to (dns == null && warp == null),
                 "timeout" to timeoutNanos,
                 "attempts" to 1,
                 "fallbackPort" to fallbackPort,
@@ -79,6 +99,15 @@ object IpScanProbe {
                 "configJSON" to it.configJson,
                 "level" to it.level,
                 "timeout" to timeoutNanos,
+            )
+        }
+        warp?.let {
+            request["warp"] = jsonObjectOf(
+                "enabled" to true,
+                "configJSON" to it.identityJson,
+                "attempts" to it.attempts.coerceIn(1, 10),
+                "timeout" to (it.timeoutMs.coerceIn(100, 60_000) * 1_000_000L),
+                "fallbackPort" to it.port.coerceIn(1, 65_535),
             )
         }
         // JsonObject intentionally supports signed Long only; emit the uint64 seed as a raw JSON number for Go.
@@ -125,7 +154,13 @@ object IpScanProbe {
                     passed = item.bool("passed"),
                     failedPhase = item.string("failedPhase"),
                     error = item.string("error"),
-                    latencyMs = maxOf(item.int("icmpMs"), item.int("tcpMs"), item.int("tlsMs"), item.int("httpMs"), item.int("dnsMs")),
+                    latencyMs = maxOf(
+                        item.int("icmpMs"), item.int("tcpMs"), item.int("tlsMs"), item.int("httpMs"), item.int("dnsMs"),
+                        item.int("handshakeMs"),
+                    ),
+                    sent = item.int("sent"),
+                    answered = item.int("answered"),
+                    handshakeMs = item.int("handshakeMs"),
                 )
             )
         }

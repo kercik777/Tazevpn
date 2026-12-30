@@ -561,7 +561,7 @@
     <string name="ipscan_name_required">Введите название</string>
     <string name="ipscan_base_list">Исходный список</string>
     <string name="ipscan_kind_label">Тип проверки</string>
-    <string name="ipscan_kind_warp_tcp">Узел WARP · доступность TCP</string>
+    <string name="ipscan_kind_warp_handshake">Узел WARP · рукопожатие WireGuard</string>
     <string name="ipscan_kind_resolver_dns">DNS-туннельный резолвер</string>
     <string name="ipscan_resolver_profile">Профиль DNS-туннеля</string>
     <string name="ipscan_resolver_required">Выберите поддерживаемый профиль резолвера</string>
@@ -570,12 +570,14 @@
     <string name="ipscan_stop_after_invalid">Введите число от 0 до 1000000000</string>
     <string name="ipscan_select_list">Выберите список IP</string>
     <string name="ipscan_no_lists">Сначала создайте список IP</string>
-    <string name="ipscan_run">Начать или продолжить TCP-сканирование</string>
+    <string name="ipscan_run">Начать или продолжить сканирование</string>
     <string name="ipscan_pause">Приостановить сканирование</string>
     <string name="ipscan_delete_confirm">Удалить сканирование «%1$s»? Его снимки будут очищены.</string>
     <string name="ipscan_create_failed">Не удалось сохранить сканирование</string>
     <string name="ipscan_run_result">Сканирование: %1$s (%2$d / %3$d целей)</string>
-    <string name="ipscan_tcp_notice">Сканы узлов WARP проверяют только TCP-доступность, без рукопожатия WARP. Сканы резолверов проверяют поддерживаемые DNS-туннельные протоколы.</string>
+    <string name="ipscan_tcp_notice">Скан WARP отправляет каждому узлу рукопожатие WireGuard самого профиля WARP и оставляет только узлы, которые на него ответили; без профиля скан не запускается. Сканы резолверов проверяют выбранный профиль DNS-туннеля. TCP-доступность больше не выдаётся за результат WARP.</string>
+    <string name="ipscan_warp_missing">Для скана-рукопожатия нужен полный профиль WARP. Сначала сгенерируйте конфигурацию WARP в настройках WARP.</string>
+    <string name="ipscan_warp_masque">В настройках WARP выбран MASQUE: это HTTP/2 или HTTP/3 поверх TLS, а не рукопожатие WireGuard. Переключите WARP на WireGuard, чтобы сканировать узлы рукопожатием.</string>
     <string name="ipscan_status_idle">Готово</string>
     <string name="ipscan_status_running">Выполняется</string>
     <string name="ipscan_status_paused">Приостановлено</string>
@@ -590,6 +592,7 @@
     <string name="iplist_name">Название</string>
     <string name="iplist_name_required">Введите название</string>
     <string name="iplist_url_hint">Необязательный URL источника (http или https)</string>
+    <string name="iplist_entries_hint">Записи: CIDR, адрес или адрес:порт, по одной в строке</string>
     <string name="iplist_manual_badge">вручную</string>
     <string name="iplist_remote_badge">URL</string>
     <string name="iplist_refresh_all">Загрузить списки по URL</string>

@@ -35,6 +35,9 @@ type scanProbeResultJSON struct {
 	UploadMtu    int32  `json:"uploadMtu"`
 	DownloadMtu  int32  `json:"downloadMtu"`
 	DnsStage     string `json:"dnsStage"`
+	Sent         int32  `json:"sent"`
+	Answered     int32  `json:"answered"`
+	HandshakeMs  int32  `json:"handshakeMs"`
 	ProbePort    uint16 `json:"probePort"`
 	LocalFailure bool   `json:"localFailure"`
 }
@@ -141,6 +144,7 @@ func (i *Instance) ScanProbe(sessionID, requestJSON string) (string, error) {
 			TcpMs: result.TCPMs, TlsMs: result.TLSMs, HttpMs: result.HTTPMs,
 			HttpStatus: result.HTTPStatus, DnsMs: result.DNSMs, MaxQName: result.MaxQName,
 			UploadMtu: result.UploadMTU, DownloadMtu: result.DownloadMTU, DnsStage: result.DNSStage,
+			Sent: result.Sent, Answered: result.Answered, HandshakeMs: result.HandshakeMs,
 			ProbePort: result.ProbePort, LocalFailure: result.LocalFailure,
 		})
 	}
