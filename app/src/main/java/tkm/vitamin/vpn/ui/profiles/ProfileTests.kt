@@ -7,6 +7,7 @@ import tkm.vitamin.vpn.bg.test.TestSpec
 import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.ktx.snackbar
 import tkm.vitamin.vpn.ui.ConfigurationFragment
+import tkm.vitamin.vpn.ui.test.CompoundTestDialog
 import tkm.vitamin.vpn.ui.test.TestSessionClient
 import tkm.vitamin.vpn.utils.AlwaysOnVpn
 import tkm.vitamin.vpn.utils.ForeignVpn
@@ -75,6 +76,18 @@ internal object ProfileTests {
             report(host, TestSessionClient.startProfiles(TestSpec.KIND_SERVICE, ids, groupId))
         }
     }
+
+    /** Compound Test of the group's members. */
+    fun startCompoundGroup(host: ConfigurationFragment, groupId: Long) {
+        host.launchIo {
+            val ids = ProfileManager.memberIds(groupId)
+            host.onUi { startCompoundProfiles(this, ids, groupId) }
+        }
+    }
+
+    /** Compound Test of the selected profiles (or one). */
+    fun startCompoundProfiles(host: ConfigurationFragment, ids: List<Long>, groupId: Long) =
+        CompoundTestDialog.start(host.requireContext(), ids, groupId) { report(host, false) }
 
     /** startServiceChecks (mainwindow_setup.cpp): refused above the runner's limit, asked first above 20 profiles. */
     fun confirmService(context: Context, count: Int, start: () -> Unit) {

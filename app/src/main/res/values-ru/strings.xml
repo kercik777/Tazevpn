@@ -2833,6 +2833,7 @@
     <string name="service_check">Проверка сервисов</string>
     <string name="service_check_results">Результаты проверки сервисов</string>
     <string name="service_check_confirm">Будет проверено профилей: %d. Каждый отправит около 20 запросов к проверяемым сервисам. Продолжить?</string>
+    <string name="service_check_services_unknown">Не удалось загрузить список сервисов</string>
     <string name="service_check_too_many">Проверка сервисов охватывает не более %d профилей за раз. Выберите меньше профилей.</string>
     <string name="service_check_summary_results">результаты в меню каждого профиля</string>
     <string name="service_check_summary_none">ничего не проверено</string>

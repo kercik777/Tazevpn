@@ -43,4 +43,7 @@ interface ICoreService {
   // outputPath; returns "" or the error (see CoreDiagnostics).
   String captureDiagnostics(int durationMs, boolean contention, boolean trace, in String[] attachmentPaths, String outputPath);
   void stopDiagnostics();
+
+  // The core's service check definitions, as ParseServiceChecks' JSON (the UI process has no core).
+  String describeServiceChecks();
 }

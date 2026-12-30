@@ -1,7 +1,7 @@
 # Rawline 1.3.1 → Tazevpn: что перенесено и что осталось
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1`. Реестр — `.sync/rawline-sync-state.json`
-(59 пунктов: 36 перенесено, 13 отклонено, 10 в ожидании).
+(60 пунктов: 38 перенесено, 13 отклонено, 9 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -16,13 +16,23 @@
 | Длинный заголовок тулбара ужимается в одну строку (13–20 sp) | `ui/ThemedActivity.kt`, `ui/SettingsFragment.kt` |
 | Отчёт импорта IP-списка: сколько строк без адреса и примеры | `ui/IpListsActivity.kt` |
 
+## Перенесено в проходе U054 (составной тест) и U055 (импорт IP-списков)
+
+| Что | Файлы Tazevpn |
+|---|---|
+| Диалог составного теста: шаги URL / service check / speed, выбор услуг с категориями, сохранение плана | `ui/test/CompoundTestDialog.kt` |
+| Прогон URL → service check (до 100 быстрейших) → speed, отчёт шага клиенту и уведомлению (`onStep`) | `bg/test/TestSession.kt`, `bg/test/TestNotification.kt` |
+| Service check только по выбранным услугам (`only`/`Catalog`/`parseCatalog`/`reaches`) | `bg/test/ServiceTestRunner.kt` |
+| Каталог услуг через сервис (`describeServiceChecks`), шаг в модели панели | `bg/CoreService.kt`, `ui/test/TestSessionClient.kt`, `ui/test/TestSessionModel.kt`, `ui/test/TestUiState.kt` |
+| Вход: «Составной тест» в меню группы | `ui/MobileHomeFragment.kt` |
+| Импорт IP-списков из файлов (SAF, отчёт, лимит 16 МБ) | `ui/IpListsActivity.kt` |
+
+AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пересборка приложения.
+
 ## Осталось (по приоритету)
 
-1. **U054 Составной тест** (`COMPOUND_TEST_*`, `TestSpec.compound*`, `TestSession.compoundByResult`,
-   `CompoundTestDialog`): один прогон URL + скорость + service check. Средний объём, трогает ядро тестов
-   приложения (не Go).
-2. **U055 IP-списки**: импорт из файлов через SAF, отчёт об импорте, дефолтные (сид) списки.
-3. **U056 Xray balancers**: полные конфиги с `routing.balancers` → серверы и цепочки.
+1. **U060 IP-списки**: дефолтные (сид) списки при первом запуске.
+2. **U056 Xray balancers**: полные конфиги с `routing.balancers` → серверы и цепочки.
 4. **U057 MASQUE**: проба HTTP/2 через TCP:443 перед перебором портов 2408/4500/500; регистрация WARP
    по выбранному региону (требует подсистемы `WarpCheck`).
 5. **U058 Bundled rule-sets** (`.srs` в assets + шаг CI).

@@ -8,6 +8,7 @@ import tkm.vitamin.vpn.aidl.IChainStepCallback
 import tkm.vitamin.vpn.bg.test.ChainStepRunner
 import tkm.vitamin.vpn.aidl.ISubscriptionCallback
 import tkm.vitamin.vpn.aidl.ITestSessionCallback
+import tkm.vitamin.vpn.bg.test.ServiceTestRunner
 import tkm.vitamin.vpn.bg.test.TestEngine
 import tkm.vitamin.vpn.bg.test.TestSpec
 import tkm.vitamin.vpn.group.SubscriptionQueue
@@ -20,6 +21,8 @@ class CoreService : Service() {
         override fun startTest(spec: TestSpec, cb: ITestSessionCallback): Int = TestEngine.start(spec, cb)
 
         override fun stopTests() = TestEngine.stop()
+
+        override fun describeServiceChecks(): String = ServiceTestRunner.describe()
 
         override fun runningTestSession(): Int = TestEngine.runningSession()
 

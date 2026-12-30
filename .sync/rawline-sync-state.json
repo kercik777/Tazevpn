@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T19:38:04Z",
+  "updated_at": "2026-12-30T19:41:27Z",
   "note": "Сверка RawlineMobile 1.3.1. Перенесена UI-полировка 1.3.1 (U053). Открыты: U011, U032, U048, U049, U054-U059. Отклонено 13 пунктов (VK/MAX, MRTT, deploy, CSQTT, десктопная часть ядра, обновления, нативные транспорты).",
   "repositories": {
     "RawlineMobile": {
@@ -711,14 +711,24 @@
       "area": "app+core-api",
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
+      "status": "migrated",
       "files": [
-        "ui/test/CompoundTestDialog.kt",
-        "bg/test/TestSpec.kt",
-        "bg/test/TestSession.kt",
-        "database/SettingsRegistry.kt"
+        "app/src/main/java/tkm/vitamin/vpn/ui/test/CompoundTestDialog.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/test/TestSpec.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/test/TestSession.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/test/ServiceTestRunner.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/test/TestNotification.kt",
+        "app/src/main/java/tkm/vitamin/vpn/database/SettingsRegistry.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/test/TestSessionClient.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/test/TestSessionModel.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/test/TestFormat.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/test/TestUiState.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/CoreService.kt",
+        "app/src/main/aidl/tkm/vitamin/vpn/aidl/ITestSessionCallback.aidl",
+        "app/src/main/aidl/tkm/vitamin/vpn/aidl/ICoreService.aidl",
+        "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt"
       ],
-      "note": "Шаг 1 перенесён: TestSpec.compound*/KIND_COMPOUND, настройки COMPOUND_TEST_* в SettingsRegistry, строки compound_* (en/ru). Осталось: TestSession.runCompound + beginStep + AIDL onStep, TestSessionClient/Model/Notification, ServiceTestRunner с фильтром услуг и сам диалог."
+      "note": "Перенесено целиком: план шагов (CompoundPlan + диалог с выбором услуг), TestSpec.KIND_COMPOUND/compound*, runCompound в TestSession (URL → service check по 100 быстрейшим → speed, beginStep с onStep, отложенные сортировки по результату и трафику, удаление недоступных по группе), ServiceTestRunner с фильтром услуг (only/Catalog/parseCatalog/reaches/describe) и addServiceCheck в запросе, describeServiceChecks в ICoreService, onStep в ITestSessionCallback, модели шага в TestSessionModel/TestUiState, заголовок шага в уведомлении, вход из меню группы. AIDL изменён — нужна пересборка."
     },
     "U055": {
       "title": "IP-списки: импорт из файлов (SAF), отчёт импорта, дефолтные списки",

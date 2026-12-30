@@ -154,6 +154,7 @@ class NovemberRegressionTest {
     @Test fun cancellingAJustStartedProbeReleasesTheTestSession() = runBlocking {
         val callback = object : ITestSessionCallback.Stub() {
             override fun onStarted(session: Int, kind: Int, total: Int) = Unit
+            override fun onStep(session: Int, kind: Int, ids: LongArray?) = Unit
             override fun onUrlResult(profileId: Long, latency: Int, error: String?) = Unit
             override fun onIpResult(profileId: Long, ip: String?, country: String?, error: String?) = Unit
             override fun onSpeedProgress(snapshot: SpeedTestSnapshot?) = Unit

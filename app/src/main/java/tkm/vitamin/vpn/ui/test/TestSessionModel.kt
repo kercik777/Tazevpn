@@ -18,6 +18,12 @@ internal class TestSessionModel(
 ) {
     var speedMode = TestUiState.SPEED_MODE_FULL
 
+    /** Whether this is a compound session, whose steps change [stepKind] and the rows. */
+    val compound: Boolean get() = kind == TestSpec.KIND_COMPOUND
+
+    /** The kind of the step that runs: [kind]'s, or a compound session's current step's. */
+    private var stepKind = kind
+
     /** Effective `speed_test_timeout_ms` and `test_concurrent`, for the speed test's time-based progress. */
     var speedTimeoutMs = 0
     var concurrency = 0
@@ -107,9 +113,10 @@ internal class TestSessionModel(
     // URL, IP, service and country lookups run in engine batches of [batch] ids in list order and report no "started"
     // event, so the rows of the batch in flight are shown as testing until all of them reported.
     private val batched: Boolean
-        get() = !testCurrent && (kind != TestSpec.KIND_SPEED || speedMode == TestUiState.SPEED_MODE_COUNTRY)
+        get() = !testCurrent && (stepKind != TestSpec.KIND_SPEED || speedMode == TestUiState.SPEED_MODE_COUNTRY)
 
-    private val batch = if (kind == TestSpec.KIND_SERVICE) ServiceTestRunner.SERVICE_BATCH_SIZE else BATCH
+    private val batch: Int
+        get() = if (stepKind == TestSpec.KIND_SERVICE) ServiceTestRunner.SERVICE_BATCH_SIZE else BATCH
 
     fun setIds(ids: LongArray) {
         order = ids.distinct().toLongArray()
@@ -132,6 +139,39 @@ internal class TestSessionModel(
         if (this.session == 0) this.session = session
         this.total = total.coerceAtLeast(0)
         preparing = false
+    }
+
+    /** A compound session's next step: the rows become [ids]' and every counter and summary starts over. */
+    fun onStep(kind: Int, ids: LongArray) {
+        if (!compound) return
+        stepKind = kind
+        position.clear()
+        rows.clear()
+        reported.clear()
+        working.clear()
+        bins.fill(0)
+        binsFailed = 0
+        binsConnectOnly = 0
+        countryCounts.clear()
+        ips.clear()
+        countries = emptyList()
+        countriesDirty = true
+        histogramDirty = true
+        rankingDirty = true
+        order = ids.distinct().toLongArray()
+        order.forEachIndexed { i, id ->
+            position[id] = i
+            rows[id] = RowState(RowPhase.QUEUED)
+        }
+        total = order.size
+        done = 0
+        ok = 0
+        failed = 0
+        testing = 0
+        windowSize = 0
+        windowAt = SystemClock.elapsedRealtime()
+        if (batched) openWindow()
+        rowsDirty = true
     }
 
     fun onUrlResult(profileId: Long, latency: Int, error: String) {
@@ -290,7 +330,8 @@ internal class TestSessionModel(
         }
         return TestUiState(
             session = session,
-            kind = kind,
+            kind = stepKind,
+            compound = compound,
             scopeLabel = scopeLabel,
             running = running,
             cancelled = cancelled,
@@ -325,7 +366,7 @@ internal class TestSessionModel(
      * Country lookups have no snapshots: their whole batch moves over its lookup rounds.
      */
     private fun testingProgress(): TestingProgress? {
-        if (kind != TestSpec.KIND_SPEED || !running) return null
+        if (stepKind != TestSpec.KIND_SPEED || !running) return null
         if (speedMode == TestUiState.SPEED_MODE_COUNTRY) {
             val parallel = if (concurrency > 0) concurrency else DEFAULT_COUNTRY_CONCURRENCY
             val rounds = ((windowSize + parallel - 1) / parallel).coerceAtLeast(1)
@@ -417,7 +458,7 @@ internal class TestSessionModel(
     private fun count(id: Long, row: RowState) {
         done++
         if (row.ok) ok++ else if (row.failed) failed++
-        when (kind) {
+        when (stepKind) {
             TestSpec.KIND_URL -> {
                 when {
                     row.ok && row.latency > 0 -> bins[LatencyHistogram.binOf(row.latency)]++
@@ -440,7 +481,7 @@ internal class TestSessionModel(
                 countriesDirty = true
             }
         }
-        if (row.ok && kind != TestSpec.KIND_IP && kind != TestSpec.KIND_SERVICE) {
+        if (row.ok && stepKind != TestSpec.KIND_IP && stepKind != TestSpec.KIND_SERVICE) {
             working[id] = RankedResult(
                 profileId = id,
                 latency = row.latency,
@@ -473,7 +514,7 @@ internal class TestSessionModel(
 
     /** Every working result the session's metric can order, best first. */
     private fun rank(): List<RankedResult> {
-        val byLatency = kind == TestSpec.KIND_URL || speedMode == TestUiState.SPEED_MODE_COUNTRY
+        val byLatency = stepKind == TestSpec.KIND_URL || speedMode == TestUiState.SPEED_MODE_COUNTRY
         val candidates = working.values
         return if (byLatency) {
             candidates.filter { it.latency > 0 }.sortedBy { it.latency }

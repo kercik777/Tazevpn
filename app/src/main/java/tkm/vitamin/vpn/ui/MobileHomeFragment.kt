@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.bg.test.TestSpec
 import tkm.vitamin.vpn.ui.profiles.ProfileTests
+import tkm.vitamin.vpn.ui.test.CompoundTestDialog
 import tkm.vitamin.vpn.ui.test.TestSessionClient
 import androidx.room.InvalidationTracker
 import tkm.vitamin.vpn.R
@@ -2106,6 +2107,14 @@ class MobileHomeFragment : ToolbarFragment() {
                 val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
                 if (ids.isEmpty()) return@launch
                 ProfileTests.confirmService(requireContext(), ids.size) { startServiceCheck(ids, group.id) }
+            }
+        }
+        entry(getString(R.string.compound_test), R.drawable.ic_baseline_layers_24) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
+                CompoundTestDialog.start(requireContext(), ids, group.id) {
+                    Toast.makeText(context ?: return@start, R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+                }
             }
         }
         entry(getString(R.string.qmobile_search),R.drawable.ic_baseline_manage_search_24) { searchGroup(group) }
