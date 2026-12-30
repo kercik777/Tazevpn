@@ -3227,6 +3227,4 @@
     <string name="kill_switch_disable">Disable kill switch</string>
     <string name="kill_switch_summary">In VPN mode, block all traffic outside Rawline, even with no profile on</string>
     <string name="kill_switch_summary_root">In TUN and Root mode, block all traffic outside Rawline, even with no profile on</string>
-    <string name="warp_amnezia_generating">AmneziaWG packets are being generated</string>
-    <string name="warp_amnezia_missing">AmneziaWG packets have not been generated</string>
 </resources>
