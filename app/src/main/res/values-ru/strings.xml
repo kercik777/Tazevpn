@@ -3063,4 +3063,17 @@
     <string name="iplist_import_problems">Проблемы:</string>
     <string name="iplist_import_unreadable">не удалось прочитать</string>
     <string name="iplist_import_too_big">больше %1$d МБ</string>
+    <string name="compound_test">Составной тест</string>
+    <string name="compound_test_choose_services">Выбрать сервисы</string>
+    <string name="compound_test_fastest">Составной тест: к проверке сервисов идут только %1$d самых быстрых из %2$d профилей.</string>
+    <string name="compound_test_finished">Составной тест завершён!</string>
+    <string name="compound_test_intro">Каждый шаг проверяет только профили, прошедшие предыдущий.</string>
+    <string name="compound_test_no_services">Выберите хотя бы один сервис для проверки в составном тесте.</string>
+    <string name="compound_test_remove_unavailable">Удалять недоступные</string>
+    <string name="compound_test_remove_unavailable_tip">Удаляет профили, не прошедшие URL-тест.</string>
+    <string name="compound_test_services_passed">Составной тест: %1$d из %2$d профилей достигают выбранных сервисов.</string>
+    <string name="compound_test_services_tip">Профиль проходит, только если достигает всех выбранных сервисов.</string>
+    <string name="compound_test_services_unlisted">Ни одного из сервисов составного теста нет в текущем списке сервисов.</string>
+    <string name="compound_test_step">Составной тест · %1$s</string>
+    <string name="compound_test_url_passed">Составной тест: %1$d из %2$d профилей прошли URL-тест.</string>
 </resources>
