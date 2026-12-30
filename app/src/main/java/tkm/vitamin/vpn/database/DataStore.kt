@@ -61,6 +61,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
     var mobileListMode by configurationStore.string("qmobileListMode") { "groups" }
     var uiStyle by configurationStore.string("qmobileUiStyle") { "new" }
+    /** Показывать адрес сервера в его плитке на главном экране (Rawline 1.3). */
+    var showServerAddress by configurationStore.boolean("showServerAddress") { true }
     var serverListRaised by configurationStore.boolean(Key.SERVER_LIST_RAISED)
     var providerGeoRestored by configurationStore.boolean(Key.PROVIDER_GEO_RESTORED)
     var batteryPromptShown by configurationStore.boolean(Key.BATTERY_PROMPT_SHOWN)

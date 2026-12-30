@@ -3,6 +3,9 @@
     <string name="lan_sharing_enabled">Разрешить подключения других устройств</string>
     <string name="lan_sharing_summary">HTTP- и SOCKS5-прокси через телефон. Подключите другое устройство к точке доступа телефона или той же сети Wi-Fi, затем настройте на нём прокси. Примените изменения к работающему VPN.</string>
     <string name="lan_sharing_address">Адреса телефона</string>
+    <string name="lan_sharing_qr">Поделиться VPN по QR-коду</string>
+    <string name="lan_sharing_qr_summary">Другое устройство подключится, отсканировав код, — пароль вводить не нужно</string>
+    <string name="lan_sharing_qr_title">Раздать VPN · %1$s:%2$d</string>
     <string name="lan_sharing_loading">Определяем адрес телефона…</string>
     <string name="lan_sharing_no_address">Включите точку доступа или подключитесь к Wi-Fi, затем откройте этот экран заново.</string>
     <string name="lan_sharing_port">Порт HTTP / SOCKS5</string>

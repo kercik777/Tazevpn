@@ -37,6 +37,7 @@ import tkm.vitamin.vpn.ktx.confirmAction
 import tkm.vitamin.vpn.utils.AlwaysOnVpn
 import tkm.vitamin.vpn.utils.ForeignVpn
 import tkm.vitamin.vpn.ktx.readableMessage
+import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
 import tkm.vitamin.vpn.ui.warp.WarpClient
 import tkm.vitamin.vpn.ui.warp.WarpDiagnostics
@@ -755,13 +756,22 @@ class MobileHomeFragment : ToolbarFragment() {
             if(currentTestArmed && DataStore.serviceState.connected && it.testCurrent && !it.running) {
                 val ping=it.rows.values.firstOrNull { row -> row.ok && row.latency>0 }?.latency
                 // The number stays with its unit when the line wraps.
-                currentPing=if(ping!=null && !it.cancelled) getString(R.string.qmobile_ping_success,ping).let { text -> text.substringBeforeLast(' ')+'\u00A0'+text.substringAfterLast(' ') } else getString(R.string.qmobile_unavailable)
+                val pingLine=if(ping!=null && !it.cancelled) getString(R.string.qmobile_ping_success,ping).let { text -> text.substringBeforeLast(' ')+'\u00A0'+text.substringAfterLast(' ') } else getString(R.string.qmobile_unavailable)
+                currentPing=pingLine
                 currentCheck?.text=currentPing
                 currentTestArmed=false
                 updateState()
                 currentResultJob?.cancel()
                 currentResultJob=viewLifecycleOwner.lifecycleScope.launch {
-                    kotlinx.coroutines.delay(2500)
+                    // The exit address says where the tunnel really goes; it is fetched only when a ping succeeded.
+                    if (ping != null && !it.cancelled) {
+                        val ip = withContext(Dispatchers.IO) { lookupCurrentExitIp() }
+                        if (!ip.isNullOrEmpty() && DataStore.serviceState.connected) {
+                            currentPing = "$pingLine\n$ip"
+                            currentCheck?.text = currentPing
+                        }
+                    }
+                    kotlinx.coroutines.delay(5000)
                     currentPing=null
                     currentCheck?.text=getString(R.string.qmobile_check_connection)
                 }
@@ -935,7 +945,7 @@ class MobileHomeFragment : ToolbarFragment() {
             // so an unsuccessful first subscription/WARP attempt replaces its spinner immediately with retry actions.
             val emptyStateKey = "${tkm.vitamin.vpn.group.BuiltInSubscription.failed.value}:${WarpProfile.needsGenerateRow()}"
             val tilesKey="$tilesBottom:$tilesNear:${homeSwitchesOn()}:${controlAtBottom()}:${chipAtBottom()}:${chipNearList()}:"+
-                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined:$emptyStateKey"
+                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined:$emptyStateKey:${DataStore.showServerAddress}"
             // A moved tile bar rebuilds the screen even when the server list is the same.
             val unchanged=withContext(Dispatchers.Default) { previousStructure == structure } && renderedGroupId==focusedGroup && chromeKey?.endsWith(":$tilesKey")!=false
             if (unchanged) {
@@ -1566,6 +1576,18 @@ class MobileHomeFragment : ToolbarFragment() {
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     })
+                    if (DataStore.showServerAddress) {
+                        val address = profile.displayAddress()
+                        if (address.isNotEmpty()) {
+                            labels.addView(text(address, 11.5f, muted).apply {
+                                alpha = 0.85f
+                                includeFontPadding = false
+                                setPadding(0, 0, 0, dp(2))
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                            })
+                        }
+                    }
                     labels.addView(text(profile.displayProtocol(), 12f, muted).apply {
                         includeFontPadding = false
                         setPadding(0, 0, 0, 0)
@@ -2338,5 +2360,48 @@ class MobileHomeFragment : ToolbarFragment() {
             }
         }
         sheet.show()
+    }
+
+    private var cachedExitIp: String? = null
+    private var cachedExitIpAt = 0L
+    private var cachedExitProfileId = -1L
+
+    /**
+     * The address the traffic exits through, as the tunnel sees it: two public services answer it, and a value is kept
+     * for half a minute per profile so a ping does not turn into a request storm. Runs off the main thread.
+     */
+    private fun lookupCurrentExitIp(): String? {
+        val now = System.currentTimeMillis()
+        val profileId = DataStore.currentProfile
+        if (profileId == cachedExitProfileId && now - cachedExitIpAt < 30_000L && !cachedExitIp.isNullOrEmpty()) {
+            return cachedExitIp
+        }
+        for (url in listOf("https://ipwho.is/", "https://ipinfo.io/json")) {
+            try {
+                val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 3000
+                    readTimeout = 3000
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                try {
+                    if (connection.responseCode in 200..299) {
+                        val text = connection.inputStream.bufferedReader().use { it.readText() }
+                        val ip = JsonInput.parseObject(text).string("ip").trim()
+                        if (ip.isNotEmpty()) {
+                            cachedExitIp = ip
+                            cachedExitIpAt = now
+                            cachedExitProfileId = profileId
+                            return ip
+                        }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: Throwable) {
+                // A blocked probe is not an error of the tunnel: try the next service, else show nothing.
+            }
+        }
+        return null
     }
 }

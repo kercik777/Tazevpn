@@ -3,6 +3,7 @@
  <PreferenceCategory app:title="@string/settings_appearance">
   <moe.matsuri.nb4a.ui.SimpleMenuPreference app:key="qmobileSurfaceTheme" app:icon="@drawable/ic_mobile_theme" app:title="@string/theme" app:persistent="false" app:entries="@array/qmobile_surface_themes_new" app:entryValues="@array/qmobile_surface_values_new" app:useSimpleSummaryProvider="true" />
   <moe.matsuri.nb4a.ui.SimpleMenuPreference app:defaultValue="" app:entries="@array/language_entries" app:entryValues="@array/language_values" app:key="appLanguage" app:icon="@drawable/ic_mobile_language" app:title="@string/language" app:useSimpleSummaryProvider="true" />
+  <SwitchPreference app:defaultValue="true" app:key="showServerAddress" app:icon="@drawable/ic_mobile_globe" app:title="@string/show_server_address" />
  </PreferenceCategory>
  <PreferenceCategory app:title="@string/cag_notification">
   <SwitchPreference app:defaultValue="false" app:key="qmobileNotificationSpeed" app:icon="@drawable/ic_baseline_speed_24" app:title="@string/qmobile_notification_speed" />

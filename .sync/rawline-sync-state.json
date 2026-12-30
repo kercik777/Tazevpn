@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T00:00:00Z",
-  "note": "Сверка RawlineMobile расширена до rawline-1.3.0 (ранее 1.2.9). Перенесён блок U040: сканирование WARP-узлов настоящим рукопожатием WireGuard профиля (ядро: internal/warpprobe + фаза warp в internal/scan + поля моста; приложение: WarpScanIdentity, WarpSettings, раннер, UI, строки EN/RU) и исправлена отсутствовавшая строка iplist_entries_hint. U011, U032, U039 остаются pending с измеренными блокерами (см. docs/rawline-sync-1.3-warp.md). Сборки и тесты не запускались по указанию пользователя: ни Go, ни JDK, ни Android SDK в окружении нет.",
+  "updated_at": "2026-12-30T12:00:00Z",
+  "note": "Сверка RawlineMobile расширена до rawline-1.3.0. Закрыт U040 (сканирование WARP рукопожатием) и перенесён блок приложения из 1.3/1.2.9: U042 раздача VPN по QR-коду, U043 адрес сервера в плитке (showServerAddress), U044 IP выхода после пинга, U045 фильтр geoip-rule_set в dns.rules, U046 снифинг только UDP/TCP53 для endpoint-профилей, U047 перезапуск сервиса только при фактическом изменении настройки. Открытыми остаются U011 (olcRTC-бандл), U032 (NetBird/Sudoku), U039 (root), U048 (MASQUE Psiphon-регионы/порты), U049 (setPsiphonBinaryPath в ядре), U050 (переписанный выбор профиля), U051 (размытие диалогов/свайп снекбара). Сборки и тесты не запускались: Go/JDK/Android SDK в окружении нет. См. docs/rawline-sync-1.3-app.md.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -543,6 +543,134 @@
       "difficulty": "medium",
       "status": "migrated",
       "note": "Перенесена безопасная часть без MRTT: rawline://add profile sets можно импортировать в текущую группу или сохранить отдельной локальной subscription-группой; feed хранит локальный payload, refresh разбирает его без HTTP, skipAutoUpdate включён. Обычные HTTP/deep-link subscriptions всё ещё блокируются SubscriptionLinks. Добавлен тест классификации ссылок; тесты не запускались."
+    },
+    "U042": {
+      "title": "Sharing the VPN by QR code",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/res/values/sharing.xml",
+        "app/src/main/res/values-ru/sharing.xml",
+        "app/src/main/res/xml/settings_tun_combined.xml",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/settings/LanSharingSettingsFragment.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Перенесено (код есть уже в rawline-1.2.9, в 1.3 без изменений). В «Общий доступ (LAN)» добавлен пункт «Поделиться VPN по QR-коду»: при выключенном lanSharingEnabled он включается сам, переключатель обновляется, при запущенном сервисе вызывается SagerNet.reloadService(); адрес берётся из первого IPv4 локальных интерфейсов (кэшируется в refresh), порт — inboundSocksPort, креды добавляются как user:pass (Uri.encode) при inboundAuth или lanSharingEnabled; ссылка socks5://[user:pass@]ip:port#<модель> показывается в QRCodeDialog (zxing-lite уже подключён, QrBitmap/QRCodeDialog в дереве были). Новые строки EN/RU: lan_sharing_qr, lan_sharing_qr_summary, lan_sharing_qr_title (%1$s:%2$d). Нет адреса — Toast lan_sharing_no_address. Ядро не требуется."
+    },
+    "U043": {
+      "title": "Server address in the home tile with a setting",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/database/DataStore.kt",
+        "app/src/main/res/xml/settings_appearance.xml",
+        "app/src/main/res/values/strings.xml"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Rawline 1.3. В плитке сервера под названием выводится profile.displayAddress() (11.5sp, alpha 0.85, одна строка, ellipsize), включается настройкой DataStore.showServerAddress (ключ showServerAddress, по умолчанию true; configurationStore.boolean(\"showServerAddress\"){true}), переключатель SwitchPreference в settings_appearance.xml с иконкой ic_mobile_globe и строкой show_server_address (EN/RU). Значение входит в tilesKey, поэтому переключатель перерисовывает список без перезагрузки сервиса."
+    },
+    "U044": {
+      "title": "Exit IP next to the ping result",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/MobileHomeFragment.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Rawline 1.3. После успешного пинга второй строкой показывается адрес выхода: lookupCurrentExitIp() последовательно опрашивает https://ipwho.is/ и https://ipinfo.io/json (connect/read 3 с, заголовок Accept: application/json), берёт поле ip, кэширует на 30 с на текущий профиль, работает в Dispatchers.IO; строка живёт 5 с (было 2.5 с) и обновляется только при подключённом сервисе. Разбор ответа — через собственный JsonInput.parseObject (org.json не понадобился)."
+    },
+    "U045": {
+      "title": "GeoIP rule-sets dropped from dns.rules",
+      "repo": "RawlineMobile",
+      "area": "app+config",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Rawline 1.3. В appendDnsRoutingRules селекторы rule_set фильтруются: теги, начинающиеся с geoip-/geoip:, в DNS-правило не попадают (адресный набор не может совпасть с доменом, а sing-box 1.14+ отвергает такие правила как Legacy Address Filter Fields и падает на старте). Фильтр применяется только к DNS-ветке; маршрутные правила geoip сохраняют."
+    },
+    "U046": {
+      "title": "TCP sniff skipped for endpoint profiles",
+      "repo": "RawlineMobile",
+      "area": "app+config",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/outbound/config/ConfigGenerator.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "migrated",
+      "note": "Rawline 1.3. При sniffRouteOnly и непустых endpoints (WARP/WireGuard-профиль забирает весь TCP-поток) глобальный sniff заменяется двумя узкими: network=udp и network=tcp+port=53, но только если ни одно правило профиля не требует домена/протокола. Добавлен rulesNeedTcpSniff(): рекурсивно по logical-правилам, учитывает network (строка или массив), domain/domain_suffix/domain_keyword/domain_regex/geosite/rule_set/client и protocol, отличный от dns. Экономит лишний терминейт TCP и сохраняет работу доменных правил."
+    },
+    "U047": {
+      "title": "Reload only on a real settings change",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/settings/SettingsScreenFragment.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/settings/CoreSettingsScreens.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Rawline 1.3. reloadOn()/checkText() перезагружают сервис только когда значение действительно изменилось (TwoStatePreference.isChecked, ListPreference.value, EditTextPreference.text), а слушатель уровня логов вызывает needRestart() лишь при другом значении. Убирает перезапуски при повторном выборе того же пункта."
+    },
+    "U048": {
+      "title": "MASQUE Psiphon regions and fallback ports",
+      "repo": "RawlineMobile",
+      "area": "app+core",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/warp/WarpClient.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/warp/WarpSettingsScreen.kt"
+      ],
+      "verdict": "requires core change",
+      "difficulty": "high",
+      "status": "pending",
+      "note": "Rawline 1.3: Masque.handshake_region (проверка через Psiphon-регион) и автоматический перебор портов 2408/4500/500 при неудаче на 443. В нашем вендоренном third_party/sing-box поля handshake_region нет, а правки ядра/переход на throneproj/* запрещены. Перенос UI без ядра дал бы переключатель, который ничего не делает, поэтому пункт остаётся pending до появления поля в закреплённом ядре."
+    },
+    "U049": {
+      "title": "Psiphon binary path in core runtime",
+      "repo": "RawlineMobile",
+      "area": "core+app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/bg/CoreRuntime.kt"
+      ],
+      "verdict": "requires core change",
+      "difficulty": "medium",
+      "status": "pending",
+      "note": "Rawline 1.3: CoreRuntime рефлексивно вызывает Mobile.setPsiphonBinaryPath(nativeLibraryDir). В нашем ядре такого метода нет (grep по core/mobile и core/internal пуст), рефлексия без него бессмысленна; нужен новый экспорт gomobile, то есть пересборка AAR и новый контракт моста. Ждёт вместе с U048."
+    },
+    "U050": {
+      "title": "Profile picker with search and groups",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/ProfileSelectActivity.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "pending",
+      "note": "Rawline 1.3 переписал экран выбора профиля (~240 строк): список вместо пустого layout, поиск по названию/адресу, переключение групп, пустое состояние, сохранение выбранного. Это самостоятельная UI-работа поверх нашего ProfileSelectActivity (layout_empty) и требует проверки на устройстве; перенос отложен, чтобы не смешивать с проверкой U040."
+    },
+    "U051": {
+      "title": "Dialog blur and sideways snackbar dismissal",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": [
+        "app/src/main/java/io/nekohasekai/sagernet/ui/ThemedActivity.kt"
+      ],
+      "verdict": "cosmetic",
+      "difficulty": "medium",
+      "status": "pending",
+      "note": "Rawline 1.3: прозрачный фон диалогов с FLAG_BLUR_BEHIND и blurBehindRadius (API 31+), dimAmount из MobilePalette.windowDim; снекбар закрывается свайпом в сторону, а не только вниз. Требует полей палитры из 1.3 (windowDim, BLUR_DP), которых у нас нет; чисто косметика — отложено."
     }
   },
   "parity_sweep": {

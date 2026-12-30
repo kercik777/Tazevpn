@@ -89,11 +89,17 @@ abstract class SettingsScreenFragment(@XmlRes private val preferences: Int) : Pr
         Toast.makeText(requireContext(), getString(message, *args), Toast.LENGTH_SHORT).show()
     }
 
-    /** A change of any of [keys] prompts a service reload. */
+    /** A change of any of [keys] prompts a service reload, but only when the value really changed. */
     protected fun reloadOn(vararg keys: String) {
         for (key in keys) {
-            findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
-                needReload()
+            findPreference<Preference>(key)?.setOnPreferenceChangeListener { preference, newValue ->
+                val changed = when (preference) {
+                    is androidx.preference.TwoStatePreference -> preference.isChecked != newValue
+                    is androidx.preference.ListPreference -> preference.value != newValue
+                    is androidx.preference.EditTextPreference -> preference.text != newValue
+                    else -> true
+                }
+                if (changed) needReload()
                 true
             }
         }
@@ -117,7 +123,7 @@ abstract class SettingsScreenFragment(@XmlRes private val preferences: Int) : Pr
                 toast(invalid, value)
                 return@setOnPreferenceChangeListener false
             }
-            if (reload) needReload()
+            if (reload && value != preference.text.orEmpty()) needReload()
             if (value != raw) {
                 // setText persists without calling the listener again.
                 preference.text = value

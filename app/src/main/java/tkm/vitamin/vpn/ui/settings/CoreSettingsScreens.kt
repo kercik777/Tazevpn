@@ -306,8 +306,8 @@ class CoreSettingsFragment : PresetSettingsFragment(R.xml.settings_core_combined
         DataStore.configurationStore.registerChangeListener(skipCertListener)
         val logLevel = pref<LongClickListPreference>(SettingsRegistry.LOG_LEVEL.key)
         logLevel.dialogLayoutResource = R.layout.layout_loglevel_help
-        logLevel.setOnPreferenceChangeListener { _, _ ->
-            needRestart()
+        logLevel.setOnPreferenceChangeListener { preference, newValue ->
+            if ((preference as? androidx.preference.ListPreference)?.value != newValue) needRestart()
             true
         }
         logLevel.setOnLongClickListener {

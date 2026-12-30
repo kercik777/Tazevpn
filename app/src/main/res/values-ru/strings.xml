@@ -592,6 +592,7 @@
     <string name="iplist_name">Название</string>
     <string name="iplist_name_required">Введите название</string>
     <string name="iplist_url_hint">Необязательный URL источника (http или https)</string>
+    <string name="show_server_address">Показывать адрес сервера в его плитке</string>
     <string name="iplist_entries_hint">Записи: CIDR, адрес или адрес:порт, по одной в строке</string>
     <string name="iplist_manual_badge">вручную</string>
     <string name="iplist_remote_badge">URL</string>

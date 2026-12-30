@@ -1709,6 +1709,7 @@
     <string name="iplist_name">Name</string>
     <string name="iplist_name_required">Enter a name</string>
     <string name="iplist_url_hint">Optional source URL (http or https)</string>
+    <string name="show_server_address">Show the server address in its tile</string>
     <string name="iplist_entries_hint">Entries: CIDR, address or address:port, one per line</string>
     <string name="iplist_manual_badge">manual</string>
     <string name="iplist_remote_badge">URL</string>
