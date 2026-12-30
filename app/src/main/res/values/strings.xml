@@ -866,6 +866,7 @@
     <string name="route_summary_metered">metered network</string>
     <string name="route_rule_title">Route rule</string>
     <string name="route_rule_reorder">Drag to reorder</string>
+    <string name="route_rule_duplicate">Duplicate rule</string>
     <string name="route_rule_category_rule">Rule</string>
     <string name="route_rule_category_match">Match</string>
     <string name="route_rule_name">Name</string>

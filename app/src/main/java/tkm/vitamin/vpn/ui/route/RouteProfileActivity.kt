@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.widget.PopupMenu
 import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
 import android.widget.CompoundButton
@@ -44,6 +45,7 @@ import tkm.vitamin.vpn.route.OutboundIds
 import tkm.vitamin.vpn.route.RouteDns
 import tkm.vitamin.vpn.route.RouteProfile
 import tkm.vitamin.vpn.route.RouteRule
+import tkm.vitamin.vpn.route.RouteRuleCopy
 import tkm.vitamin.vpn.route.RuleEnv
 import tkm.vitamin.vpn.route.RuleIssue
 import tkm.vitamin.vpn.route.RuleSetCatalog
@@ -894,6 +896,29 @@ class RouteProfileActivity : ThemedActivity(R.layout.layout_route_profile) {
             binding.root.setOnClickListener {
                 val index = bindingAdapterPosition
                 if (index != RecyclerView.NO_POSITION) editRule(index)
+            }
+            binding.root.setOnLongClickListener { anchor ->
+                val index = bindingAdapterPosition
+                val rule = model.profile?.rules?.getOrNull(index)
+                if (index == RecyclerView.NO_POSITION || rule == null || rule.type == RuleType.ENDPOINT_PREFERRED_BY.id) {
+                    return@setOnLongClickListener false
+                }
+                PopupMenu(this@RouteProfileActivity, anchor).apply {
+                    menu.add(0, 1, 0, R.string.route_rule_duplicate)
+                    setOnMenuItemClickListener {
+                        if (it.itemId != 1) return@setOnMenuItemClickListener false
+                        val rules = model.profile?.rules ?: return@setOnMenuItemClickListener true
+                        val copy = RouteRuleCopy.of(rule, rules) ?: return@setOnMenuItemClickListener true
+                        val insertAt = (index + 1).coerceIn(0, rules.size)
+                        rules.add(insertAt, copy)
+                        rulesAdapter.notifyItemInserted(insertAt)
+                        countChanged()
+                        markDirty()
+                        true
+                    }
+                    show()
+                }
+                true
             }
             binding.dragHandle.setOnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) touchHelper.startDrag(this)

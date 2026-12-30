@@ -1129,6 +1129,7 @@
     <string name="route_rule_regex_unsupported">lookaround, атомарные группы и обратные ссылки не поддерживаются</string>
     <string name="route_rule_reject_method">Способ отклонения</string>
     <string name="route_rule_reorder">Перетащите для изменения порядка</string>
+    <string name="route_rule_duplicate">Дублировать правило</string>
     <string name="route_rule_rule_sets">Наборы правил</string>
     <string name="route_rule_sets_not_running">Запустите службу для обновления наборов правил</string>
     <string name="route_rule_sets_running">Обновляем удалённые наборы правил…</string>
