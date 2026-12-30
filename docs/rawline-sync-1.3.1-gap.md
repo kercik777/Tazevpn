@@ -47,8 +47,9 @@
 
 AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пересборка приложения.
 
-Сборка теперь запускает JVM-тесты (`testOssReleaseUnitTest`) и печатает ошибки Gradle аннотациями прогона: лог
-раннера снаружи недоступен, а без этого причина падения оставалась невидимой.
+Сборка печатает ошибки Gradle аннотациями прогона: лог раннера снаружи недоступен, а без этого причина падения
+оставалась невидимой. Из JVM-тестов в сборку включены покрывающие последние правки (`SelectorChainTest`,
+`WireGuardConfExportTest`, `ProtocolLabelTest`); остальной `app/src/test` не запускался годами и разошёлся с кодом.
 
 ## Перенесено из 1.3.2 (ветка `dev`)
 
@@ -71,7 +72,12 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 2. **U066** «Extended ports» в Warp Finder — весь `bg/scan/*` и `ui/scan/*` у нас отсутствует (нет `Mobile.scanURLTest`);
    **U067** автоподбор маскировки AWG и **U068** SNI-фолбэк/регион в проверке WARP — нужен `WarpClient.check` поверх ядра.
 3. **U011** обновление пинов транспортов и **U032** (NetBird/Sudoku) — тоже ждут ядро/вендоринг.
+4. **Тесты** `app/src/test` вне CI-фильтра: `NativeCaptchaPolicyTest`, `InlineSubscriptionsTest`,
+   `SubscriptionSettingsTest`, `XrayMuxTest`, `JsonEgressTest`, `RouteFrontProxyTest`, `ProviderGeoTestRulesTest`,
+   `RouteSourceTest`, `SimpleRulesTest`, `IpListParseTest` — падают (устарели или требуют Android-контекста).
+   Уже приведены в порядок: `ScopedUrlProbeTest` (убраны тесты снятого дедупликатора device/calls), `VpnAppGuardTest`
+   (переписан на `allowedUids`/`enforceable`), `CaptchaAutoScriptsTest` удалён вместе с VK-подсистемой.
 
-Отклонено осознанно (14): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
+Отклонено осознанно (15): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
 окна VK OAuth, деплой серверов (SSH/панель), CSQTT, десктопная часть ядра, переход на `throneproj/*`,
 центр обновлений приложения (включая разметку метаданных релиза из 1.3.2), VMess поверх XHTTP, нативная линейка транспортов.
