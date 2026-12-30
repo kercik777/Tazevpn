@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T12:00:00Z",
-  "note": "Сверка RawlineMobile расширена до rawline-1.3.0. Закрыт U040 (сканирование WARP рукопожатием) и перенесён блок приложения из 1.3/1.2.9: U042 раздача VPN по QR-коду, U043 адрес сервера в плитке (showServerAddress), U044 IP выхода после пинга, U045 фильтр geoip-rule_set в dns.rules, U046 снифинг только UDP/TCP53 для endpoint-профилей, U047 перезапуск сервиса только при фактическом изменении настройки. Открытыми остаются U011 (olcRTC-бандл), U032 (NetBird/Sudoku), U039 (root), U048 (MASQUE Psiphon-регионы/порты), U049 (setPsiphonBinaryPath в ядре), U050 (переписанный выбор профиля), U051 (размытие диалогов/свайп снекбара). Сборки и тесты не запускались: Go/JDK/Android SDK в окружении нет. См. docs/rawline-sync-1.3-app.md.",
+  "updated_at": "2026-12-30T18:00:00Z",
+  "note": "Сверка RawlineMobile 1.3. Перенесены U040 (WARP-сканирование рукопожатием), U042–U047 (QR-раздача VPN, адрес сервера, IP выхода, geoip-rule_set в dns.rules, снифинг UDP/TCP-53 для endpoint-профилей, перезапуск сервиса только при реальном изменении), U050 (переписанный выбор профиля + FirstFrame) и U051 (размытие диалогов, свайп-снекбара). Открыты: U011 (olcRTC — внутри исключённого VK/relay-семейства), U032 (netbird/sudoku реализованы только в десктопном C++-ядре, в мобильном Go-ядре типа нет), U039 (root mode: код ядра и приложения есть в upstream, перенос большой и требует рутированного устройства), U048/U049 (MASQUE Psiphon-регионы: ядро запускает внешний psiphon-tunnel-core, который upstream собирает только для десктопа — на Android артефакта нет). Сборки не запускались: Go/JDK/Android SDK в окружении нет.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -653,12 +653,13 @@
       "repo": "RawlineMobile",
       "area": "app",
       "files": [
-        "app/src/main/java/io/nekohasekai/sagernet/ui/ProfileSelectActivity.kt"
+        "app/src/main/java/io/nekohasekai/sagernet/ui/ProfileSelectActivity.kt",
+        "app/src/main/java/io/nekohasekai/sagernet/ui/FirstFrame.kt"
       ],
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
-      "note": "Rawline 1.3 переписал экран выбора профиля (~240 строк): список вместо пустого layout, поиск по названию/адресу, переключение групп, пустое состояние, сохранение выбранного. Это самостоятельная UI-работа поверх нашего ProfileSelectActivity (layout_empty) и требует проверки на устройстве; перенос отложен, чтобы не смешивать с проверкой U040."
+      "status": "migrated",
+      "note": "Перенесено из Rawline 1.3. Экран выбора профиля переписан: вместо фрагмента-списка — свой экран с тулбаром, переключателем группы (MobileSelector), поиском по названию и протоколу, пустым состоянием, строкой с флагом/пингом и подсветкой текущего профиля; выбор возвращается через EXTRA_PROFILE_ID, контракт для вызывающих не изменился. Вместе с ним перенесён ui/FirstFrame.kt (holdFirstFrame/showRowsNow), которого в дереве не было: экран ждёт первой отрисовки, пока читаются группы и профили, и не показывает пустой список. Приёмка — открыть выбор профиля из текущих подключений, из настроек группы и из цепочки: смена группы, поиск и возврат выбранного."
     },
     "U051": {
       "title": "Dialog blur and sideways snackbar dismissal",
@@ -669,8 +670,8 @@
       ],
       "verdict": "cosmetic",
       "difficulty": "medium",
-      "status": "pending",
-      "note": "Rawline 1.3: прозрачный фон диалогов с FLAG_BLUR_BEHIND и blurBehindRadius (API 31+), dimAmount из MobilePalette.windowDim; снекбар закрывается свайпом в сторону, а не только вниз. Требует полей палитры из 1.3 (windowDim, BLUR_DP), которых у нас нет; чисто косметика — отложено."
+      "status": "migrated",
+      "note": "Перенесено из Rawline 1.3. Диалоги (isDialog) больше не рисуют собственный фон: прозрачный фон, dimAmount из MobilePalette.windowDim и размытие подложки через FLAG_BLUR_BEHIND + blurBehindRadius на API 31+ (поля BLUR_DP/windowDim в палитре уже были). Снекбар теперь уходит и свайпом в сторону, а не только вниз: жест различает оси, тянет плашку за пальцем, гасит alpha и закрывает при 20dp вниз или 48dp вбок; без жеста плашка возвращается на место. Приёмка — открыть диалог на светлой и тёмной теме и смахнуть снекбар вниз и вбок."
     }
   },
   "parity_sweep": {

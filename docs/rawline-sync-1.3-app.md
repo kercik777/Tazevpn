@@ -17,6 +17,8 @@
 | U045 | Фильтр geoip-rule_set в `dns.rules` | 1.3 | `outbound/config/ConfigGenerator.kt` | нет |
 | U046 | Снифинг только UDP/TCP-53 для endpoint-профилей | 1.3 | `outbound/config/ConfigGenerator.kt` | нет |
 | U047 | Перезапуск сервиса только при реальном изменении настройки | 1.3 | `ui/settings/SettingsScreenFragment.kt`, `ui/settings/CoreSettingsScreens.kt` | нет |
+| U050 | Выбор профиля с поиском и группами + `FirstFrame` | 1.3 | `ui/ProfileSelectActivity.kt`, `ui/FirstFrame.kt` | нет |
+| U051 | Размытие подложки диалогов и свайп-снекбара | 1.3 | `ui/ThemedActivity.kt` | нет |
 
 ### U042 — раздача VPN по QR
 
@@ -71,11 +73,11 @@
 |---|-----|------------------|
 | U048 | MASQUE: Psiphon-регионы (`handshake_region`) и перебор портов 2408/4500/500 | поля `handshake_region` в закреплённом `third_party/sing-box` нет; UI без ядра был бы мёртвым переключателем |
 | U049 | `Mobile.setPsiphonBinaryPath(nativeLibraryDir)` в `CoreRuntime` | метода нет в ядре; нужен новый экспорт gomobile и пересборка AAR |
-| U050 | Переписанный выбор профиля (`ProfileSelectActivity`, ~240 строк: поиск, группы, пустое состояние) | самостоятельная UI-работа поверх `layout_empty`, требует проверки на устройстве |
-| U051 | Размытие фона диалогов (`FLAG_BLUR_BEHIND`, `blurBehindRadius`) и свайп-закрытие снекбара | нужны поля палитры из 1.3 (`windowDim`, `BLUR_DP`); косметика |
-| U011 | olcRTC-бандл | нет согласованного lock-файла/пересборки |
-| U032 | NetBird / Sudoku | нет поддержки протоколов в ядре |
-| U039 | Root mode и маршрутизация hotspot | единый lifecycle/security path, нет libsu/root_*.go |
+| U011 | olcRTC-бандл | транспорт живёт в исключённом VK/relay-семействе (`internal/relay`, `bg/carrier`, `deploy`): запрет ваш, не технический |
+| U032 | NetBird / Sudoku | реализованы только в десктопном C++-ядре (`src/configs/outbounds/netbird.cpp`, `sudoku.cpp`); в мобильном Go-ядре типа нет ни у нас, ни у upstream — редактор создавал бы нерабочий профиль |
+| U039 | Root mode и маршрутизация hotspot | код есть в мобильном Go-ядре (`core/mobile/root_*.go`, `tproxy_*.go`) и в приложении, но это единый lifecycle/security path и он требует рутированного устройства для проверки |
+| U048 | MASQUE Psiphon-регионы (`handshake_region`) | ядро поднимает внешний процесс `psiphon-tunnel-core`; `script/build_psiphon.sh` собирает его только для Windows/macOS/Linux, Android-артефакта нет |
+| U049 | `Mobile.setPsiphonBinaryPath` | указатель на `libpsiphon.so`, которого в APK нет по той же причине |
 
 ## Приёмка
 
