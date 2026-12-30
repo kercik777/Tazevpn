@@ -21,11 +21,9 @@ import java.util.concurrent.TimeUnit
  */
 object FirstFrame {
     private const val LIMIT_MS = 300L
-
     /** The managers whose screens move in, and what each screen being opened still waits for. Main thread only. */
     private val animated: MutableSet<FragmentManager> = Collections.newSetFromMap(WeakHashMap())
     private val waits = WeakHashMap<Fragment, MutableList<() -> Boolean>>()
-
     /** Screens getting ready, with what has to change in the same moment they move in. */
     private val opening = WeakHashMap<Fragment, MutableList<() -> Unit>>()
 
@@ -61,7 +59,6 @@ object FirstFrame {
                     }
                 })
             }
-
             override fun onFragmentViewDestroyed(manager: FragmentManager, fragment: Fragment) {
                 waits -= fragment; opening -= fragment
             }

@@ -235,6 +235,7 @@ class MainActivity : ThemedActivity(),
             }
         })
 
+        FirstFrame.animate(supportFragmentManager)
         val restored = supportFragmentManager.findFragmentById(R.id.fragment_holder)
         if (savedInstanceState == null || restored is ConfigurationFragment) {
             displayFragmentWithId(homeId)

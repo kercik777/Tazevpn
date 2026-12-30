@@ -3055,4 +3055,6 @@
     <string name="kill_switch_disable">Отключить kill switch</string>
     <string name="kill_switch_summary">В режиме VPN блокировать весь трафик в обход Rawline, даже если ни один профиль не запущен</string>
     <string name="kill_switch_summary_root">В режимах TUN и Root блокировать весь трафик в обход Rawline, даже если ни один профиль не запущен</string>
+    <string name="warp_amnezia_generating">Пакеты AmneziaWG создаются</string>
+    <string name="warp_amnezia_missing">Пакеты AmneziaWG ещё не созданы</string>
 </resources>

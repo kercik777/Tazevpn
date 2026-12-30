@@ -44,6 +44,17 @@ fun PreferenceFragmentCompat.passwordSummary(vararg keys: String) {
         ProfileSettingsActivity.PasswordSummaryProvider
 }
 
+fun PreferenceFragmentCompat.passwordSummary(key: String, @androidx.annotation.StringRes empty: Int) {
+    findPreference<EditTextPreference>(key)?.summaryProvider = Preference.SummaryProvider<EditTextPreference> {
+        if (it.text.isNullOrEmpty()) it.context.getString(empty)
+        else ProfileSettingsActivity.PasswordSummaryProvider.provideSummary(it)
+    }
+}
+
+/** Comma separated items of a text field, trimmed and without the empty ones (the desktop's splitList). */
+fun commaItems(items: List<String>): ArrayList<String> =
+    ArrayList(items.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() })
+
 fun PreferenceFragmentCompat.portInput(vararg keys: String) {
     for (key in keys) findPreference<EditTextPreference>(key)?.setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
 }

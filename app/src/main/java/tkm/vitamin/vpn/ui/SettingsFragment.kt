@@ -85,6 +85,8 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
                 openScreen(name, arguments?.getCharSequence(ARG_SCREEN_TITLE), Bundle())
             }
         }
+        // The screens these settings open come in together with them, as one.
+        FirstFrame.animate(childFragmentManager)
         syncToolbar()
     }
 
