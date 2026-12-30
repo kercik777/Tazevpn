@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-05",
-  "note": "Read-only analysis of Rawline/RawlineMobile dev. Nothing ported. status: pending | approved | rejected | migrated",
+  "updated_at": "2026-12-30",
+  "note": "Сверка RawlineMobile 1.2.7–1.2.9 продолжается; код переносится по отдельным логичным наборам. Сборки и тесты не запускать до окончания выбранных переносов.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
-      "branch": "dev",
-      "checked_sha": "a8932c646485dba8ae65ecf5b6c1eb0e78e4ad53",
-      "checked_release": "rawline-1.1.9",
-      "checked_at": "2026-12-05T14:21:08Z",
-      "our_base_sha": "a625b71f5c94ea28ffdf46617b20dc7cea987ee6",
-      "our_base_release": "rawline-1.1.8",
+      "branch": "refs/tags/rawline-1.2.9",
+      "checked_sha": "91e83d7d3bbf2c21d8fc70435d09beed8b5bde43",
+      "checked_release": "rawline-1.2.9",
+      "checked_at": "2026-12-30T00:00:00Z",
+      "our_base_sha": "38a7d41",
+      "our_base_release": "Vitamin 1.2.8 (local branch snapshot)",
       "our_core_ref": "407a68a5d0053a70011c7baca604dc8f8686ae04",
-      "commits_since_base": 38
+      "commits_since_base": 179
     },
     "Rawline": {
       "url": "https://github.com/ttrroyy/Rawline",
@@ -349,6 +349,118 @@
       "difficulty": "low",
       "status": "rejected",
       "note": "Проверено: ни один шаг сборки не распаковывал .so в deployment/carriers, поэтому APK выходил без нативных клиентов, а CarrierPool падал бы на «Transport client is not installed». Я добавил шаг установки arm64-транспортов, но владелец решил 2026-12-06: они не нужны — приложение работает через подписку, стандартные протоколы и WARP/Masque, всё это внутри AAR; APK должен оставаться минимальным (49 МБ). Шаг откачен (revert 31c18d7), скрипт и workflow вернулись к состоянию 6403d74. Зеркало assets-v1 остаётся: оно нужно только для независимости, на размер APK не влияет."
+    },
+    "U026": {
+      "title": "Подписочные URL GeoIP/Geosite можно редактировать",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/ui/ProviderRoutingActivity.kt",
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Перенесено в Vitamin; commit 58a30dd Allow editing subscription Geo asset URLs."
+    },
+    "U027": {
+      "title": "Отдельные WARP-профили, выбор режима WG/AmneziaWG/MASQUE и импорт WARP в цепочки",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/ui/warp/WarpProfiles.kt",
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Перенесено в Vitamin; commit 38a7d41 Add independent WARP profiles. Проверки кода без сборки."
+    },
+    "U028": {
+      "title": "Фильтр подписок по стране выхода",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/group/SubscriptionCountryRules.kt",
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Перенесено в Vitamin; commit a2d7f02 Add subscription exit-country filtering. Статически проверены API соседних модулей, XML и ресурсы; сборка запрещена до завершения всей сверки."
+    },
+    "U029": {
+      "title": "Действия для приложения/отдельного соединения долгим нажатием в списке соединений",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/ui/CurrentConnectionsFragment.kt",
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "pending",
+      "note": "Изучен исходный код; даёт быстрые точечные правила маршрутизации. Нужна адаптация под Vitamin RouteProfile и меню профилей; риск средний."
+    },
+    "U030": {
+      "title": "Провайдерская маршрутизация: выключение и смена за один шаг; не отключать её из-за недоступной геобазы",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/route/ProviderGeoAssets.kt",
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "migrated",
+      "note": "Проверено и частично перенесено: провайдерскую маршрутизацию теперь можно включать обратно из быстрого переключателя, а выбор локального профиля автоматически отключает её с сохранением providerRoutingManual. Отдельно требуется перенос обработки недоступной геобазы (U036)."
+    },
+    "U031": {
+      "title": "Большие списки подписок открываются с чтением только видимой страницы",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/ui/MobileHomeFragment.kt",
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Проверено: Vitamin уже постранично читает сущности и отображает ограниченное число профилей; повторный перенос не требуется."
+    },
+    "U032": {
+      "title": "Новые NetBird/Sudoku/Tailscale outbounds и настройки",
+      "repo": "RawlineMobile",
+      "area": "core+app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/outbound/types/NetBird.kt",
+      "verdict": "requires study",
+      "difficulty": "high",
+      "status": "pending",
+      "note": "Протоколы потенциально полезны, но требуют поддержки закреплённого ядра и набора Kotlin import/export/editor; проверить доступность в Vitamin core до переноса."
+    },
+    "U033": {
+      "title": "Дублирование правила маршрутизации из long-press и редактора",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/route/RouteRuleCopy.kt",
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "note": "Проверено: Vitamin уже имеет RouteRuleCopy, long-press в RouteProfileActivity и тесты. Переносить нечего."
+    },
+    "U034": {
+      "title": "Импорт набора конфигураций как подписки (rawline://add set)",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/ui/SubscribeFlows.kt",
+      "verdict": "requires study",
+      "difficulty": "medium",
+      "status": "pending",
+      "note": "Часть обработки rawline://add существует как импорт профилей; конвертация набора в подписку должна быть сверена с архитектурой Vitamin (встроенная подписка/группы)."
+    },
+    "U035": {
+      "title": "Account transfer через VK/MAX и связанные TURN-сервисы",
+      "repo": "RawlineMobile",
+      "area": "app",
+      "files": "app/src/main/java/tkm/vitamin/vpn/bg/carrier/AccountTransfer.kt",
+      "verdict": "not needed",
+      "difficulty": "low",
+      "status": "rejected",
+      "note": "Исключено по решению пользователя: VK/MAX и связанные интеграции."
+    },
+    "U036": {
+      "title": "Недоступные GeoIP/Geosite данные не должны валить подключение; потерянные правила безопасно исключаются",
+      "repo": "RawlineMobile",
+      "area": "app+reliability",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/route/ProviderGeoAssets.kt"
+      ],
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "pending",
+      "note": "В Rawline 1.2.9 resolve продолжает генерацию, удаляет только потерянные selectors и безопасно меняет default DIRECT на PROXY, если потерянные proxy rules иначе открыли бы прямой выход. Vitamin сейчас выбрасывает исключение из resolve; нужно тщательно адаптировать, чтобы не было обхода правил или трафик-утечки."
     }
   },
   "parity_sweep": {

@@ -6,7 +6,10 @@ import tkm.vitamin.vpn.ui.MobileAlertDialogBuilder as MobileAlertDialogBuilder
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.database.DataStore
+import tkm.vitamin.vpn.database.GroupRepo
+import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.database.RouteManager
+import tkm.vitamin.vpn.database.SagerDatabase
 import tkm.vitamin.vpn.ktx.snackbar
 import tkm.vitamin.vpn.route.RouteProfile
 import tkm.vitamin.vpn.ui.MainActivity
@@ -58,6 +61,28 @@ object RouteQuickSwitch {
         RouteManager.groupKeepingRunningRoute()?.let { return@withContext it.displayName() }
         SagerNet.reloadService()
         null
+    }
+
+    /** Choose a client route for [gid], explicitly turning off the provider routing that would otherwise override it. */
+    suspend fun leaveProvider(gid: Long, id: Long): String? {
+        setProvider(gid, false)
+        return switchTo(id)
+    }
+
+    /** Restore the subscription's provider route; reload only if a profile from that group is running. */
+    suspend fun useProvider(gid: Long) = withContext(Dispatchers.IO) {
+        setProvider(gid, true)
+        val running = ProfileManager.runningProfileId()
+        if (DataStore.serviceState.started && running > 0 && SagerDatabase.proxyDao.getById(running)?.groupId == gid) {
+            SagerNet.reloadService()
+        }
+    }
+
+    private suspend fun setProvider(gid: Long, enabled: Boolean) = withContext(Dispatchers.IO) {
+        val group = GroupRepo.get(gid) ?: return@withContext
+        group.subOptions.providerRoutingEnabled = enabled
+        group.subOptions.providerRoutingManual = true
+        SagerDatabase.groupDao.update(group)
     }
 
     /** route_switched, followed by why the running profile did not follow when a group [kept] its own. */

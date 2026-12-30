@@ -11,6 +11,8 @@
 <string-array name="mobile_theme_names"><item>Красный</item><item>Розовый SSR</item><item>Розовый</item><item>Фиолетовый</item><item>Тёмно-фиолетовый</item><item>Индиго</item><item>Синий</item><item>Голубой</item><item>Бирюзовый</item><item>Морская волна</item><item>Зелёный</item><item>Светло-зелёный</item><item>Лайм</item><item>Жёлтый</item><item>Янтарный</item><item>Оранжевый</item><item>Тёмно-оранжевый</item><item>Коричневый</item><item>Серый</item><item>Серо-голубой</item><item>Чёрный</item><item>Мятный</item><item>Белый</item></string-array>
 <string name="provider_profile_source">Источник: %1$s</string>
 <string name="qmobile_route_label_provider">Маршрутизация провайдера</string>
+<string name="qmobile_route_label_provider_named">%1$s · маршрутизация провайдера</string>
+<string name="qmobile_route_offered">Нажмите, чтобы использовать маршрутизацию подписки вместо текущей.</string>
 <string name="qmobile_route_label_provider_xray">Маршрутизация Xray-конфига провайдера</string>
 <string name="qmobile_route_label_xray_rest">, остальное по Xray-конфигу</string>
 <string name="qmobile_route_label_provider_off">Провайдер выключил маршрутизацию: всё через сервер</string>

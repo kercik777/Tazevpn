@@ -14,7 +14,8 @@ import tkm.vitamin.vpn.outbound.json.JsonInput
 object RouteSource {
     enum class Kind { GROUP, PROVIDER, PROVIDER_OFF, CLIENT }
 
-    data class Info(val kind: Kind, val name: String, val apps: ProviderApps?) {
+    /** [provider] is the subscription's available routing even when it is currently turned off. */
+    data class Info(val kind: Kind, val name: String, val apps: ProviderApps?, val provider: String? = null) {
         /** The client's routing profiles cannot be chosen for this group while the provider's routing is on. */
         val providerLocked: Boolean get() = kind == Kind.PROVIDER || kind == Kind.PROVIDER_OFF
     }
@@ -34,10 +35,10 @@ object RouteSource {
     }
 
     internal fun kind(provider: String, enabled: Boolean, routing: String, globalName: String, apps: ProviderApps?): Info {
-        // Without provider routing the app's own profile is what runs, whatever the subscription once stored.
-        if (!ProviderRouting.IMPORT_ALLOWED || provider.isBlank() || !enabled) return Info(Kind.CLIENT, globalName, apps)
-        if (routing == "off") return Info(Kind.PROVIDER_OFF, provider, apps)
-        val name = JsonInput.parseObjectOrNull(routing)?.string("Name").orEmpty()
-        return Info(Kind.PROVIDER, name.ifBlank { provider }, apps)
+        if (!ProviderRouting.IMPORT_ALLOWED || provider.isBlank()) return Info(Kind.CLIENT, globalName, apps)
+        val name = JsonInput.parseObjectOrNull(routing)?.string("Name").orEmpty().ifBlank { provider }
+        if (!enabled) return Info(Kind.CLIENT, globalName, apps, name.takeIf { routing.isNotBlank() && routing != "off" })
+        if (routing == "off") return Info(Kind.PROVIDER_OFF, provider, apps, provider)
+        return Info(Kind.PROVIDER, name, apps, name)
     }
 }

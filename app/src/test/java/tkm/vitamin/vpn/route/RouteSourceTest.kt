@@ -14,10 +14,15 @@ class RouteSourceTest {
         assertEquals(RouteSource.Kind.PROVIDER_OFF, off.kind)
         assertTrue(off.providerLocked)
         // Switched off by the user, or never sent: the client's profile.
-        for (info in listOf(RouteSource.kind("Happ", false, "{}", "Default", null), RouteSource.kind("", true, "", "Default", null))) {
-            assertEquals(RouteSource.Kind.CLIENT, info.kind)
-            assertEquals("Default", info.name)
-            assertFalse(info.providerLocked)
-        }
+        val temporarilyDisabled = RouteSource.kind("Happ", false, """{"Name":"RoscomVPN"}""", "Default", null)
+        assertEquals(RouteSource.Kind.CLIENT, temporarilyDisabled.kind)
+        assertEquals("Default", temporarilyDisabled.name)
+        assertFalse(temporarilyDisabled.providerLocked)
+        assertEquals("RoscomVPN", temporarilyDisabled.provider)
+        assertNull(RouteSource.kind("Happ", false, "off", "Default", null).provider)
+        val noProvider = RouteSource.kind("", true, "", "Default", null)
+        assertEquals(RouteSource.Kind.CLIENT, noProvider.kind)
+        assertEquals("Default", noProvider.name)
+        assertNull(noProvider.provider)
     }
 }
