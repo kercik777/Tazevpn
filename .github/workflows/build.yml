@@ -304,6 +304,13 @@ jobs:
           # The app ships arm64-v8a only: one APK, no universal one.
           ./gradlew --stacktrace "$TASK" -PrawlineAbis=arm64-v8a $MINIFY 2>&1 | tee gradle.log
 
+      # JVM unit tests of the build: the chain, selector and config generation logic under app/src/test.
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --stacktrace testOssReleaseUnitTest 2>&1 | tee -a gradle.log
+
       # The workflow log of a run is not readable from outside, so a compile error is echoed as annotations.
       - name: Report build errors
         if: failure()
@@ -315,6 +322,7 @@ jobs:
           {
             echo "disk: $(df -h "$GITHUB_WORKSPACE" | tail -1)"
             grep -E "^(e|w): " "$LOG" | head -20
+            grep -E "FAILED$|^[A-Za-z].*> .*FAILED" "$LOG" | head -20
             awk '/What went wrong/{flag=1} flag' "$LOG" | head -40
             grep -E "Caused by|error:|Execution failed for task" "$LOG" | head -10
           } 2>/dev/null | head -80 | while IFS= read -r line; do
@@ -385,6 +393,7 @@ jobs:
           {
             echo "disk: $(df -h "$GITHUB_WORKSPACE" | tail -1)"
             grep -E "^(e|w): " "$LOG" | head -20
+            grep -E "FAILED$|^[A-Za-z].*> .*FAILED" "$LOG" | head -20
             awk '/What went wrong/{flag=1} flag' "$LOG" | head -40
             grep -E "Caused by|error:|Execution failed for task" "$LOG" | head -10
           } 2>/dev/null | head -80 | while IFS= read -r line; do
