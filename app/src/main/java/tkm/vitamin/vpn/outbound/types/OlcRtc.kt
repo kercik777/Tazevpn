@@ -22,10 +22,10 @@ class OlcRtc:Outbound("olcrtc"),NativeCarrier {
     }
     private fun valid():Boolean {
         val provider=data.string("provider");val transport=data.string("transport");val room=data.string("room")
-        if(provider !in listOf("jitsi","telemost","wbstream","vkcalls","vkteams","mtslink","dion","salutejazz","max","ktalk","bitrix24") || transport !in listOf("datachannel","vp8channel","seichannel","videochannel")) return false
-        if(provider in listOf("vkcalls","vkteams","mtslink","dion") && transport!="vp8channel") return false
-        if(provider in listOf("salutejazz","max","ktalk","bitrix24") && transport!="datachannel") return false
-        if(provider=="max" && data.string("token").isBlank()) return false
+        // VK Calls, VK Teams and MAX are left out on purpose: the project keeps the VK/MAX family out of the app.
+        if(provider !in listOf("jitsi","telemost","wbstream","mtslink","dion","salutejazz","ktalk","bitrix24") || transport !in listOf("datachannel","vp8channel","seichannel","videochannel")) return false
+        if(provider in listOf("mtslink","dion") && transport!="vp8channel") return false
+        if(provider in listOf("salutejazz","ktalk","bitrix24") && transport!="datachannel") return false
         if(provider=="telemost" && transport in listOf("datachannel","seichannel")) return false
         if(provider=="wbstream" && transport=="datachannel" && data.string("token").isEmpty()) return false
         if(room.isBlank() || room.any { it in "\r\n" } || !data.string("key").matches(Regex("[0-9a-fA-F]{64}"))) return false

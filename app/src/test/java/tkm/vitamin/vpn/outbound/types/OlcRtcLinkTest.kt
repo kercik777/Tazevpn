@@ -75,4 +75,12 @@ class OlcRtcLinkTest {
         assertFalse(OlcRtc.tcpOnly("salutejazz", "datachannel"))
         assertFalse(OlcRtc.tcpOnly("bitrix24", "datachannel"))
     }
+
+    @Test fun vkAndMaxProvidersAreLeftOutOnPurpose() {
+        val key = "d".repeat(64)
+        // The VK/MAX family stays out of the app, so their olcRTC rooms are refused at import.
+        assertFalse(OlcRtc().parseFromLink("olcrtc://vkcalls?vp8channel@https://vk.com/call/abc#$key"))
+        assertFalse(OlcRtc().parseFromLink("olcrtc://vkteams?vp8channel@https://vk.com/teams/abc#$key"))
+        assertFalse(OlcRtc().parseFromLink("olcrtc://max?dc@https://max.ru/room/abc#$key"))
+    }
 }
