@@ -157,6 +157,10 @@ object ProfileImport {
         return ""
     }
 
+    /** The outbound this one dials through; panels still write proxySettings, which Xray replaced with sockopt.dialerProxy. */
+    private fun xrayHopTag(out: JsonObject): String =
+        out.obj("streamSettings").obj("sockopt").string("dialerProxy").ifEmpty { out.obj("proxySettings").string("tag") }
+
     private fun elide(text: String): String {
         val trimmed = text.trim()
         return if (trimmed.length > 64) trimmed.take(64) + "…" else trimmed
@@ -839,9 +843,39 @@ object ProfileImport {
                 accept(custom, custom != null, ArrayList()) { xrayConfigSource(cfg.string("remarks"), 1) }
                 return
             }
+            // As on the desktop, a server another one dials through is a link of that chain, not a server of its own.
+            // Dialing only through a fragmenting freedom reaches the server from the same address, so those still split.
+            val objects = outbounds.filterIsInstance<JsonObject>()
+            val byTag = HashMap<String, JsonObject>()
+            for (out in objects) if (out.string("tag").isNotEmpty()) byTag.putIfAbsent(out.string("tag"), out)
+            fun hops(out: JsonObject): List<JsonObject> {
+                val chain = arrayListOf(out)
+                var next = byTag[xrayHopTag(out)]
+                while (next != null && chain.none { it === next }) {
+                    chain.add(next)
+                    next = byTag[xrayHopTag(next)]
+                }
+                return chain
+            }
+            fun server(out: JsonObject) = !isXrayInfraProtocol(out.string("protocol"))
+            val linked = objects.filter { server(it) }.flatMap { hops(it).drop(1) }
             for ((i, o) in outbounds.withIndex()) {
                 val out = o as? JsonObject ?: continue
-                xrayOutbound(out, i + 1)
+                val chain = hops(out)
+                if (server(out) && linked.any { it === out }) continue
+                if (server(out) && chain.drop(1).any { server(it) }) {
+                    // Only the outbounds go: with no routing Xray sends everything to the first one, the head of the chain.
+                    val list = JsonArray()
+                    chain.forEach { list.add(it) }
+                    val cfg = JsonObject()
+                    cfg["outbounds"] = list
+                    val custom = Custom.fromXrayFullConfig(cfg)
+                    val tag = out.string("tag")
+                    if (tag.isNotEmpty()) custom?.name = tag
+                    accept(custom, custom != null, ArrayList()) { xraySource(tag, i + 1) }
+                    continue
+                }
+                xrayOutbound(out, i + 1, lostHop = if (chain.size == 1) xrayHopTag(out) else "")
             }
         }
 
@@ -851,7 +885,7 @@ object ProfileImport {
          * safe; everything else is a custom `xrayoutbound` whose config is the Indented JSON text, named after the tag.
          * Android keeps a VLESS outbound over a network the xrayvless profile does not model custom too.
          */
-        private fun xrayOutbound(out: JsonObject, index: Int) {
+        private fun xrayOutbound(out: JsonObject, index: Int, lostHop: String = "") {
             if (out.isEmpty() || isXrayInfraProtocol(out.string("protocol"))) return
             val source = { xraySource(out.string("tag"), index) }
             val verbatimIssues = ArrayList<Issue>()
@@ -874,6 +908,7 @@ object ProfileImport {
                         // A verbatim copy keeps the original values, so it fits only when Xray accepts them and the typed parse fixed nothing.
                         if (unmodelled.isEmpty() || Validation.hasError(checked) || issues.isNotEmpty() || xrayTypedRepaired(out, vless)) {
                             for (key in unmodelled) issues.add(xrayUnmodelledIssue(key))
+                            if (lostHop.isNotEmpty()) issues.add(lostHopIssue(lostHop))
                             accept(vless, true, issues, source)
                             return
                         }
