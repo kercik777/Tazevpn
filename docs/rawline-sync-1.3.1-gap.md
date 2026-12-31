@@ -170,9 +170,11 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
    неподключённый WARP кладётся во временную таблицу профилей сервиса (`bg/proto/TestOverrides`), собирается обычным
    тестовым конфигом (`CoreConfigs.buildTest`) и меряется тем же scoped URL-тестом, что и задержки; наружу это
    `ICoreService.checkWarp/stopWarpCheck` и `WarpClient.check`, у которого есть лестница повторов MASQUE (HTTP/2, затем
-   порт 8443). На этом уже работает «Подобрать маскировку AWG» (U067) и строка «Проверить WARP» в настройках.
-   Осталось: Psiphon-регионы (`handshake_region` живёт в десктопном C++ и доезжает до ядра опцией), список
-   WARP-идентичностей и Warp Finder. Далее — исходная заметка: это не «пересборка ядра» — ядро у нас своё и собирается в
+   порт 8443, плюс имя masque.cloudflareclient.com при пустом SNI). На этом уже работает «Подобрать маскировку AWG»
+   (U067), строка «Проверить WARP» в настройках и поиск сервера WARP (U066).
+   Осталось из этой группы: Psiphon-регионы (`handshake_region`, U048/U049/U057/U070), список WARP-идентичностей
+   (U074) и регион «как у сервера» (U068). Все они требуют синхронизации вендоренного sing-box с форком upstream
+   (`throneproj/sing-box@883b2356`) и сборки `libpsiphon.so` — отдельная работа с ядром. Далее — исходная заметка: это не «пересборка ядра» — ядро у нас своё и собирается в
    CI вместе с приложением, — а два Go-пакета upstream, которых у нас нет вовсе: `core/internal/warpprobe` (проверка WARP-узла,
    ~185 строк) и `core/internal/psiphon` (исполнение Psiphon, ~370 строк + `config.go`), плюс AIDL `ICoreService.checkWarp`,
    через который работает `WarpClient.check`, и `handshake_region` (он живёт в десктопном C++, `src/configs/outbounds/masque.cpp`,
