@@ -153,6 +153,12 @@ jobs:
           set -o pipefail
           DEST="$GITHUB_WORKSPACE/app/libs" bash script/build_android.sh 2>&1 | tail -n 400
 
+      # Optional: without it the app hides its Psiphon row, everything else builds the same.
+      - name: Build the Psiphon tunnel
+        shell: bash
+        continue-on-error: true
+        run: bash scripts/build_psiphon.sh
+
       - name: TrustTunnel connection regression
         shell: bash
         working-directory: ${{ env.CORE_DIR }}/core
@@ -213,6 +219,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload the Psiphon tunnel
+        uses: actions/upload-artifact@v7
+        with:
+          name: psiphon-bin
+          path: deployment/psiphon/arm64-v8a/**
+          if-no-files-found: ignore
+          retention-days: 7
+
   apk:
     name: App APK
     needs: core
@@ -226,6 +240,24 @@ jobs:
         with:
           name: core-aar
           path: core-artifact
+
+      - name: Download the Psiphon tunnel
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: psiphon-bin
+          path: psiphon-artifact
+
+      - name: Stage the Psiphon tunnel
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          test -s psiphon-artifact/libpsiphon.so
+          mkdir -p deployment/psiphon/arm64-v8a
+          cp psiphon-artifact/libpsiphon.so deployment/psiphon/arm64-v8a/libpsiphon.so
+          cp psiphon-artifact/SOURCES.txt deployment/psiphon/arm64-v8a/SOURCES.txt
+          cp psiphon-artifact/Psiphon-LICENSE deployment/psiphon/arm64-v8a/Psiphon-LICENSE
 
       - name: Fetch bundled rule-sets
         shell: bash

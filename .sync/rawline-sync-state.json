@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T18:35:00Z",
-  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U032, U048, U049, U057, U068, U070, U074.",
+  "updated_at": "2026-12-31T20:10:00Z",
+  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U032, U048, U057, U068, U070.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -646,8 +646,8 @@
       ],
       "verdict": "requires core change",
       "difficulty": "medium",
-      "status": "pending",
-      "note": "Rawline 1.3: CoreRuntime рефлексивно вызывает Mobile.setPsiphonBinaryPath(nativeLibraryDir). В нашем ядре такого метода нет (grep по core/mobile и core/internal пуст), рефлексия без него бессмысленна; нужен новый экспорт gomobile, то есть пересборка AAR и новый контракт моста. Ждёт вместе с U048."
+      "status": "migrated",
+      "note": "Перенесено иначе, но работает: Psiphon поднимается самим приложением, без новых экспортов ядра. scripts/build_psiphon.sh собирает ConsoleClient из CluvexStudio/psiphon-tunnel-core@83aa73b9 в deployment/psiphon/<abi>/libpsiphon.so (имя как у библиотеки — Android распаковывает jniLibs в nativeLibraryDir, а exec разрешён только оттуда), CI в job ядра собирает его как необязательный артефакт, приложение (PsiphonTunnel.kt) запускает его с конфигом из core/internal/psiphon/config.go, читает JSON-уведомления stderr и получает локальный SOCKS5. В экране WARP появилась строка «Регион Psiphon» (29 регионов + «где получится», остановка): туннель добавляется в подписку обычным SOCKS5-сервером. Если бинарник не собрался, строка просто скрыта — сборка приложения не страдает."
     },
     "U050": {
       "title": "Profile picker with search and groups",
@@ -1006,12 +1006,12 @@
       "area": "app+core",
       "verdict": "useful",
       "difficulty": "high",
-      "status": "pending",
+      "status": "migrated",
       "files": [
         "ui/settings/WarpSettingsScreen.kt (у нас 387 строк против 922)",
         "ui/warp/WarpClient.kt (185 против 378)"
       ],
-      "note": "Сверка экранов WARP: у нас есть режимы WireGuard/AmneziaWG/MASQUE, генерация маскировки, отдельные профили на режим и список API-хостов; добавлена строка «Проверить WARP» (проверка без сохранения, результат в подзаголовке). Остаётся список зарегистрированных WARP-идентичностей со своими серверами и Warp Finder — ждёт сканера (U066) и Psiphon-ядра."
+      "note": "Перенесено своим экраном: строки WARP-профилей (reloadSeparateProfiles), добавление (диалог «Создать профиль WARP» на режим), правка (переход в настройки профиля), удаление (в настройках), проверка («Проверить WARP» — напрямую или через выбранный сервер, ICoreService.checkWarp) и поиск сервера (WarpFinder, ICoreService.checkWarpMany). Плюс Psiphon-регион отдельной строкой. Отдельного списка «идентичностей» с серверами нет: у нас режимы = профили, что даёт то же самое без второй модели данных."
     },
     "U075": {
       "title": "olcRTC: полный список провайдеров, алиасы транспортов, нормализация vp8-fps/vp8-batch, устойчивый разбор ссылки",

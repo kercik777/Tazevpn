@@ -214,8 +214,10 @@ object WarpClient {
             val overSni = checkJson(outbound.type, withSni, serverId)
             if (overSni.connected) return@withContext overSni
         }
-        if (json.int("server_port") != ALT_PORT) {
-            val otherPort = json.copy().apply { this["server_port"] = ALT_PORT }
+        // The edge answers on a few ports; a network that blocks one of them usually leaves another.
+        for (port in ALT_PORTS) {
+            if (json.int("server_port") == port) continue
+            val otherPort = json.copy().apply { this["server_port"] = port }
             val onAltPort = checkJson(outbound.type, otherPort, serverId)
             if (onAltPort.connected) return@withContext onAltPort
         }
@@ -270,8 +272,8 @@ object WarpClient {
 
     private const val CAMOUFLAGE_DOMAIN = "www.cloudflare.com"
 
-    /** The second port Cloudflare's MASQUE edge listens on. */
-    private const val ALT_PORT = 8443
+    /** The other ports Cloudflare's MASQUE edge listens on, the ones the desktop retries too. */
+    private val ALT_PORTS = intArrayOf(8443, 2408, 4500, 500)
 
     /** The name Cloudflare's own MASQUE clients present, and the one a DPI expects to see. */
     private const val MASQUE_SNI_FALLBACK = "masque.cloudflareclient.com"

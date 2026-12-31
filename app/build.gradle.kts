@@ -46,6 +46,9 @@ android {
     sourceSets.named("main") {
         assets.srcDir(generatedLicenseAssets)
         jniLibs.srcDir(rootProject.layout.projectDirectory.dir("deployment/carriers"))
+        // The Psiphon tunnel, when the build managed to produce it (scripts/build_psiphon.sh): a binary named like a
+        // library so Android extracts it into nativeLibraryDir, the only place the app may exec from.
+        jniLibs.srcDir(rootProject.layout.projectDirectory.dir("deployment/psiphon"))
     }
     sourceSets.named("androidTest") { assets.srcDir("schemas") }
 }

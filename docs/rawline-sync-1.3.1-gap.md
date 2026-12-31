@@ -2,7 +2,7 @@
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
 (`f8fa9464`, 10 коммитов и 22 файла после тега; новых коммитов в `dev` с тех пор нет). Реестр —
-`.sync/rawline-sync-state.json` (84 пункта: 61 перенесено, 16 отклонено, 7 в ожидании).
+`.sync/rawline-sync-state.json` (84 пункта: 63 перенесено, 16 отклонено, 5 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -172,9 +172,13 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
    `ICoreService.checkWarp/stopWarpCheck` и `WarpClient.check`, у которого есть лестница повторов MASQUE (HTTP/2, затем
    порт 8443, плюс имя masque.cloudflareclient.com при пустом SNI). На этом уже работает «Подобрать маскировку AWG»
    (U067), строка «Проверить WARP» в настройках и поиск сервера WARP (U066).
-   Осталось из этой группы: Psiphon-регионы (`handshake_region`, U048/U049/U057/U070), список WARP-идентичностей
-   (U074) и регион «как у сервера» (U068). Все они требуют синхронизации вендоренного sing-box с форком upstream
-   (`throneproj/sing-box@883b2356`) и сборки `libpsiphon.so` — отдельная работа с ядром. Далее — исходная заметка: это не «пересборка ядра» — ядро у нас своё и собирается в
+   Что сделано вместо этого: Psiphon поднимается приложением как отдельный туннель (`scripts/build_psiphon.sh` +
+   `PsiphonTunnel.kt`, строка «Регион Psiphon» в экране WARP: 29 регионов, остановка, результат — обычный SOCKS5-сервер
+   подписки; без собранного бинарника строка скрыта), список WARP-профилей закрыт строками экрана WARP (U074).
+   Осталось из группы: `handshake_region` — рукопожатие MASQUE через Psiphon-регион (U048, U057, U068, U070). Это не
+   патч: upstream подменяет вендоренный sing-box своим форком (`throneproj/sing-box@883b2356`) и добивает его
+   скриптом `script/patch_masque_handover.py`, которому нужен их `handshake_detour` (свап сокета + DNS-проба), а в
+   нашем дереве (`sagernet/sing-box` 1.15.0-alpha.13) такой инфраструктуры нет вовсе. Далее — исходная заметка: это не «пересборка ядра» — ядро у нас своё и собирается в
    CI вместе с приложением, — а два Go-пакета upstream, которых у нас нет вовсе: `core/internal/warpprobe` (проверка WARP-узла,
    ~185 строк) и `core/internal/psiphon` (исполнение Psiphon, ~370 строк + `config.go`), плюс AIDL `ICoreService.checkWarp`,
    через который работает `WarpClient.check`, и `handshake_region` (он живёт в десктопном C++, `src/configs/outbounds/masque.cpp`,

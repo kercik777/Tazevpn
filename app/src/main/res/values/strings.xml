@@ -1574,6 +1574,17 @@
     <string name="warp_find_found">Answered: %1$d</string>
     <string name="warp_find_failed">Nothing answered: the network may block WARP entirely</string>
     <string name="warp_find_applied">WARP server: %1$s</string>
+    <string name="warp_check_direct">Directly</string>
+    <string name="warp_check_behind">Through %1$s</string>
+    <string name="psiphon_title">Psiphon</string>
+    <string name="psiphon_region">Psiphon region</string>
+    <string name="psiphon_sum">A tunnel of its own, added as a SOCKS5 server of this subscription</string>
+    <string name="psiphon_region_auto">Wherever it lands</string>
+    <string name="psiphon_stop">Stop the tunnel</string>
+    <string name="psiphon_starting">Bringing the tunnel up…</string>
+    <string name="psiphon_running">Up · %1$s · port %2$d</string>
+    <string name="psiphon_added">Added the server %1$s</string>
+    <string name="psiphon_failed">The tunnel did not come up: %1$s</string>
     <string name="warp_check">Check WARP</string>
     <string name="warp_check_sum">Open a page through the WARP the app keeps, without saving it</string>
     <string name="warp_checking">Checking…</string>
