@@ -106,7 +106,7 @@
 
     <PreferenceCategory app:title="@string/psiphon_title">
         <Preference
-            app:icon="@drawable/ic_baseline_public_24"
+            app:icon="@drawable/baseline_public_24"
             app:key="warpPsiphon"
             app:persistent="false"
             app:summary="@string/psiphon_sum"
