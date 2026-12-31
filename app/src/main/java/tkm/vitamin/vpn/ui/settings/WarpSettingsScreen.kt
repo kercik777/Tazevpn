@@ -16,6 +16,7 @@ import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.SettingValidators
 import tkm.vitamin.vpn.database.SettingsRegistry
 import tkm.vitamin.vpn.database.preference.OnPreferenceDataStoreChangeListener
+import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.needReload
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.ktx.runOnMainDispatcher
@@ -28,6 +29,7 @@ import tkm.vitamin.vpn.ui.warp.WarpFinder
 import tkm.vitamin.vpn.ui.warp.WarpGenerate
 import tkm.vitamin.vpn.ui.warp.WarpProfiles
 import tkm.vitamin.vpn.validation.Validation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -295,7 +297,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         lifecycleScope.launch {
             WarpProfile.create(GroupRepo.currentId())
             reloadIfEnabled()
-            if (isAdded) toast(getString(R.string.warp_find_applied, value))
+            if (isAdded) toast(R.string.warp_find_applied, value)
         }
     }
 

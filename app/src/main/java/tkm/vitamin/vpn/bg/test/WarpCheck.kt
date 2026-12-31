@@ -62,32 +62,34 @@ object WarpCheck {
      * as its candidates, so a list of endpoints costs one core start instead of one each. Returns
      * {"results":[{"index": i, "latency": ms, "error": text}]} in the order of the request.
      */
-    fun checkMany(requestsJson: String, checkId: String): String = try {
-        val requests = JsonInput.parseValue(requestsJson) as? JsonArray ?: return failed("no candidates")
-        val warps = ArrayList<Outbound>(requests.size)
-        for (index in 0 until requests.size) {
-            val item = requests[index] as? JsonObject ?: return failed("no candidates")
-            val outbound = OutboundFactory.newByType(item.string("type"))
-            if (outbound.invalid || !outbound.parseFromJson(item.obj("json"))) return failed("the WARP profile could not be built")
-            warps.add(outbound)
-        }
-        if (warps.isEmpty()) return failed("no candidates")
-        val ids = LongArray(warps.size)
-        val state = Running(0L, 0L)
-        running[checkId] = state
+    fun checkMany(requestsJson: String, checkId: String): String {
         try {
-            warps.forEachIndexed { index, warp ->
-                ids[index] = nextId.decrementAndGet()
-                TestOverrides.put(ids[index], warp)
+            val requests = JsonInput.parseValue(requestsJson) as? JsonArray ?: return failed("no candidates")
+            val warps = ArrayList<Outbound>(requests.size)
+            for (index in 0 until requests.size) {
+                val item = requests[index] as? JsonObject ?: return failed("no candidates")
+                val outbound = OutboundFactory.newByType(item.string("type"))
+                if (outbound.invalid || !outbound.parseFromJson(item.obj("json"))) return failed("the WARP profile could not be built")
+                warps.add(outbound)
             }
-            return measureMany(state, ids, warps)
-        } finally {
-            running.remove(checkId)
-            ids.forEach { TestOverrides.remove(it) }
+            if (warps.isEmpty()) return failed("no candidates")
+            val ids = LongArray(warps.size)
+            val state = Running(0L, 0L)
+            running[checkId] = state
+            try {
+                warps.forEachIndexed { index, warp ->
+                    ids[index] = nextId.decrementAndGet()
+                    TestOverrides.put(ids[index], warp)
+                }
+                return measureMany(state, ids, warps)
+            } finally {
+                running.remove(checkId)
+                ids.forEach { TestOverrides.remove(it) }
+            }
+        } catch (e: Throwable) {
+            Logs.w(e)
+            return failed(e.readableMessage)
         }
-    } catch (e: Throwable) {
-        Logs.w(e)
-        failed(e.readableMessage)
     }
 
     fun stop(checkId: String) {
