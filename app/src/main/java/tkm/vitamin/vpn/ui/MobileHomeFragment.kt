@@ -880,6 +880,32 @@ class MobileHomeFragment : ToolbarFragment() {
         warpRequested=true
         WarpProfile.ensure(viewLifecycleOwner, requireContext())
     }
+    /**
+     * The subscription on the screen (the dashboard's loading, 1.3.1): names, test results and traffic for every
+     * member, but the full rows only for the page that is drawn — and for the selected server, whose address the card
+     * names under the ping. A group of thousands no longer parses thousands of outbound documents to show a hundred.
+     */
+    private fun focusedProfiles(groupId: Long, page: Int?, selected: Long, pinned: Set<Long>): List<ProxyEntity> {
+        val rows = SagerDatabase.proxyDao.getWithoutDataByGroup(groupId).sortedBy { it.userOrder }
+        if (rows.isEmpty()) return emptyList()
+        val names = SagerDatabase.proxyDao.getNamesByGroup(groupId).associateBy { it.id }
+        rows.forEach { row -> names[row.id]?.let { name -> row.type = name.type; row.name = name.name } }
+        // The auto selector leads, the app's own WARP server goes right after it, then the pinned ones.
+        val ordered = rows.sortedBy { row ->
+            when {
+                row.type == "autoselector" -> 0
+                WarpProfile.isWarp(row.id) -> 1
+                row.id in pinned -> 2
+                else -> 3
+            }
+        }
+        val window = MobileProfilePaging.window(ordered.map { it.id }, page, selected)
+        val visible = ordered.subList(window.start, window.end).mapTo(HashSet()) { it.id }
+        if (selected > 0) visible.add(selected)
+        val full = SagerDatabase.proxyDao.getEntities(visible.toList()).associateBy { it.id }
+        return ordered.map { full[it.id] ?: it }
+    }
+
     fun refresh() {
         val previewGroup=groupDragPreview.previewGroupId
         if (content == null || !isAdded || !isResumed || isHidden || profileTransferPending ||
@@ -906,15 +932,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 val pinnedServers=pinnedProfiles().also { pinnedProfileIds=it }
                 val groups=GroupRepo.all().sortedBy { if(it.id in pinned) 0 else 1 }.map {
                     // Pinned servers lead their group; the rest keep the group's order.
-                    it to if(it.id==focusedGroup) SagerDatabase.proxyDao.getByGroup(it.id).sortedBy { profile ->
-                        // The auto selector leads, the app's own WARP server goes right after it, then the pinned ones.
-                        when {
-                            profile.type=="autoselector" -> 0
-                            WarpProfile.isWarp(profile.id) -> 1
-                            profile.id in pinnedServers -> 2
-                            else -> 3
-                        }
-                    } else emptyList()
+                    it to if(it.id==focusedGroup) focusedProfiles(it.id,pageSnapshot[it.id],selected,pinnedServers) else emptyList()
                 }.filterNot { (group,profiles) ->
                     false
                 }
