@@ -80,7 +80,8 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 `ic_qu_shadowsocks_launcher`/`ic_qu_camera_launcher` уже были в дереве — добавлены только манифест и меню.
 
 Прогоны CI (Build, `target=apk`, `build_type=release`, `sign=true`), оба зелёные: `52863956008` — 11m19s (ярлыки и
-Android 7), `52866166181` — 12m (полный olcRTC-слой вместе с `OlcRtcLinkTest`, `Unit tests` из четырёх классов).
+Android 7), `52866166181` — 12m (полный olcRTC-слой вместе с `OlcRtcLinkTest`, `Unit tests` из четырёх классов),
+`52867968446` — 13m (список сервисов и правила транспорта в редакторе olcRTC).
 
 ### olcRTC: тот же натив, отставший Kotlin-слой (U075)
 
