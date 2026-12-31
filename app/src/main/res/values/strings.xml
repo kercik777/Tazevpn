@@ -3039,6 +3039,7 @@
     <string name="connections_route_unavailable">This route is read-only or overridden by subscription routing.</string>
     <string name="connections_copy_address">Copy address</string>
     <string name="connections_copied">Copied</string>
+    <string name="connections_copy_package">Copy package name</string>
     <string name="connections_expand_all">Expand all apps</string>
     <string name="connections_collapse_all">Collapse all apps</string>
     <string name="connections_close_one">Close connection</string>

@@ -216,6 +216,10 @@ class CurrentConnectionsFragment : ToolbarFragment(R.layout.layout_current_conne
                 if (SagerNet.trySetPrimaryClip(host)) snackbar(getString(R.string.connections_copied)).show()
                 true
             }
+            if (installed) popup.menu.add(R.string.connections_copy_package).setOnMenuItemClickListener {
+                if (SagerNet.trySetPrimaryClip(process)) snackbar(getString(R.string.connections_copied)).show()
+                true
+            }
             if (connection != null) popup.menu.add(R.string.connections_close_one).setOnMenuItemClickListener {
                 closeConnections(listOf(connection.id)); true
             } else if (connections.isNotEmpty()) popup.menu.add(getString(R.string.connections_close_app, connections.size)).setOnMenuItemClickListener {
@@ -289,8 +293,14 @@ class CurrentConnectionsFragment : ToolbarFragment(R.layout.layout_current_conne
         object : DiffUtil.ItemCallback<Line>() {
             override fun areItemsTheSame(oldItem: Line, newItem: Line) = oldItem.id == newItem.id
             override fun areContentsTheSame(oldItem: Line, newItem: Line) = oldItem == newItem
+            // The numbers change every second: they are taken in place, so a long press is not cut off by a rebind.
+            override fun getChangePayload(oldItem: Line, newItem: Line): Any? = PAYLOAD
         },
     ) {
+        companion object {
+            private val PAYLOAD = Any()
+        }
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Row(parent.context)
         override fun onBindViewHolder(holder: Row, position: Int) {
             val row = getItem(position)
@@ -300,16 +310,40 @@ class CurrentConnectionsFragment : ToolbarFragment(R.layout.layout_current_conne
             holder.itemView.setOnLongClickListener { menu(it, row.group, null); true }
             holder.bind(row.children) { view, id -> menu(view, row.group, id) }
         }
+
+        override fun onBindViewHolder(holder: Row, position: Int, payloads: MutableList<Any>) {
+            val row = getItem(position)
+            if (payloads.isNotEmpty() && payloads.all { it === PAYLOAD } && holder.update(row)) return
+            onBindViewHolder(holder, position)
+        }
     }
 
     private class Row(context: Context) : RecyclerView.ViewHolder(LinearLayout(context)) {
         val title = TextView(context)
         val summary = TextView(context)
         private val children = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        private var boundChildren = emptyList<String>()
         private fun dp(value: Int) = (value * itemView.resources.displayMetrics.density).toInt()
+
+        /** New numbers in place; false when the rows differ in shape and a full bind is needed. */
+        fun update(row: Line): Boolean {
+            title.text = row.title
+            summary.text = row.summary
+            // The views answer for the connections they were bound to, so a different set needs a full bind.
+            if (row.children.map { it.id } != boundChildren) return false
+            if (children.childCount != row.children.size * 2) return false
+            for ((index, item) in row.children.withIndex()) {
+                val container = children.getChildAt(index * 2 + 1) as? LinearLayout ?: return false
+                if (container.childCount != 2) return false
+                (container.getChildAt(0) as? TextView)?.text = item.title
+                (container.getChildAt(1) as? TextView)?.text = item.summary
+            }
+            return true
+        }
 
         fun bind(items: List<Child>, menu: (View, String) -> Unit) {
             val context = itemView.context
+            boundChildren = items.map { it.id }
             children.removeAllViews()
             children.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
             for (item in items) {

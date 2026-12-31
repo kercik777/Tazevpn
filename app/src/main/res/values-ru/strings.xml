@@ -2918,6 +2918,7 @@
     <string name="connections_route_unavailable">Маршрут доступен только для чтения или переопределён маршрутизацией подписки.</string>
     <string name="connections_copy_address">Копировать адрес</string>
     <string name="connections_copied">Скопировано</string>
+    <string name="connections_copy_package">Копировать имя пакета</string>
     <string name="connections_expand_all">Развернуть все приложения</string>
     <string name="connections_collapse_all">Свернуть все приложения</string>
     <string name="connections_close_one">Закрыть соединение</string>
