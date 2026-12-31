@@ -21,7 +21,9 @@ import tkm.vitamin.vpn.outbound.json.JsonWriter
 import tkm.vitamin.vpn.outbound.link.Base64Strict
 import tkm.vitamin.vpn.outbound.link.LinkCodec
 import tkm.vitamin.vpn.outbound.link.LinkParser
+import tkm.vitamin.vpn.outbound.types.Chain
 import tkm.vitamin.vpn.outbound.types.Custom
+import tkm.vitamin.vpn.outbound.types.EmbeddedHops
 import tkm.vitamin.vpn.outbound.types.OpenConnect
 import tkm.vitamin.vpn.outbound.types.OpenVpn
 import tkm.vitamin.vpn.outbound.types.Shadowsocks
@@ -134,6 +136,26 @@ object ProfileImport {
     private fun parserError(message: String, field: String = "") = Issue(Severity.Error, field, message)
 
     private fun parserWarning(message: String, field: String = "") = Issue(Severity.Warning, field, message)
+
+    /** lostHopIssue (SubscriptionParser.cpp): dialed without the hop its config names, the server would see the user's own address. */
+    private fun lostHopIssue(tag: String) = parserError(vtr(R.string.validation_import_lost_hop, elide(tag)))
+
+    /** What an entry names as the way to it: a server, or something that only passes traffic on, whose own way then counts. */
+    private class FrontHop(val outbound: Outbound?, val next: String)
+
+    /** sing-box matches option names in any case. */
+    private fun singBoxDetour(out: JsonObject): String {
+        for (key in out.sortedKeys()) {
+            if (!key.equals("detour", ignoreCase = true)) continue
+            // Since 1.15.0-beta.5 it may be an object: its tag and options this core does not know, which name no hop here.
+            if (out.isObject(key)) {
+                val reference = out.obj(key)
+                return reference.string("tag").takeIf { it.isNotEmpty() && reference.sortedKeys().size == 1 } ?: reference.toCompact()
+            }
+            if (out.string(key).isNotEmpty()) return out.string(key)
+        }
+        return ""
+    }
 
     private fun elide(text: String): String {
         val trimmed = text.trim()
@@ -418,6 +440,45 @@ object ProfileImport {
             }
         }
 
+        /**
+         * Parser::acceptThrough: [accept] for an entry reached through [first]: the servers on the way go in front of
+         * it, as one chain profile.
+         */
+        private fun acceptThrough(outbound: Outbound?, parsed: Boolean, issues: MutableList<Issue>, first: String,
+                                  find: (String) -> FrontHop?, source: () -> String) {
+            if (outbound == null || !parsed || first.isEmpty()) return accept(outbound, parsed, issues, source)
+            val hops = arrayListOf(outbound)
+            val seen = HashSet<String>()
+            var tag = first
+            while (tag.isNotEmpty()) {
+                val hop = if (seen.add(tag)) find(tag) else null
+                if (hop == null) {
+                    issues.add(lostHopIssue(tag))
+                    return report(source, false, issues)
+                }
+                hop.outbound?.let { hops.add(0, it) }
+                tag = hop.next
+            }
+            if (hops.size == 1) return accept(outbound, parsed, issues, source)
+            if (!usable(outbound, issues)) return report(source, false, issues)
+            val chain = Chain()
+            chain.name = outbound.name
+            hops.mapTo(chain.list) { EmbeddedHops.embed(it) }
+            accept(chain, true, issues, source)
+        }
+
+        /** The checks of [accept] on a hop, with no report of its own. */
+        private fun usable(outbound: Outbound, issues: MutableList<Issue> = ArrayList()): Boolean {
+            try {
+                outbound.stripForeignState(issues)
+                outbound.validate(issues, ctx)
+            } catch (e: RuntimeException) {
+                issues.add(parserError(e.message ?: e.javaClass.simpleName))
+            }
+            CoreSupport.problem(outbound)?.let { issues.add(parserError(it)) }
+            return !Validation.hasError(issues)
+        }
+
         /** [ParseDiag.scoped], with an unexpected exception of [parse] reported as this item's error instead of aborting the import. */
         private inline fun guarded(issues: MutableList<Issue>, parse: () -> Boolean): Boolean = try {
             ParseDiag.scoped(issues, parse)
@@ -688,6 +749,29 @@ object ProfileImport {
 
                 else -> return
             }
+            val byTag = HashMap<String, JsonObject>()
+            for (list in listOf(outbounds, endpoints)) for (out in list.filterIsInstance<JsonObject>()) {
+                if (out.string("tag").isNotEmpty()) byTag.putIfAbsent(out.string("tag"), out)
+            }
+            // ShadowTLS carries the connection to its own server, so the entry behind it names none.
+            fun prepared(out: JsonObject): JsonObject {
+                val front = byTag[singBoxDetour(out)]
+                val result = out.copy()
+                for (key in out.sortedKeys()) if (key.equals("detour", ignoreCase = true)) result.remove(key)
+                if (front != null && front.string("type") == "shadowtls" && result.string("server").isEmpty()) {
+                    for (key in listOf("server", "server_port")) front[key]?.let { result[key] = it }
+                }
+                return result
+            }
+            val found = HashMap<String, FrontHop?>()
+            fun find(tag: String): FrontHop? = found.getOrPut(tag) {
+                val out = byTag[tag] ?: return@getOrPut null
+                if (out.string("type") == "direct") return@getOrPut FrontHop(null, singBoxDetour(out))
+                val hop = OutboundFactory.newByType(OutboundFactory.typeForSingBox(out.string("type")) ?: return@getOrPut null)
+                val issues = ArrayList<Issue>()
+                val parsed = !hop.invalid && guarded(issues) { hop.parseFromJson(prepared(out)) }
+                if (parsed && usable(hop, issues)) FrontHop(hop, singBoxDetour(out)) else null
+            }
             fun handle(value: Any, endpoint: Boolean, index: Int) {
                 val out = value as? JsonObject ?: return
                 val source = { singBoxSource(endpoint, out.string("tag"), index) }
@@ -709,8 +793,8 @@ object ProfileImport {
                 }
                 val outbound = OutboundFactory.newByType(profileType)
                 val issues = ArrayList<Issue>()
-                val parsed = !outbound.invalid && guarded(issues) { outbound.parseFromJson(out) }
-                accept(outbound, parsed, issues, source)
+                val parsed = !outbound.invalid && guarded(issues) { outbound.parseFromJson(prepared(out)) }
+                acceptThrough(outbound, parsed, issues, singBoxDetour(out), { tag -> find(tag) }, source)
             }
             for ((i, outbound) in outbounds.withIndex()) handle(outbound, false, i + 1)
             for ((i, endpoint) in endpoints.withIndex()) handle(endpoint, true, i + 1)

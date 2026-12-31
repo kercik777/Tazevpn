@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T11:25:00Z",
+  "updated_at": "2026-12-31T11:55:00Z",
   "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070, U074. Отклонено 14 пунктов; файловая сверка с dev даёт 123 отсутствующих файла, но почти все они либо отклонены, либо заменены нашими реализациями (IP-списки, меню строк, навигация, обновления). Сверка тегов 1.2.7 → 1.3.1 (дифф деревьев + проверка идентификаторов): U076–U081 — проверка ML-KEM/padding в Xray VLESS и формулировка мастера маршрутов перенесены, ip_version мастера и обновление каталога наборов ждут ядра/решения, главный пробел — импорт sing-box с detour (U080).",
   "repositories": {
     "RawlineMobile": {
@@ -1062,12 +1062,15 @@
       "area": "core+app",
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
+      "status": "migrated",
       "files": [
         "app/src/main/res/layout/layout_route_tester.xml",
-        "app/src/main/java/tkm/vitamin/vpn/ui/route/RouteTesterActivity.kt"
+        "app/src/main/java/tkm/vitamin/vpn/ui/route/RouteTesterActivity.kt",
+        "app/src/main/java/tkm/vitamin/vpn/bg/RouteTester.kt",
+        "rawline-core/core/mobile/routetest.go",
+        "rawline-core/core/internal/routetest/routetest.go"
       ],
-      "note": "В 1.3.1 у мастера есть группа «Любой / IPv4 / IPv6»: адрес проверяется на соответствие семейству (route_tester_other_family), а поле ip_version уезжает в запрос. Наш RouteTestRequest в rawline-core/core/mobile/routetest.go такого поля не имеет и в routetest его не передаёт, поэтому UI без правки ядра был бы пустышкой. Ждёт пересборки ядра; строка route_tester_other_family пока не добавлена, чтобы не висела неиспользованной."
+      "note": "Перенесено вместе с ядром: в rawline-core Request получил IPVersion, Parse зовёт CheckFamily (чужое семейство у IP-литерала — ошибка) и кладёт metadata.IPVersion, а после resolve адреса фильтруются через OfFamily (domain без адреса нужного семейства — step error \"has no IPvN address\"). В приложении у мастера появилась строка «Версия IP» с чипами Любая/IPv4/IPv6, поле уезжает в запрос ключом ip_version и доезжает до ядра через RouteTester.coreRequest; строки route_tester_ip_any и route_tester_other_family добавлены в values и values-ru. Отличие от 1.3.1: чипы на Widget.MaterialComponents.Chip.Choice, как в остальных наших строках мастера, а не на Widget.SagerNet.Chip.Choice."
     },
     "U079": {
       "title": "Обновление каталога наборов правил из сети (RouteRepo.refresh + пункт меню)",
@@ -1088,14 +1091,15 @@
       "area": "app",
       "verdict": "useful",
       "difficulty": "high",
-      "status": "pending",
+      "status": "migrated",
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/outbound/types/EmbeddedHops.kt",
         "app/src/main/java/tkm/vitamin/vpn/outbound/types/Chain.kt",
         "app/src/main/java/tkm/vitamin/vpn/outbound/import/ProfileImport.kt",
-        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ChainBuilder.kt"
+        "app/src/main/java/tkm/vitamin/vpn/bg/proto/CoreConfigs.kt",
+        "app/src/main/java/tkm/vitamin/vpn/database/ProfileManager.kt"
       ],
-      "note": "Главная находка сверки 1.2.7 → 1.3.1. Наш singBox() импортирует каждый outbound сам по себе и ключ detour игнорирует: конфиг «сервер за сервером» превращается в профиль, который соединяется напрямую, то есть мимо промежуточного узла. В 1.3.1 для этого есть EmbeddedHops (hop'ы хранятся внутри chain в list как {type, outbound}, в памяти — отрицательные id ниже -(1<<40)), acceptThrough/FrontHop/singBoxDetour в импорте и validation_import_lost_hop, когда названного hop'а нет. Переносить надо вместе: Chain.parse/export, разрешение id в ChainBuilder/ConfigGenerator, показ hop'ов в редакторе. Оценка: 3–4 файла в импорте/цепочках плюс 2–3 итерации CI; делать отдельным проходом, потому что наш Chain уже разошёлся с upstream (сегментные цепочки U069)."
+      "note": "Перенесено: EmbeddedHops держит hop'ы в памяти за id ниже -(1L shl 40); Chain.parseFromJson кладёт объектные hop'ы туда, exportToJson пишет их как {type, outbound}, появились exportIdentity() и stripForeignState(); singBox() в ProfileImport собирает byTag, снимает detour, подставляет ShadowTLS server/server_port, ищет названный hop через find() с кэшем и связывает его через acceptThrough/FrontHop, а если hop'а в документе нет — validation_import_lost_hop. Embedded id разрешаются в DatabaseProfiles.get и ProfileManager.getProfile/getProfiles, поэтому ConfigGenerator и ChainBuilder не менялись. Ограничение: в БД embedded hop'ы не попадают, поэтому после перезапуска профиль показывает droppedHops (в редакторе при сохранении цепочка пересобирается из существующих профилей). В английской строке validation_import_lost_hop вместо экранированных кавычек из upstream стоят обычные “”, как в остальных наших строках."
     },
     "U081": {
       "title": "Пометки «(в архиве)» и «Группа не найдена» в выборе групп автовыбора",
@@ -1106,6 +1110,18 @@
       "status": "rejected",
       "files": [],
       "note": "Не применимо: у нас «Серверы из» для автовыбора закрыт и берёт пул той же подписки (setupGroups), список групп не показывается, поэтому помечать архивные/удалённые группы нечего. Строки autosel_group_archived/missing в дереве есть, но не используются осознанно."
+    },
+    "U082": {
+      "title": "Xray dialerProxy-цепочки: собирать в один Custom из подмножества outbounds",
+      "repo": "Rawline",
+      "area": "app",
+      "verdict": "useful",
+      "difficulty": "high",
+      "status": "pending",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/outbound/import/ProfileImport.kt"
+      ],
+      "note": "Найдено при переносе U080, но это не дельта 1.2.7 → 1.3.1: логика есть уже в 1.2.7, а у нас её никогда не было. Upstream в xray() обходит outbounds по xrayHopTag (sockopt.dialerProxy, старый proxySettings.tag), считает linked — серверы, через которые ходят другие, — и если в цепочке больше одного сервера, отдаёт один Custom.fromXrayFullConfig с одними этими outbounds (без routing Xray отправит всё в первый, то есть в голову цепочки); одиночный сервер с dialerProxy получает lostHop и импорт отклоняется с validation_import_lost_hop. У нас вместо этого keepsWhole (#88) держит весь конфиг, только когда выход ровно один, а при нескольких выходах outbound с proxySettings.tag/sockopt.dialerProxy становится отдельным Custom с висячей ссылкой на dialer, которого в его конфиге нет. Правка меняет семантику импорта (число и состав профилей), поэтому нужен отдельный проход и проверка на реальных подписках."
     }
   },
   "parity_sweep": {

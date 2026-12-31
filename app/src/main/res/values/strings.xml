@@ -2907,6 +2907,8 @@
     <string name="route_tester_domain_is_ip">“%1$s” is an IP address: enter it under IP address.</string>
     <string name="route_tester_bad_domain">“%1$s” is not a valid domain.</string>
     <string name="route_tester_bad_ip">“%1$s” is not an IP address.</string>
+    <string name="route_tester_other_family">“%1$s” is not an IPv%2$d address.</string>
+    <string name="route_tester_ip_any">Any</string>
     <string name="route_tester_select_route">Select a routing profile to test.</string>
     <string name="route_tester_failed">The test failed: %1$s</string>
     <string name="route_tester_build_failed">Could not build the configuration: %1$s</string>
@@ -3263,4 +3265,5 @@
     <string name="validation_xray_vless_padding_first">The first padding part needs a chance of at least 100 and lengths of at least 35, like 100-111-1111.</string>
     <string name="validation_xray_vless_padding_total">The padding lengths can add up to more than 65553 bytes.</string>
     <string name="route_tester_past_vpn">This app goes past the VPN, as chosen in “Apps VPN mode”</string>
+    <string name="validation_import_lost_hop">This server is reached through “%1$s”, which could not be imported. It was not added: a direct connection would show it your own address.</string>
 </resources>

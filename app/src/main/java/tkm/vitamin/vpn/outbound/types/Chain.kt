@@ -4,6 +4,7 @@ import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.outbound.BuildContext
 import tkm.vitamin.vpn.outbound.BuildResult
 import tkm.vitamin.vpn.outbound.Outbound
+import tkm.vitamin.vpn.outbound.OutboundFactory
 import tkm.vitamin.vpn.outbound.SecurityInfo
 import tkm.vitamin.vpn.outbound.json.JsonArray
 import tkm.vitamin.vpn.outbound.json.JsonObject
@@ -39,23 +40,54 @@ class Chain : Outbound("chain") {
         if (list.isEmpty()) issues.add(Issue(Severity.Error, "list", vtr(R.string.validation_chain_empty)))
     }
 
-    /** chain.h:22-27 (`list` items via QJsonValue::toInt; widened to Long for Room ids). */
+    /**
+     * chain.h:22-27 (`list` items via QJsonValue::toInt; widened to Long for Room ids). An item that is an object is a hop
+     * the import embedded ([EmbeddedHops]); an embedded id coming from another process means nothing here, so it reads -1.
+     */
     override fun parseFromJson(obj: JsonObject): Boolean {
         if (obj.isEmpty()) return false
         if (obj.contains("name")) name = obj.string("name")
-        if (obj.contains("list")) list = obj.array("list").mapTo(ArrayList()) { JsonValues.toInteger(it) }
+        if (obj.contains("list")) list = obj.array("list").mapTo(ArrayList()) { hop ->
+            if (hop is JsonObject) EmbeddedHops.embed(hop.string("type"), hop.obj("outbound"))
+            else JsonValues.toInteger(hop).let { if (EmbeddedHops.contains(it)) -1L else it }
+        }
         return true
     }
 
-    /** chain.h:29-35: `name` (even empty), `type` and `list` (even empty) are always written. */
+    /** chain.h:29-35: `name` (even empty), `type` and `list` (even empty) are always written; embedded hops travel inside. */
     override fun exportToJson(): JsonObject {
         val obj = JsonObject()
         obj["name"] = name
         obj["type"] = "chain"
         val ids = JsonArray()
-        for (id in list) ids.add(id)
+        for (id in list) if (EmbeddedHops.contains(id)) ids.add(EmbeddedHops.json(id) ?: JsonObject()) else ids.add(id)
         obj["list"] = ids
         return obj
+    }
+
+    /** chain.cpp: a changed way to the same server is still that server. */
+    override fun exportIdentity(): JsonObject {
+        val exit = list.lastOrNull()?.let(EmbeddedHops::outbound) ?: return exportToJson()
+        val obj = JsonObject()
+        obj["exit"] = exit.type
+        obj["identity"] = exit.exportIdentity()
+        return obj
+    }
+
+    /** chain.cpp: refuses or cleans the embedded hops as an import of each would. */
+    override fun stripForeignState(issues: MutableList<Issue>) {
+        for ((i, id) in list.withIndex()) {
+            if (!EmbeddedHops.contains(id)) continue
+            val type = EmbeddedHops.json(id)?.string("type").orEmpty()
+            val hop = EmbeddedHops.outbound(id)
+            val refusal = OutboundFactory.refusedForeignType(type).ifEmpty { if (hop == null) vtr(R.string.validation_import_unparsed) else "" }
+            if (refusal.isNotEmpty() || hop == null) {
+                issues.add(Issue(Severity.Error, "list", refusal))
+                continue
+            }
+            hop.stripForeignState(issues)
+            list[i] = EmbeddedHops.embed(hop)
+        }
     }
 
     /** chain.h:37-40. */

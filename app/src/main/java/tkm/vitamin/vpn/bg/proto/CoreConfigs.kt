@@ -32,7 +32,10 @@ object CoreConfigs {
                                    private val forTest: Boolean = false, private val diagnostic: Boolean = false) : ProfileProvider {
         private val cache = HashMap<Long, Outbound?>()
         private val groupCache = HashMap<Long, Pair<Long, Long>>()
-        override fun get(id: Long): Outbound? = cache.getOrPut(id) {
+        override fun get(id: Long): Outbound? = if (tkm.vitamin.vpn.outbound.types.EmbeddedHops.contains(id)) {
+            // A hop an import embedded in its chain: it never had a row of its own.
+            tkm.vitamin.vpn.outbound.types.EmbeddedHops.outbound(id)
+        } else cache.getOrPut(id) {
             SagerDatabase.proxyDao.getById(id)?.let {
                 if (diagnostic) it.outbound else prepareOutbound(it, geoFallback, forTest)
             }

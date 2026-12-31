@@ -5,6 +5,7 @@ import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.aidl.TrafficData
 import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.outbound.Outbound
+import tkm.vitamin.vpn.outbound.types.EmbeddedHops
 import java.io.IOException
 import java.sql.SQLException
 import java.util.concurrent.Callable
@@ -79,6 +80,7 @@ object ProfileManager {
     // ------------------------------------------------------------------------------------------------ reads
 
     fun getProfile(profileId: Long): ProxyEntity? {
+        if (EmbeddedHops.contains(profileId)) return embeddedHop(profileId)
         if (profileId <= 0L) return null
         return try {
             dao.getById(profileId)
@@ -90,10 +92,19 @@ object ProfileManager {
         }
     }
 
+    /** A hop a chain carries inside itself, as a profile no group holds. */
+    private fun embeddedHop(id: Long): ProxyEntity? =
+        EmbeddedHops.outbound(id)?.let { ProxyEntity(id = id).putOutbound(it) }
+
     fun getProfiles(profileIds: List<Long>): List<ProxyEntity> {
         if (profileIds.isEmpty()) return listOf()
         return try {
-            profileIds.chunked(CHUNK).flatMap { dao.getEntities(it) }
+            val storedIds = profileIds.filterNot(EmbeddedHops::contains)
+            val rows = storedIds.chunked(CHUNK).flatMap { dao.getEntities(it) }
+            if (storedIds.size == profileIds.size) return rows
+            // A chain keeps its hops in order, so an embedded id is answered in place.
+            val byId = rows.associateBy { it.id }
+            profileIds.mapNotNull { if (EmbeddedHops.contains(it)) embeddedHop(it) else byId[it] }
         } catch (ex: SQLiteCantOpenDatabaseException) {
             throw IOException(ex)
         } catch (ex: SQLException) {
