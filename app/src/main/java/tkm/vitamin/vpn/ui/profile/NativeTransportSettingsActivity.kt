@@ -286,7 +286,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             "mask" to "Маска трафика", "polymorphic" to "Полиморфная маска на основе выбранной", "adaptive_level" to "Уровень адаптации",
             "mtu" to "MTU")
         val choices = mutableMapOf(
-            "provider" to listOf("jitsi","telemost","wbstream","mtslink","dion","salutejazz"),
+            "provider" to listOf("jitsi","telemost","wbstream","vkcalls","vkteams","mtslink","dion","salutejazz","max","ktalk","bitrix24"),
             "transport" to listOf("datachannel","vp8channel","seichannel","videochannel"),
             "video-codec" to listOf("qrcode","tile"),
             "video-qr-recovery" to listOf("low","medium","high","highest"),
@@ -296,7 +296,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             "method" to listOf("chacha20-ietf-poly1305","aes-256-gcm","aes-128-gcm"))
         val captions=mutableMapOf("backend_type" to listOf("SOCKS5","SSH","Shadowsocks"),"record_type" to tkm.vitamin.vpn.outbound.types.DnsTunnel.RECORD_TYPES.map { it.uppercase() },
             "congestion_control" to listOf("BBR","DCUBIC"),"encryption" to listOf("Нет","XOR","ChaCha20","AES-128-GCM","AES-192-GCM","AES-256-GCM"),"configPreset" to listOf("Default","Speed","Survival","TCP Survival","Master/Storm"),
-            "provider" to listOf("Jitsi","Телемост","WBStream","MTS Link","DION","SaluteJazz"))
+            "provider" to listOf("Jitsi","Телемост","WBStream","VK Calls","VK Teams","MTS Link","DION","SaluteJazz","MAX","Kontur Talk","Bitrix24"))
         if(editingOutbound.type=="masterdns") {
             choices["RESOLVER_BALANCING_STRATEGY"]=listOf("","1","2","3","4","5","6","7","8")
             captions["RESOLVER_BALANCING_STRATEGY"]=listOf("По умолчанию","Случайно","По кругу","Меньше потерь","Меньше задержка","Гибридная оценка",
@@ -403,11 +403,12 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
                 if(range!=null && text.toIntOrNull()?.let { it in range }!=true) return@setOnPreferenceChangeListener false
                 if(key=="server_port" && text.toIntOrNull()?.let { it in 1..65535 }!=true) return@setOnPreferenceChangeListener false
                 DataStore.profileCacheStore.putString(cache(path),text)
-                if(path=="provider") {
+                if(path=="provider" && editingOutbound.type=="olcrtc") {
+                    // The room service decides which channel can carry it: the editor follows the choice.
                     val current=DataStore.profileCacheStore.getString(cache("transport"))
                     val transport = when {
-                        text=="salutejazz" -> "datachannel"
-                        text in listOf("mtslink","dion") || (text=="telemost" && current in listOf("datachannel","seichannel")) ||
+                        text in listOf("salutejazz","max","ktalk","bitrix24") -> "datachannel"
+                        text in listOf("vkcalls","vkteams","mtslink","dion") || (text=="telemost" && current in listOf("datachannel","seichannel")) ||
                             (text=="wbstream" && current=="datachannel") -> "vp8channel"
                         else -> null
                     }

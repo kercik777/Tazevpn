@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30T22:30:00Z",
+  "updated_at": "2026-12-30T23:10:00Z",
   "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070, U074. Отклонено 14 пунктов; файловая сверка с dev даёт 123 отсутствующих файла, но почти все они либо отклонены, либо заменены нашими реализациями (IP-списки, меню строк, навигация, обновления).",
   "repositories": {
     "RawlineMobile": {
@@ -1023,9 +1023,10 @@
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/outbound/types/OlcRtc.kt",
         "app/src/test/java/tkm/vitamin/vpn/outbound/types/OlcRtcLinkTest.kt",
-        ".github/workflows/build.yml"
+        ".github/workflows/build.yml",
+        "app/src/main/java/tkm/vitamin/vpn/ui/profile/NativeTransportSettingsActivity.kt"
       ],
-      "note": "Сверка OlcRtc.kt: у нас было 84 строки против 145 у upstream при одинаковом пине нативного olcRTC (f3ad8fb7c0d0 в обоих lock-файлах), то есть отстал только Kotlin-слой. Перенесено: провайдеры vkcalls/vkteams/max/bitrix24 (это комнаты olcRTC, а не VK/MAX-аккаунты), правило «max требует token», проверка комнаты bitrix24 по BITRIX_ROOM, TRANSPORT_ALIASES (dc/data→datachannel, vp8→vp8channel, sei→seichannel, video→videochannel), vp8Options/vp8Number (fps/batch переименовываются в vp8-fps/vp8-batch, нечисловое значение отбрасывается, остальное зажимается в диапазон), tcpOnly с bitrix24, устойчивый parseFromLink: trim/BOM/регистр схемы, keyStart ищет '#' с ровно 64 hex (комната может нести свой #fragment), '%' после ключа (чужой device_id) отбрасывается, provider/transport в нижнем регистре. Блок RelayImportDefaults не переносился — этих настроек у нас нет. Тест OlcRtcLinkTest дополнен 4 случаями и включён в фильтр CI."
+      "note": "Сверка OlcRtc.kt: у нас было 84 строки против 145 у upstream при одинаковом пине нативного olcRTC (f3ad8fb7c0d0 в обоих lock-файлах), то есть отстал только Kotlin-слой. Перенесено: провайдеры vkcalls/vkteams/max/bitrix24 (это комнаты olcRTC, а не VK/MAX-аккаунты), правило «max требует token», проверка комнаты bitrix24 по BITRIX_ROOM, TRANSPORT_ALIASES (dc/data→datachannel, vp8→vp8channel, sei→seichannel, video→videochannel), vp8Options/vp8Number (fps/batch переименовываются в vp8-fps/vp8-batch, нечисловое значение отбрасывается, остальное зажимается в диапазон), tcpOnly с bitrix24, устойчивый parseFromLink: trim/BOM/регистр схемы, keyStart ищет '#' с ровно 64 hex (комната может нести свой #fragment), '%' после ключа (чужой device_id) отбрасывается, provider/transport в нижнем регистре. Блок RelayImportDefaults не переносился — этих настроек у нас нет. Тест OlcRtcLinkTest дополнен 4 случаями и включён в фильтр CI. Редактор транспорта получил тот же список сервисов (VK Calls, VK Teams, MAX, Kontur Talk, Bitrix24) и правила автоподбора транспорта: salutejazz/max/ktalk/bitrix24 — datachannel, vkcalls/vkteams/mtslink/dion — vp8channel."
     }
   },
   "parity_sweep": {

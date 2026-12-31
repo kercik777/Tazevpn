@@ -79,8 +79,8 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 Строки (`quick_toggle`, `quick_enable`, `quick_disable`, `create_shortcut`, `shortcut_permission_*`) и иконки
 `ic_qu_shadowsocks_launcher`/`ic_qu_camera_launcher` уже были в дереве — добавлены только манифест и меню.
 
-Прогон CI `52863956008` (Build, `target=apk`, `build_type=release`, `sign=true`): 11m19s, **App APK success** — сборка,
-`Unit tests` (фильтр из трёх классов) и `Upload APKs` прошли.
+Прогоны CI (Build, `target=apk`, `build_type=release`, `sign=true`), оба зелёные: `52863956008` — 11m19s (ярлыки и
+Android 7), `52866166181` — 12m (полный olcRTC-слой вместе с `OlcRtcLinkTest`, `Unit tests` из четырёх классов).
 
 ### olcRTC: тот же натив, отставший Kotlin-слой (U075)
 
@@ -89,7 +89,8 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 `bitrix24` (комнаты olcRTC, аккаунтов VK/MAX это не касается), проверка комнаты Bitrix24, алиасы транспортов `dc`/`data`/`vp8`/
 `sei`/`video`, нормализация `fps`/`batch` в `vp8-fps`/`vp8-batch` с зажимом в диапазон, `tcpOnly` с Bitrix24 и разбор ссылки,
 который не спотыкается о `#fragment` внутри комнаты и о чужие `%device`. Блок `RelayImportDefaults` (настроек умолчаний у нас
-нет) не переносился. `OlcRtcLinkTest` дополнен 4 случаями и добавлен в фильтр `Unit tests`.
+нет) не переносился. `OlcRtcLinkTest` дополнен 4 случаями и добавлен в фильтр `Unit tests`. Редактор транспорта
+(`ui/profile/NativeTransportSettingsActivity.kt`) получил тот же список сервисов и правила автоподбора транспорта.
 
 ### Файловая сверка с `dev` ≠ функциональная
 
