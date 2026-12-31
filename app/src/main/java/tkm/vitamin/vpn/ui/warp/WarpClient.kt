@@ -205,6 +205,15 @@ object WarpClient {
             val overH2 = checkJson(outbound.type, h2, serverId)
             if (overH2.connected) return@withContext overH2
         }
+        // A network that drops a ClientHello without SNI: the edge's own name is the one it expects.
+        if (json.obj("tls").string("server_name").isEmpty()) {
+            val withSni = json.copy()
+            val tls = withSni.obj("tls")
+            tls["server_name"] = MASQUE_SNI_FALLBACK
+            withSni["tls"] = tls
+            val overSni = checkJson(outbound.type, withSni, serverId)
+            if (overSni.connected) return@withContext overSni
+        }
         if (json.int("server_port") != ALT_PORT) {
             val otherPort = json.copy().apply { this["server_port"] = ALT_PORT }
             val onAltPort = checkJson(outbound.type, otherPort, serverId)
@@ -263,5 +272,8 @@ object WarpClient {
 
     /** The second port Cloudflare's MASQUE edge listens on. */
     private const val ALT_PORT = 8443
+
+    /** The name Cloudflare's own MASQUE clients present, and the one a DPI expects to see. */
+    private const val MASQUE_SNI_FALLBACK = "masque.cloudflareclient.com"
     private val LOOPBACK_API_FAILURE = Regex("""(?i)dial tcp (?:127(?:\.\d{1,3}){3}|\[::1\]):443""")
 }

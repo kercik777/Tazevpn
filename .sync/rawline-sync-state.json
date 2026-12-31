@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T17:05:00Z",
+  "updated_at": "2026-12-31T18:35:00Z",
   "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U032, U048, U049, U057, U068, U070, U074.",
   "repositories": {
     "RawlineMobile": {
@@ -929,7 +929,7 @@
         "app/src/main/java/tkm/vitamin/vpn/ui/warp/WarpClient.kt",
         "app/src/main/java/tkm/vitamin/vpn/ui/settings/WarpSettingsScreen.kt"
       ],
-      "note": "1.3.2: при пустом SNI, если проверка не прошла, пробуется masque.cloudflareclient.com (сети, рвущие ClientHello без SNI); detour_handshake_only больше не сбрасывается при пустом регионе; в списке стран Psiphon появляется «Как у сервера (без Psiphon)», а при MASQUE строка страны показывается и без Psiphon. Зависит от WarpClient.check (U067) и от региона рукопожатия в ядре (U057)."
+      "note": "Частично: SNI-фолбэк на masque.cloudflareclient.com перенесён — WarpClient.check при неудаче и пустом SNI повторяет проверку с этим именем (перед пробой альтернативного порта). Остаётся регион «как у сервера» и флаг detour_handshake_only: они живут в ядре (Masque.handshake_region), см. U048/U070."
     },
     "U069": {
       "title": "Сегментные цепочки: несколько авто-селекторов и full-Xray сегментов",
