@@ -243,15 +243,6 @@
     <string name="warp_find_applied">Сервер WARP: %1$s</string>
     <string name="warp_check_direct">Напрямую</string>
     <string name="warp_check_behind">Через %1$s</string>
-    <string name="psiphon_title">Psiphon</string>
-    <string name="psiphon_region">Регион Psiphon</string>
-    <string name="psiphon_sum">Отдельный туннель, добавляется в подписку как SOCKS5-сервер</string>
-    <string name="psiphon_region_auto">Где получится</string>
-    <string name="psiphon_stop">Остановить туннель</string>
-    <string name="psiphon_starting">Поднимаю туннель…</string>
-    <string name="psiphon_running">Работает · %1$s · порт %2$d</string>
-    <string name="psiphon_added">Добавлен сервер %1$s</string>
-    <string name="psiphon_failed">Туннель не поднялся: %1$s</string>
 <string name="warp_check">Проверить WARP</string>
 <string name="warp_check_sum">Открыть страницу через WARP приложения, ничего не сохраняя</string>
 <string name="warp_checking">Проверка…</string>

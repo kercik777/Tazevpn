@@ -2,7 +2,7 @@
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
 (`f8fa9464`, 10 коммитов и 22 файла после тега; новых коммитов в `dev` с тех пор нет). Реестр —
-`.sync/rawline-sync-state.json` (84 пункта: 63 перенесено, 16 отклонено, 5 в ожидании).
+`.sync/rawline-sync-state.json` (84 пункта: 62 перенесено, 17 отклонено, 5 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -172,12 +172,10 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
    `ICoreService.checkWarp/stopWarpCheck` и `WarpClient.check`, у которого есть лестница повторов MASQUE (HTTP/2, затем
    порт 8443, плюс имя masque.cloudflareclient.com при пустом SNI). На этом уже работает «Подобрать маскировку AWG»
    (U067), строка «Проверить WARP» в настройках и поиск сервера WARP (U066).
-   Что сделано вместо этого: Psiphon поднимается приложением как отдельный туннель (`scripts/build_psiphon.sh` +
-   `PsiphonTunnel.kt`, строка «Регион Psiphon» в экране WARP: 29 регионов, остановка, результат — обычный SOCKS5-сервер
-   подписки; без собранного бинарника строка скрыта), список WARP-профилей закрыт строками экрана WARP (U074).
-   Для WARP через регион правка ядра не нужна вовсе: Psiphon-сервер из строки «Регион Psiphon» ставится перед WARP
-   обычной цепочкой (Psiphon SOCKS5 → WARP MASQUE с `http_version=2`), и тогда через выбранный регион идёт всё
-   соединение. Осталось из группы: `handshake_region` — рукопожатие MASQUE через Psiphon-регион (U048, U057, U068, U070). Это не
+   Psiphon был перенесён целиком (сборка `libpsiphon.so` в CI + туннель в приложении + строка «Регион Psiphon»,
+   результат — SOCKS5-сервер подписки) и проверен на телефоне, но **убран по требованию к размеру**: 8,5 МБ в APK
+   ради функции, которой пользуются единицы. Список WARP-профилей при этом закрыт строками экрана WARP (U074).
+   Осталось из группы: `handshake_region` — рукопожатие MASQUE через Psiphon-регион (U048, U057, U068, U070). Это не
    патч: upstream подменяет вендоренный sing-box своим форком (`throneproj/sing-box@883b2356`) и добивает его
    скриптом `script/patch_masque_handover.py`, которому нужен их `handshake_detour` (свап сокета + DNS-проба), а в
    нашем дереве (`sagernet/sing-box` 1.15.0-alpha.13) такой инфраструктуры нет вовсе. Далее — исходная заметка: это не «пересборка ядра» — ядро у нас своё и собирается в
@@ -204,7 +202,7 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
    Уже приведены в порядок: `ScopedUrlProbeTest` (убраны тесты снятого дедупликатора device/calls), `VpnAppGuardTest`
    (переписан на `allowedUids`/`enforceable`), `CaptchaAutoScriptsTest` удалён вместе с VK-подсистемой.
 
-Отклонено осознанно (16): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
+Отклонено осознанно (17): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
 окна VK OAuth, деплой серверов (SSH/панель), CSQTT, десктопная часть ядра, переход на `throneproj/*`,
 центр обновлений приложения (включая разметку метаданных релиза из 1.3.2), VMess поверх XHTTP, нативная линейка транспортов,
-нативные пины транспортов (U011), а также UI-мелочи `MobileSnow`/`MobileRowMenu`/`MobileNavigationStrip`/`WarpMark` (U073) — их роль играет наш собственный UI.
+нативные пины транспортов (U011), Psiphon-туннель по требованию к размеру APK (U049), а также UI-мелочи `MobileSnow`/`MobileRowMenu`/`MobileNavigationStrip`/`WarpMark` (U073) — их роль играет наш собственный UI.

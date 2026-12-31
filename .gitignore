@@ -21,9 +21,8 @@ local.properties
 /app/src/main/assets/sb-dashboard/
 /app/src/main/assets/rule-sets/
 
-# built native transports and the Psiphon tunnel (scripts/build_psiphon.sh): binaries never live in git
+# built native transports: binaries never live in git
 /deployment/carriers/
-/deployment/psiphon/
 
 # python bytecode
 __pycache__/

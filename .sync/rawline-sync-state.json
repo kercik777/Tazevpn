@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T21:20:00Z",
+  "updated_at": "2026-12-31T22:40:00Z",
   "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U032, U048, U057, U068, U070.",
   "repositories": {
     "RawlineMobile": {
@@ -635,7 +635,7 @@
       "verdict": "requires core change",
       "difficulty": "high",
       "status": "pending",
-      "note": "Rawline 1.3: Masque.handshake_region (проверка через Psiphon-регион) и автоматический перебор портов 2408/4500/500 при неудаче на 443. В нашем вендоренном third_party/sing-box поля handshake_region нет, а правки ядра/переход на throneproj/* запрещены. Перенос UI без ядра дал бы переключатель, который ничего не делает, поэтому пункт остаётся pending до появления поля в закреплённом ядре.\nГотовый обход без правки ядра: Psiphon-туннель приложения (U049) добавляет SOCKS5-сервер, и WARP можно поставить за него цепочкой (Псiphon → WARP MASQUE, http_version=2) — тогда и рукопожатие, и трафик идут через выбранный регион. Разница с upstream `handshake_region` только в том, что у них через Psiphon идёт лишь рукопожатие, а дальше сокет переезжает на прямой UDP, поэтому у нас весь трафик остаётся в Psiphon."
+      "note": "Rawline 1.3: Masque.handshake_region (проверка через Psiphon-регион) и автоматический перебор портов 2408/4500/500 при неудаче на 443. В нашем вендоренном third_party/sing-box поля handshake_region нет, а правки ядра/переход на throneproj/* запрещены. Перенос UI без ядра дал бы переключатель, который ничего не делает, поэтому пункт остаётся pending до появления поля в закреплённом ядре."
     },
     "U049": {
       "title": "Psiphon binary path in core runtime",
@@ -646,8 +646,8 @@
       ],
       "verdict": "requires core change",
       "difficulty": "medium",
-      "status": "migrated",
-      "note": "Перенесено иначе, но работает: Psiphon поднимается самим приложением, без новых экспортов ядра. scripts/build_psiphon.sh собирает ConsoleClient из CluvexStudio/psiphon-tunnel-core@83aa73b9 в deployment/psiphon/<abi>/libpsiphon.so (имя как у библиотеки — Android распаковывает jniLibs в nativeLibraryDir, а exec разрешён только оттуда), CI в job ядра собирает его как необязательный артефакт, приложение (PsiphonTunnel.kt) запускает его с конфигом из core/internal/psiphon/config.go, читает JSON-уведомления stderr и получает локальный SOCKS5. В экране WARP появилась строка «Регион Psiphon» (29 регионов + «где получится», остановка): туннель добавляется в подписку обычным SOCKS5-сервером. Если бинарник не собрался, строка просто скрыта — сборка приложения не страдает."
+      "status": "rejected",
+      "note": "Отклонено по требованию к размеру приложения. Psiphon был перенесён целиком (сборка ConsoleClient в libpsiphon.so, туннель в приложении, строка «Регион Psiphon», SOCKS5-сервер) и работал, но стоит 8,5 МБ в APK, а пользуются им единицы. Убрано полностью: scripts/build_psiphon.sh, bg/PsiphonTunnel.kt, строка и её переводы, шаги сборки и артефакт в CI, jniLibs-каталог deployment/psiphon. Вернуть можно этим же коммитом в обратную сторону."
     },
     "U050": {
       "title": "Profile picker with search and groups",
@@ -774,7 +774,7 @@
         "ui/warp/WarpClient.kt",
         "ui/warp/WarpProfiles.kt"
       ],
-      "note": "Частично: проба HTTP/2 и альтернативный порт уже есть — WarpClient.check при неудаче MASQUE повторяет попытку с http_version=2 (disable_version_fallback), затем на порту 8443, как PrepareWarp. Остаётся «регион»: Masque.handshake_region и Psiphon-регионы в вендоренном sing-box отсутствуют, нужен новый закреплённый ядро-форк (см. U048/U049/U068/U070).\nГотовый обход без правки ядра: Psiphon-туннель приложения (U049) добавляет SOCKS5-сервер, и WARP можно поставить за него цепочкой (Псiphon → WARP MASQUE, http_version=2) — тогда и рукопожатие, и трафик идут через выбранный регион. Разница с upstream `handshake_region` только в том, что у них через Psiphon идёт лишь рукопожатие, а дальше сокет переезжает на прямой UDP, поэтому у нас весь трафик остаётся в Psiphon."
+      "note": "Частично: проба HTTP/2 и альтернативный порт уже есть — WarpClient.check при неудаче MASQUE повторяет попытку с http_version=2 (disable_version_fallback), затем на порту 8443, как PrepareWarp. Остаётся «регион»: Masque.handshake_region и Psiphon-регионы в вендоренном sing-box отсутствуют, нужен новый закреплённый ядро-форк (см. U048/U049/U068/U070)."
     },
     "U058": {
       "title": "Встроенные .srs-наборы правил из assets (BundledRuleSets)",
@@ -929,7 +929,7 @@
         "app/src/main/java/tkm/vitamin/vpn/ui/warp/WarpClient.kt",
         "app/src/main/java/tkm/vitamin/vpn/ui/settings/WarpSettingsScreen.kt"
       ],
-      "note": "Частично: SNI-фолбэк на masque.cloudflareclient.com перенесён — WarpClient.check при неудаче и пустом SNI повторяет проверку с этим именем (перед пробой альтернативного порта). Остаётся регион «как у сервера» и флаг detour_handshake_only: они живут в ядре (Masque.handshake_region), см. U048/U070.\nГотовый обход без правки ядра: Psiphon-туннель приложения (U049) добавляет SOCKS5-сервер, и WARP можно поставить за него цепочкой (Псiphon → WARP MASQUE, http_version=2) — тогда и рукопожатие, и трафик идут через выбранный регион. Разница с upstream `handshake_region` только в том, что у них через Psiphon идёт лишь рукопожатие, а дальше сокет переезжает на прямой UDP, поэтому у нас весь трафик остаётся в Psiphon."
+      "note": "Частично: SNI-фолбэк на masque.cloudflareclient.com перенесён — WarpClient.check при неудаче и пустом SNI повторяет проверку с этим именем (перед пробой альтернативного порта). Остаётся регион «как у сервера» и флаг detour_handshake_only: они живут в ядре (Masque.handshake_region), см. U048/U070."
     },
     "U069": {
       "title": "Сегментные цепочки: несколько авто-селекторов и full-Xray сегментов",
@@ -955,7 +955,7 @@
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/ui/profile/MasqueSettingsActivity.kt"
       ],
-      "note": "1.3.2 добавляет в редактор MASQUE поле handshake_region (пусто = выкл., 24 страны) и пробрасывает регион в WarpClient/WarpSettingsScreen. У нас ни поля в outbound, ни Psiphon-библиотеки нет: ядро не умеет warpRegisterThrough, поэтому перенос ждёт пересборки ядра (как U057/U048/U049).\nГотовый обход без правки ядра: Psiphon-туннель приложения (U049) добавляет SOCKS5-сервер, и WARP можно поставить за него цепочкой (Псiphon → WARP MASQUE, http_version=2) — тогда и рукопожатие, и трафик идут через выбранный регион. Разница с upstream `handshake_region` только в том, что у них через Psiphon идёт лишь рукопожатие, а дальше сокет переезжает на прямой UDP, поэтому у нас весь трафик остаётся в Psiphon."
+      "note": "1.3.2 добавляет в редактор MASQUE поле handshake_region (пусто = выкл., 24 страны) и пробрасывает регион в WarpClient/WarpSettingsScreen. У нас ни поля в outbound, ни Psiphon-библиотеки нет: ядро не умеет warpRegisterThrough, поэтому перенос ждёт пересборки ядра (как U057/U048/U049)."
     },
     "U071": {
       "title": "Ярлыки запуска: quick toggle / enable / disable, скан QR и ярлык на профиль",
@@ -1011,7 +1011,7 @@
         "ui/settings/WarpSettingsScreen.kt (у нас 387 строк против 922)",
         "ui/warp/WarpClient.kt (185 против 378)"
       ],
-      "note": "Перенесено своим экраном: строки WARP-профилей (reloadSeparateProfiles), добавление (диалог «Создать профиль WARP» на режим), правка (переход в настройки профиля), удаление (в настройках), проверка («Проверить WARP» — напрямую или через выбранный сервер, ICoreService.checkWarp) и поиск сервера (WarpFinder, ICoreService.checkWarpMany). Плюс Psiphon-регион отдельной строкой. Отдельного списка «идентичностей» с серверами нет: у нас режимы = профили, что даёт то же самое без второй модели данных."
+      "note": "Перенесено своим экраном: строки WARP-профилей (reloadSeparateProfiles), добавление (диалог «Создать профиль WARP» на режим), правка (переход в настройки профиля), удаление (в настройках), проверка («Проверить WARP» — напрямую или через выбранный сервер, ICoreService.checkWarp) и поиск сервера (WarpFinder, ICoreService.checkWarpMany). Отдельного списка «идентичностей» с серверами нет: у нас режимы = профили, что даёт то же самое без второй модели данных."
     },
     "U075": {
       "title": "olcRTC: полный список провайдеров, алиасы транспортов, нормализация vp8-fps/vp8-batch, устойчивый разбор ссылки",

@@ -12,7 +12,6 @@ import androidx.preference.SwitchPreference
 import tkm.vitamin.vpn.Action
 import tkm.vitamin.vpn.R
 import tkm.vitamin.vpn.SagerNet
-import tkm.vitamin.vpn.bg.PsiphonTunnel
 import tkm.vitamin.vpn.database.DataStore
 import tkm.vitamin.vpn.database.SettingValidators
 import tkm.vitamin.vpn.database.SettingsRegistry
@@ -38,7 +37,6 @@ import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import tkm.vitamin.vpn.database.GroupRepo
 import tkm.vitamin.vpn.database.ProfileManager
 import tkm.vitamin.vpn.outbound.Outbound
-import tkm.vitamin.vpn.outbound.types.Socks
 
 /**
  * Routing Settings › WARP: the desktop Warp tab (dialog_manage_routes.cpp:433-503, 570-590), saved as it is edited.
@@ -194,31 +192,6 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             true
         }
 
-        // Psiphon: a tunnel of its own, offered as an ordinary SOCKS5 server — the build carries the binary or not.
-        val psiphon = pref<Preference>(KEY_PSIPHON)
-        psiphon.isVisible = PsiphonTunnel.available(requireContext())
-        PsiphonTunnel.running()?.let { psiphon.summary = getString(R.string.psiphon_running, it.region.ifEmpty { getString(R.string.psiphon_region_auto) }, it.port) }
-        psiphon.setOnPreferenceClickListener { row ->
-            val running = PsiphonTunnel.running()
-            val regions = PsiphonTunnel.REGIONS
-            val labels = ArrayList<String>(regions.size + 1)
-            if (running != null) labels.add(getString(R.string.psiphon_stop))
-            regions.forEach { labels.add(if (it.isEmpty()) getString(R.string.psiphon_region_auto) else it) }
-            MobileAlertDialogBuilder(requireContext())
-                .setTitle(R.string.psiphon_region)
-                .setItems(labels.toTypedArray()) { _, which ->
-                    if (running != null && which == 0) {
-                        PsiphonTunnel.stop()
-                        row.summary = getString(R.string.psiphon_sum)
-                        return@setItems
-                    }
-                    startPsiphon(row, regions[which - if (running != null) 1 else 0])
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-            true
-        }
-
         // The finder: the stored identity against the seeded ranges, one probe build for the whole list.
         pref<Preference>(KEY_FIND).setOnPreferenceClickListener { row ->
             val outbound = WarpProfile.outbound()
@@ -283,30 +256,6 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
                     true
                 }
             })
-        }
-    }
-
-    /** Starts the tunnel and adds what it gives as a server of the current subscription. */
-    private fun startPsiphon(row: Preference, region: String) {
-        row.summary = getString(R.string.psiphon_starting)
-        lifecycleScope.launch {
-            val result = PsiphonTunnel.start(requireContext(), region)
-            if (!isAdded) return@launch
-            result.onSuccess { tunnel ->
-                val name = "Psiphon · " + tunnel.region.ifEmpty { "AUTO" }
-                val saved = withContext(Dispatchers.IO) {
-                    ProfileManager.createProfile(GroupRepo.currentId(), Socks().apply {
-                        this.name = name
-                        server = "127.0.0.1"
-                        serverPort = tunnel.port
-                        version = 5
-                    })
-                }
-                row.summary = getString(R.string.psiphon_running, tunnel.region.ifEmpty { getString(R.string.psiphon_region_auto) }, tunnel.port)
-                toast(R.string.psiphon_added, saved.displayName())
-            }.onFailure { error ->
-                row.summary = getString(R.string.psiphon_failed, error.readableMessage)
-            }
         }
     }
 
@@ -513,7 +462,6 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         const val KEY_PROFILES = "warpProfiles"
         const val KEY_CHECK = "warpCheck"
         const val KEY_FIND = "warpFind"
-        const val KEY_PSIPHON = "warpPsiphon"
         const val KEY_PROFILE_CREATE = "warpProfileCreate"
     }
 }
