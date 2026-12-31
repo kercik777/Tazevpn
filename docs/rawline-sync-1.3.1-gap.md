@@ -2,7 +2,7 @@
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
 (`f8fa9464`, 10 коммитов и 22 файла после тега; новых коммитов в `dev` с тех пор нет). Реестр —
-`.sync/rawline-sync-state.json` (82 пункта: 56 перенесено, 15 отклонено, 11 в ожидании).
+`.sync/rawline-sync-state.json` (84 пункта: 56 перенесено, 15 отклонено, 13 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -147,22 +147,33 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
 Ограничение: в БД такие hop'ы не сохраняются, после перезапуска профиль показывает `droppedHops`, и цепочку надо пересобрать
 в редакторе из существующих профилей.
 
+**Проверено отдельно и уже покрыто.** По файлам, которые 1.3.1 тоже меняла: фильтр `geoip-` наборов из `dns.rules`
+(иначе sing-box 1.14+ отказывает конфигу), `rulesNeedTcpSniff` для конфигов с endpoint'ами и балancers-правки
+(`XrayBalancers.isBlackholeTag`, пропуск правил внутренних inbound'ов в `pool`) у нас уже есть; дубликат правила по долгому
+нажатию (`RouteRuleCopy`) есть с прошлых проходов; MRTT/`InlineSubscriptions` и transfer аккаунтов — отклонены вместе с VK/MAX;
+`holdFirstFrame`/`showRowsNow` — их собственная доводка первого кадра, которой у нас соответствуют свои экраны; нативные
+транспорты (`NativeSessionPolicy`, `CarrierPlan`, `NativeTransportSettingsActivity`) — отклонённая линейка.
+
 ## Осталось (по приоритету)
 
-0. **U082** Xray `dialerProxy`-цепочки: upstream обходит `outbounds` по `xrayHopTag` и собирает цепочку в один `Custom` из подмножества
+1. **U083** главный экран (страница серверов + адрес выхода под пингом) и **U084** меню действий у соединения — UI-переработки
+   поверх наших собственных экранов: в 1.3.1 подписка читается по id и load-ится только видимая страница (остальное доезжает
+   по 4 строки за кадр, обновление цифр через DiffUtil-пейлоад), а у строки соединения появилось меню (`ConnectionActions`).
+   Обе правки трогают самые нагруженные экраны, поэтому отдельными проходами.
+2. **U082** Xray `dialerProxy`-цепочки: upstream обходит `outbounds` по `xrayHopTag` и собирает цепочку в один `Custom` из подмножества
    outbounds, а одиночный сервер с висячим `dialerProxy` отклоняет с `validation_import_lost_hop`. У нас этого не было никогда (не дельта
    1.2.7 → 1.3.1): `keepsWhole` (#88) держит весь конфиг только при одном выходе, а при нескольких выходе с `proxySettings.tag` достаётся
    `Custom` с висячей ссылкой на dialer. Правка меняет состав профилей при импорте, поэтому отдельным проходом и с проверкой на подписках.
-1. **U057/U070 MASQUE / U048 / U049**: регион рукопожатия (`handshake_region`), Psiphon-библиотека и путь к ней — требуют
+3. **U057/U070 MASQUE / U048 / U049**: регион рукопожатия (`handshake_region`), Psiphon-библиотека и путь к ней — требуют
    новых полей и экспортов в закреплённом ядре (gomobile AAR), поэтому ждут пересборки ядра. Подсистема `WarpCheck`
    (проверка WARP через сервер) в наше ядро переносится вместе с ними.
-2. **U066** «Extended ports» в Warp Finder — весь `bg/scan/*` и `ui/scan/*` у нас отсутствует (нет `Mobile.scanURLTest`);
+4. **U066** «Extended ports» в Warp Finder — весь `bg/scan/*` и `ui/scan/*` у нас отсутствует (нет `Mobile.scanURLTest`);
    **U067** автоподбор маскировки AWG и **U068** SNI-фолбэк/регион в проверке WARP — нужен `WarpClient.check` поверх ядра.
-3. **U011** обновление пинов транспортов и **U032** (NetBird/Sudoku) — тоже ждут ядро/вендоринг.
+5. **U011** обновление пинов транспортов и **U032** (NetBird/Sudoku) — тоже ждут ядро/вендоринг.
    **U074** несколько WARP-идентичностей со своими серверами в экране WARP: проверка строки идёт через
    `WarpClient.check` → `ICoreService.checkWarp` (`CheckWarp` из `warp.cpp`), которого в закреплённом ядре нет;
    UI-часть (строки, диалог новой регистрации, правка, удаление) переносима отдельным проходом после экспорта.
-4. **Тесты** `app/src/test` вне CI-фильтра: `NativeCaptchaPolicyTest`, `InlineSubscriptionsTest`,
+6. **Тесты** `app/src/test` вне CI-фильтра: `NativeCaptchaPolicyTest`, `InlineSubscriptionsTest`,
    `SubscriptionSettingsTest`, `XrayMuxTest`, `JsonEgressTest`, `RouteFrontProxyTest`, `ProviderGeoTestRulesTest`,
    `RouteSourceTest`, `SimpleRulesTest`, `IpListParseTest` — падают (устарели или требуют Android-контекста).
    Уже приведены в порядок: `ScopedUrlProbeTest` (убраны тесты снятого дедупликатора device/calls), `VpnAppGuardTest`
