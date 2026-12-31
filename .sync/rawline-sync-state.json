@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T15:45:00Z",
-  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066, U068, U070, U074.",
+  "updated_at": "2026-12-31T15:55:00Z",
+  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U032, U048, U049, U057, U066, U068, U070, U074.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -172,8 +172,8 @@
       ],
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
-      "note": "Сверил текущие vendor pins и сборочные источники с Rawline 1.2.9: Vitamin build_carrier_clients.sh и transport-sources.lock.json закрепляют MasterDnsVPN 4052a6b95e75 и olcRTC локальную ревизию, а Rawline 1.2.9 ожидает MasterDnsVPN 7198b45b (retransmission race fix) и новый olcRTC LAN-bypass патч/ревизию. Сценарий Tazevpn собирает из локальных carriers и собственного release bundle, не должен скачивать qThrone артефакт; новый bundle/ревизию нельзя подтвердить без запуска пользовательской сборки и локального release процесса. Не менял pin вслепую. Pending до обновления и независимой проверки bundle с сохранением Vitamin carrier patches. Досверка по rawline-1.3.0: upstream script/build_olcrtc.sh собирает olcRTC из github.com/ghostlane-project/olcrtc ревизии d79316302c56a0515504f28225afb4221bb8a44d (PR #101 perf/room-rate) и добавляет свой VK-Teams-хук (script/olcrtc/patch/hook.py) — исключённое семейство, копировать нельзя. Наше дерево держит две разные привязки: transport-sources.lock.json — f3ad8fb7c0d0… через локальный бандл assets-v1/olcrtc-f3ad8fb7c0d0.bundle (sha256 c8476fa8678d2b85fd8f756c20823c2356cf567b145cbb5c819f8b48ff09920f), scripts/build_olcrtc.sh — 02ae1fdc… . Совместимость API проверена статически: git diff 02ae1fd..d793163 -- pkg/olcrtc/client меняет только тесты, т.е. carriers/olcrtc/main.go (client.Config/New/RunWithReady, VP8Options/SEIOptions/VideoOptions) собрался бы без правок; крупный диф 288 файлов (+30860/−2919) — внутренности engine/provider. Блокер: для нового пина нужен новый локальный бандл (сборка Go+NDK и публикация в assets-v1), согласованные transport-sources.lock.json, native-transports.lock.json и scripts/build_olcrtc.sh, и проверка бандла workflow владельца; вручную бандлы не создаются, сборку здесь запускать нельзя. MasterDnsVPN 7198b45b — то же самое."
+      "status": "rejected",
+      "note": "Отклонено как неприменимое: нативная линейка транспортов в нашей сборке не собирается — в `rawline-core/core` нет каталога `carriers`, `scripts/stage_native_transports.py` нигде не вызывается (build.yml его не знает), а `native-transports.lock.json`/`transport-sources.lock.json` нужны только ему. Значит ревизии MasterDnsVPN и патч LAN-bypass olcRTC на APK не влияют: обновлять нечего. Если линейка когда-нибудь вернётся в сборку, пункт надо переоткрыть вместе с ней."
     },
     "U012": {
       "title": "Account lab: несколько VK/MAX-аккаунтов для релеев",

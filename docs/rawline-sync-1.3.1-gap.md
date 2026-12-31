@@ -2,7 +2,7 @@
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
 (`f8fa9464`, 10 коммитов и 22 файла после тега; новых коммитов в `dev` с тех пор нет). Реестр —
-`.sync/rawline-sync-state.json` (84 пункта: 60 перенесено, 15 отклонено, 9 в ожидании).
+`.sync/rawline-sync-state.json` (84 пункта: 60 перенесено, 16 отклонено, 8 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -181,9 +181,8 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
 3. **U066** «Extended ports» в Warp Finder: нужен `Mobile.scanURLTest`, то есть скан-API в ядре, которого там нет.
    **U067** сделано: кнопка «Подобрать маскировку AWG» в редакторе WireGuard проверяет пресеты (QUIC, DNS, STUN,
    случайные пакеты) через `WarpClient.check` и заполняет первый подключившийся.
-4. **U011** обновление пинов транспортов: исходники carriers лежат не в репозитории, а в `transport-sources.lock.json` как
-   бандлы релиза `assets-v1` (olcrtc `f3ad8fb7`, masterdns `4052a6b9`); нужен новый бандл upstream-ревизии (`7198b45b` для
-   MasterDnsVPN, olcRTC с LAN-bypass) и загрузка его в релиз, то есть работа со сборкой ассетов, а не правка кода.
+4. **U011 отклонено**: пины транспортов ни на что не влияют, пока нативная линейка не собирается — в `core` нет
+   `carriers`, `stage_native_transports.py` не вызывается из build.yml.
    **U032**: маскировка `sudoku` в xray-core у нас есть (`transport/internet/finalmask/sudoku`), а NetBird- и Sudoku-выходов
    приложения нет вовсе — нужны сами протоколы в ядре.
    **U074** несколько WARP-идентичностей: UI-часть (строки, диалог регистрации, правка, удаление) переносима отдельным проходом,
@@ -194,7 +193,7 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
    Уже приведены в порядок: `ScopedUrlProbeTest` (убраны тесты снятого дедупликатора device/calls), `VpnAppGuardTest`
    (переписан на `allowedUids`/`enforceable`), `CaptchaAutoScriptsTest` удалён вместе с VK-подсистемой.
 
-Отклонено осознанно (15): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
+Отклонено осознанно (16): VK/MAX-аккаунты и account transfer, MRTT 1.3–1.5, FreeTurn/WDTT, hash-check,
 окна VK OAuth, деплой серверов (SSH/панель), CSQTT, десктопная часть ядра, переход на `throneproj/*`,
 центр обновлений приложения (включая разметку метаданных релиза из 1.3.2), VMess поверх XHTTP, нативная линейка транспортов,
-а также UI-мелочи `MobileSnow`/`MobileRowMenu`/`MobileNavigationStrip`/`WarpMark` (U073) — их роль играет наш собственный UI.
+нативные пины транспортов (U011), а также UI-мелочи `MobileSnow`/`MobileRowMenu`/`MobileNavigationStrip`/`WarpMark` (U073) — их роль играет наш собственный UI.
