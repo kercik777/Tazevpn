@@ -232,6 +232,15 @@
 <string name="warp_generate">Создать конфигурацию</string>
 <string name="warp_profiles_title">Отдельные профили WARP</string>
 <string name="warp_profile_create">Создать профиль WARP</string>
+    <string name="warp_find">Найти сервер WARP</string>
+    <string name="warp_find_sum">Перебирает встроенные диапазоны WARP с сохранённой идентичностью и предлагает те, что ответили</string>
+    <string name="warp_find_ports">Какие порты</string>
+    <string name="warp_find_primary">Документированные (быстрее)</string>
+    <string name="warp_find_extended">Расширенные (дольше, для фильтрующих сетей)</string>
+    <string name="warp_find_progress">Проверяю эндпоинты…</string>
+    <string name="warp_find_found">Ответили: %1$d</string>
+    <string name="warp_find_failed">Никто не ответил: возможно, сеть блокирует WARP целиком</string>
+    <string name="warp_find_applied">Сервер WARP: %1$s</string>
 <string name="warp_check">Проверить WARP</string>
 <string name="warp_check_sum">Открыть страницу через WARP приложения, ничего не сохраняя</string>
 <string name="warp_checking">Проверка…</string>

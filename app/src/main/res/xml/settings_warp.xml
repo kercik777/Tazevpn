@@ -91,6 +91,12 @@
             app:summary="@string/warp_check_sum"
             app:title="@string/warp_check" />
         <Preference
+            app:icon="@drawable/ic_baseline_manage_search_24"
+            app:key="warpFind"
+            app:persistent="false"
+            app:summary="@string/warp_find_sum"
+            app:title="@string/warp_find" />
+        <Preference
             app:icon="@drawable/ic_mobile_add"
             app:key="warpProfileCreate"
             app:persistent="false"

@@ -24,6 +24,7 @@ import tkm.vitamin.vpn.ui.profile.ProfileSettingsActivity
 import tkm.vitamin.vpn.ui.profile.profileSettingsIntent
 import tkm.vitamin.vpn.ui.warp.WarpClient
 import tkm.vitamin.vpn.ui.warp.WarpProfile
+import tkm.vitamin.vpn.ui.warp.WarpFinder
 import tkm.vitamin.vpn.ui.warp.WarpGenerate
 import tkm.vitamin.vpn.ui.warp.WarpProfiles
 import tkm.vitamin.vpn.validation.Validation
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import tkm.vitamin.vpn.database.GroupRepo
+import tkm.vitamin.vpn.outbound.Outbound
 
 /**
  * Routing Settings › WARP: the desktop Warp tab (dialog_manage_routes.cpp:433-503, 570-590), saved as it is edited.
@@ -186,6 +188,24 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             true
         }
 
+        // The finder: the stored identity against the seeded ranges, one probe build for the whole list.
+        pref<Preference>(KEY_FIND).setOnPreferenceClickListener { row ->
+            val outbound = WarpProfile.outbound()
+            if (outbound == null) {
+                toast(R.string.warp_not_generated)
+                return@setOnPreferenceClickListener true
+            }
+            val masque = WarpFinder.isMasque(outbound)
+            MobileAlertDialogBuilder(requireContext())
+                .setTitle(R.string.warp_find_ports)
+                .setItems(
+                    arrayOf(getString(R.string.warp_find_primary), getString(R.string.warp_find_extended)),
+                ) { _, which -> findEndpoints(row, outbound, masque, which == 1) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
+        }
+
         pref<Preference>(KEY_PROFILE_CREATE).setOnPreferenceClickListener { button ->
             val modes = arrayOf(WarpClient.TUNNEL_WIREGUARD, WarpClient.MODE_AMNEZIA, WarpClient.TUNNEL_MASQUE)
             MobileAlertDialogBuilder(requireContext())
@@ -217,7 +237,9 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             val category = pref<PreferenceCategory>(KEY_PROFILES)
             for (index in category.preferenceCount - 1 downTo 0) {
                 val key = category.getPreference(index).key
-                if (key != KEY_PROFILE_CREATE && key != KEY_CHECK) category.removePreference(category.getPreference(index))
+                if (key != KEY_PROFILE_CREATE && key != KEY_CHECK && key != KEY_FIND) {
+                    category.removePreference(category.getPreference(index))
+                }
             }
             for ((profile, mode, address) in profiles) category.addPreference(Preference(requireContext()).apply {
                 key = "warpProfile${profile.id}"
@@ -230,6 +252,50 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
                     true
                 }
             })
+        }
+    }
+
+    /** One run of the finder; what answered is offered, fastest first, and a pick becomes the WARP server. */
+    private fun findEndpoints(row: Preference, outbound: Outbound, masque: Boolean, extended: Boolean) {
+        val idle = row.summary
+        row.isEnabled = false
+        row.summary = getString(R.string.warp_find_progress)
+        lifecycleScope.launch {
+            val found = try {
+                WarpFinder.run(outbound, masque, extended)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logs.w(e)
+                emptyList()
+            }
+            row.summary = idle
+            row.isEnabled = true
+            if (!isAdded) return@launch
+            if (found.isEmpty()) {
+                MobileAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.warp_find_failed)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                return@launch
+            }
+            MobileAlertDialogBuilder(requireContext())
+                .setTitle(getString(R.string.warp_find_found, found.size))
+                .setItems(found.map { "${it.host}:${it.port} · ${it.latency} ms" }.toTypedArray()) { _, which ->
+                    applyEndpoint(found[which], masque)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun applyEndpoint(found: WarpFinder.Found, masque: Boolean) {
+        val value = "${found.host}:${found.port}"
+        setText(if (masque) SettingsRegistry.WARP_MASQUE_EP else SettingsRegistry.WARP_EP, value)
+        lifecycleScope.launch {
+            WarpProfile.create(GroupRepo.currentId())
+            reloadIfEnabled()
+            if (isAdded) toast(getString(R.string.warp_find_applied, value))
         }
     }
 
@@ -375,6 +441,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         const val KEY_GENERATE = "warpGenerate"
         const val KEY_PROFILES = "warpProfiles"
         const val KEY_CHECK = "warpCheck"
+        const val KEY_FIND = "warpFind"
         const val KEY_PROFILE_CREATE = "warpProfileCreate"
     }
 }

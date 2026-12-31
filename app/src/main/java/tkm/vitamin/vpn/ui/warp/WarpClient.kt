@@ -213,6 +213,36 @@ object WarpClient {
         direct
     }
 
+    /** The same check for a list at once (the finder): one probe box for all of them, answers in the same order. */
+    suspend fun checkMany(candidates: List<Outbound>): List<Check> = withContext(Dispatchers.IO) {
+        if (candidates.isEmpty()) return@withContext emptyList()
+        val array = tkm.vitamin.vpn.outbound.json.JsonArray()
+        candidates.forEach { array.add(tkm.vitamin.vpn.outbound.json.jsonObjectOf("type" to it.type, "json" to it.exportToJson())) }
+        val raw = try {
+            CoreServiceClient.call { it.checkWarpMany(array.toCompact(), UUID.randomUUID().toString()) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w(e)
+            null
+        }
+        val result = raw?.let { JsonInput.parseObjectOrNull(it) }
+        val items = result?.array("results")
+        val coreError = result?.string("error").orEmpty()
+        candidates.mapIndexed { index, _ ->
+            val item = if (items != null && index < items.size) {
+                items[index] as? tkm.vitamin.vpn.outbound.json.JsonObject
+            } else {
+                null
+            }
+            when {
+                item != null -> Check(item.int("latency"), item.string("error"))
+                coreError.isNotEmpty() -> Check(-1, coreError)
+                else -> Check(-1, app.getString(R.string.warp_core_unreachable))
+            }
+        }
+    }
+
     private suspend fun checkJson(type: String, json: tkm.vitamin.vpn.outbound.json.JsonObject, serverId: Long): Check {
         val checkId = UUID.randomUUID().toString()
         val raw = try {

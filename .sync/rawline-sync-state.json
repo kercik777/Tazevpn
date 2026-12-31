@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T15:55:00Z",
-  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U032, U048, U049, U057, U066, U068, U070, U074.",
+  "updated_at": "2026-12-31T17:05:00Z",
+  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U032, U048, U049, U057, U068, U070, U074.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -896,7 +896,7 @@
       "area": "app",
       "verdict": "useful",
       "difficulty": "high",
-      "status": "pending",
+      "status": "migrated",
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/bg/scan/ScanEngine.kt",
         "app/src/main/java/tkm/vitamin/vpn/bg/scan/WarpFinderRun.kt",
@@ -904,7 +904,7 @@
         "app/src/main/java/tkm/vitamin/vpn/ui/scan/WarpFinderActivity.kt",
         "app/src/main/java/tkm/vitamin/vpn/bg/CoreService.kt"
       ],
-      "note": "1.3.2: extendedPorts едет от AIDL startWarpFinder через CoreService/ScanEngine в WarpFinderRun: для MASQUE основной проход берёт MASQUE_PRIMARY_PORTS, редкие порты (в т.ч. MASQUE_PORTS и WIREGUARD_ALL_PORTS) пробуются только при включённом флаге; состояние флага живёт в модели экрана (KEY_EXTENDED_PORTS). Ждёт подсистему сканера: у нас нет bg/scan/* и ui/scan/*, потому что Mobile.scanURLTest в закреплённом ядре отсутствует (как U057/U048/U049)."
+      "note": "Перенесено как «Найти сервер WARP» в настройках WARP: WarpFinder перебирает встроенные диапазоны WarpPresets с сохранённой идентичностью, документированные порты или расширенные (переключатель в диалоге, эквивалент extendedPorts). Проверка идёт одним тестовым билдом: ICoreService.checkWarpMany собирает все кандидаты как кандидатов одного probe-бокса (WarpCheck.checkMany, до 48 WireGuard / 24 MASQUE, параллельность 16). Ответившие эндпоинты показываются по возрастанию задержки; выбор записывает сервер в настройки WARP и пересобирает строку через WarpProfile.create."
     },
     "U067": {
       "title": "Кнопка «Подобрать маскировку AWG» в редакторе WireGuard",

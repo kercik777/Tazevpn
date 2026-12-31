@@ -11,7 +11,9 @@ import tkm.vitamin.vpn.ktx.Logs
 import tkm.vitamin.vpn.ktx.readableMessage
 import tkm.vitamin.vpn.outbound.Outbound
 import tkm.vitamin.vpn.outbound.OutboundFactory
+import tkm.vitamin.vpn.outbound.json.JsonArray
 import tkm.vitamin.vpn.outbound.json.JsonInput
+import tkm.vitamin.vpn.outbound.json.JsonObject
 import tkm.vitamin.vpn.outbound.json.jsonObjectOf
 import tkm.vitamin.vpn.outbound.types.AutoSelector
 import tkm.vitamin.vpn.outbound.types.Chain
@@ -50,6 +52,39 @@ object WarpCheck {
     /** Blocks the calling binder thread while the probe runs. */
     fun check(type: String, json: String, serverId: Long, checkId: String): String = try {
         run(type, json, serverId, checkId)
+    } catch (e: Throwable) {
+        Logs.w(e)
+        failed(e.readableMessage)
+    }
+
+    /**
+     * The same check for many candidates at once (the WARP finder): one test build, one probe box with the profiles
+     * as its candidates, so a list of endpoints costs one core start instead of one each. Returns
+     * {"results":[{"index": i, "latency": ms, "error": text}]} in the order of the request.
+     */
+    fun checkMany(requestsJson: String, checkId: String): String = try {
+        val requests = JsonInput.parseValue(requestsJson) as? JsonArray ?: return failed("no candidates")
+        val warps = ArrayList<Outbound>(requests.size)
+        for (index in 0 until requests.size) {
+            val item = requests[index] as? JsonObject ?: return failed("no candidates")
+            val outbound = OutboundFactory.newByType(item.string("type"))
+            if (outbound.invalid || !outbound.parseFromJson(item.obj("json"))) return failed("the WARP profile could not be built")
+            warps.add(outbound)
+        }
+        if (warps.isEmpty()) return failed("no candidates")
+        val ids = LongArray(warps.size)
+        val state = Running(0L, 0L)
+        running[checkId] = state
+        try {
+            warps.forEachIndexed { index, warp ->
+                ids[index] = nextId.decrementAndGet()
+                TestOverrides.put(ids[index], warp)
+            }
+            return measureMany(state, ids, warps)
+        } finally {
+            running.remove(checkId)
+            ids.forEach { TestOverrides.remove(it) }
+        }
     } catch (e: Throwable) {
         Logs.w(e)
         failed(e.readableMessage)
@@ -145,7 +180,53 @@ object WarpCheck {
         return jsonObjectOf("latency" to latency.get()).toCompact()
     }
 
+    private fun measureMany(state: Running, ids: LongArray, warps: List<Outbound>): String {
+        val generated = CoreConfigs.buildTest(ids.toList())
+        if (!generated.ok) return failed(generated.error ?: "the WARP profiles could not be built")
+        val probe = TestProbe.plan(generated).firstOrNull() ?: return failed("the WARP profiles could not be built")
+        val request = probe.request().apply {
+            url = DataStore.testUrl.ifBlank { DEFAULT_URL }
+            timeoutMs = TIMEOUT_MS
+            maxConcurrency = ids.size.coerceIn(1, MAX_PARALLEL)
+        }
+        warps.forEachIndexed { index, warp ->
+            if (warp.isEndpoint()) probe.tagsOf(setOf(ids[index])).forEach(request::addVPNEndpointTag)
+        }
+        val results = ConcurrentHashMap<Long, ProbeResult>()
+        val done = CountDownLatch(1)
+        val handler = object : URLTestHandler {
+            override fun onResult(tag: String?, latencyMs: Int, error: String?) {
+                val id = probe.profileOf(tag) ?: return
+                results[id] = ProbeResult(id, latency = latencyMs, error = error.orEmpty())
+            }
+
+            override fun onVPNStatus(tag: String?, connected: Boolean, state: String?, err: String?) = Unit
+
+            override fun onDone() {
+                done.countDown()
+            }
+        }
+        val task = Mobile.startScopedURLTest(null, CoreRuntime.platform, request, handler)
+        state.task = AutoCloseable { task.cancel() }
+        if (!done.await((TIMEOUT_MS + START_ALLOWANCE_MS).toLong(), TimeUnit.MILLISECONDS)) {
+            state.stop()
+            return failed(if (state.cancelled) "the check was stopped" else "no answer")
+        }
+        val array = JsonArray()
+        ids.forEachIndexed { index, id ->
+            val result = results[id]
+            array.add(
+                if (result == null) jsonObjectOf("index" to index, "error" to "no answer")
+                else jsonObjectOf("index" to index, "latency" to result.latency, "error" to result.error)
+            )
+        }
+        return jsonObjectOf("results" to array).toCompact()
+    }
+
     private const val DEFAULT_URL = "https://www.gstatic.com/generate_204"
     private const val TIMEOUT_MS = 8_000
     private const val START_ALLOWANCE_MS = 10_000
+
+    /** The finder's candidates run in one box, like a test batch. */
+    private const val MAX_PARALLEL = 16
 }

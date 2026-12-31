@@ -30,6 +30,8 @@ interface ICoreService {
       boolean tlsFragment, boolean tlsRecordFragment, String tlsFragmentFallbackDelay);
   // CheckWarp: opens a page through an unsaved WARP, behind serverId when it is > 0; returns {"latency","error"}.
   String checkWarp(String type, String json, long serverId, String checkId);
+  // The same check for many candidates in one probe build; returns {"results":[{"index","latency","error"}]}.
+  String checkWarpMany(String requestsJson, String checkId);
   void stopWarpCheck(String checkId);
   String testRoute(String requestJson);
 

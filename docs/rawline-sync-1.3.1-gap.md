@@ -2,7 +2,7 @@
 
 Источник: `github.com/ttrroyy/RawlineMobile`, тег `rawline-1.3.1` (`152f40c`) и ветка `dev` — будущая 1.3.2
 (`f8fa9464`, 10 коммитов и 22 файла после тега; новых коммитов в `dev` с тех пор нет). Реестр —
-`.sync/rawline-sync-state.json` (84 пункта: 60 перенесено, 16 отклонено, 8 в ожидании).
+`.sync/rawline-sync-state.json` (84 пункта: 61 перенесено, 16 отклонено, 7 в ожидании).
 
 ## Перенесено в проходе U053 (1.3.1 против 1.3.0)
 
@@ -178,9 +178,12 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
    через который работает `WarpClient.check`, и `handshake_region` (он живёт в десктопном C++, `src/configs/outbounds/masque.cpp`,
    и доезжает до ядра опцией). Сам MASQUE-эндпоинт в нашем ядре есть (`third_party/sing-box/protocol/warpmasque`, сборка `with_quic`),
    поэтому базовые WARP-профили работают — не хватает именно этих двух пакетов и проверки.
-3. **U066** «Extended ports» в Warp Finder: нужен `Mobile.scanURLTest`, то есть скан-API в ядре, которого там нет.
-   **U067** сделано: кнопка «Подобрать маскировку AWG» в редакторе WireGuard проверяет пресеты (QUIC, DNS, STUN,
-   случайные пакеты) через `WarpClient.check` и заполняет первый подключившийся.
+3. **U066 и U067 сделано** — но не как у upstream. Вместо `Mobile.scanURLTest` поиск WARP-сервера идёт тем же
+   тестовым билдом, что и обычные задержки: `ICoreService.checkWarpMany` собирает до 48 (WireGuard) или 24 (MASQUE)
+   кандидатов в один probe-бокс, а `WarpFinder` перебирает встроенные диапазоны `WarpPresets` с документированными или
+   расширенными портами (переключатель в диалоге). Выбор записывает сервер в настройки WARP. U067 — кнопка
+   «Подобрать маскировку AWG» в редакторе WireGuard: пресеты QUIC/DNS/STUN/случайные пакеты проверяются
+   `WarpClient.check`, первый подключившийся заполняет поля.
 4. **U011 отклонено**: пины транспортов ни на что не влияют, пока нативная линейка не собирается — в `core` нет
    `carriers`, `stage_native_transports.py` не вызывается из build.yml.
    **U032**: маскировка `sudoku` в xray-core у нас есть (`transport/internet/finalmask/sudoku`), а NetBird- и Sudoku-выходов
