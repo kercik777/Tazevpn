@@ -256,8 +256,8 @@ jobs:
           test -s psiphon-artifact/libpsiphon.so
           mkdir -p deployment/psiphon/arm64-v8a
           cp psiphon-artifact/libpsiphon.so deployment/psiphon/arm64-v8a/libpsiphon.so
-          cp psiphon-artifact/SOURCES.txt deployment/psiphon/arm64-v8a/SOURCES.txt
-          cp psiphon-artifact/Psiphon-LICENSE deployment/psiphon/arm64-v8a/Psiphon-LICENSE
+          # Only the binary goes into jniLibs: any other file there is a packaging hazard, and the licence lives in
+          # the artifact the core job keeps.
 
       - name: Fetch bundled rule-sets
         shell: bash
@@ -361,11 +361,20 @@ jobs:
           BODY=$({
             awk '/What went wrong/{exit} {print}' "$LOG" | tail -45
           } 2>/dev/null | head -45)
+          # The tool that failed (aapt2, the resource compiler) prints its message further up than
+          # the tail reaches, so the error lines are collected on their own.
+          ERRORS=$(grep -aE '([^a-zA-Z]|^)(error|ERROR):' "$LOG" | tail -12 || true)
           # One annotation, since a step only shows a handful of them: newlines travel as %0A.
           BODY=${BODY//$'\r'/}
           BODY=${BODY//'%'/'%25'}
           BODY=${BODY//$'\n'/'%0A'}
           echo "::error title=Gradle log::$BODY"
+          if [ -n "${ERRORS:-}" ]; then
+            ERRORS=${ERRORS//$'\r'/}
+            ERRORS=${ERRORS//'%'/'%25'}
+            ERRORS=${ERRORS//$'\n'/'%0A'}
+            echo "::error title=Gradle errors::$ERRORS"
+          fi
           exit 0
 
       - name: Upload APKs
@@ -437,6 +446,12 @@ jobs:
           BODY=${BODY//'%'/'%25'}
           BODY=${BODY//$'\n'/'%0A'}
           echo "::error title=Gradle log::$BODY"
+          if [ -n "${ERRORS:-}" ]; then
+            ERRORS=${ERRORS//$'\r'/}
+            ERRORS=${ERRORS//'%'/'%25'}
+            ERRORS=${ERRORS//$'\n'/'%0A'}
+            echo "::error title=Gradle errors::$ERRORS"
+          fi
           exit 0
 
       - name: Upload APKs
