@@ -135,7 +135,7 @@ object WarpCheck {
         }
         val task = Mobile.startScopedURLTest(null, CoreRuntime.platform, request, handler)
         state.task = AutoCloseable { task.cancel() }
-        if (!done.await(TIMEOUT_MS + START_ALLOWANCE_MS, TimeUnit.MILLISECONDS)) {
+        if (!done.await((TIMEOUT_MS + START_ALLOWANCE_MS).toLong(), TimeUnit.MILLISECONDS)) {
             state.stop()
             if (state.cancelled) return failed("the check was stopped")
             return failed("no answer")
