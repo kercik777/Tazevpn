@@ -9,11 +9,13 @@ import tkm.vitamin.vpn.ktx.app
 import tkm.vitamin.vpn.ktx.appRequestsNeedProxy
 import tkm.vitamin.vpn.ktx.appRequestsViaProxy
 import tkm.vitamin.vpn.ktx.LOCALHOST
+import tkm.vitamin.vpn.outbound.Outbound
 import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.outbound.link.LinkCodec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /** Main-process side of the WARP registration (src/configs/sub/warp.cpp); the core call itself runs in :bg. */
 object WarpClient {
@@ -180,6 +182,56 @@ object WarpClient {
         }
     }
 
+    /** One check: [latency] in ms and the core's text; [connected] means the page came through. */
+    class Check(@JvmField val latency: Int, @JvmField val error: String) {
+        val connected: Boolean get() = error.isEmpty() && latency >= 0
+    }
+
+    /**
+     * CheckWarp (warp.cpp) through ICoreService.checkWarp: opens a page through this unsaved WARP, behind the saved
+     * server [serverId] when it is > 0. Nothing is written to the database. A MASQUE tunnel a filtered network drops
+     * is retried the way PrepareWarp does it: the same endpoint over HTTP/2, then on the edge's other port.
+     */
+    suspend fun check(outbound: Outbound, serverId: Long = 0L): Check = withContext(Dispatchers.IO) {
+        val json = outbound.exportToJson()
+        val direct = checkJson(outbound.type, json, serverId)
+        if (direct.connected || outbound.type != TUNNEL_MASQUE) return@withContext direct
+        if (json.int("http_version") != 2) {
+            val h2 = json.copy().apply {
+                this["http_version"] = 2
+                // The fallback would spend the budget of the check on the version that just failed.
+                this["disable_version_fallback"] = true
+            }
+            val overH2 = checkJson(outbound.type, h2, serverId)
+            if (overH2.connected) return@withContext overH2
+        }
+        if (json.int("server_port") != ALT_PORT) {
+            val otherPort = json.copy().apply { this["server_port"] = ALT_PORT }
+            val onAltPort = checkJson(outbound.type, otherPort, serverId)
+            if (onAltPort.connected) return@withContext onAltPort
+        }
+        direct
+    }
+
+    private suspend fun checkJson(type: String, json: tkm.vitamin.vpn.outbound.json.JsonObject, serverId: Long): Check {
+        val checkId = UUID.randomUUID().toString()
+        val raw = try {
+            CoreServiceClient.call { it.checkWarp(type, json.toCompact(), serverId, checkId) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w(e)
+            null
+        }
+        val result = raw?.let { JsonInput.parseObjectOrNull(it) }
+            ?: return Check(-1, app.getString(R.string.warp_core_unreachable))
+        if (result.bool("unsupported")) return Check(-1, "")
+        return Check(result.int("latency"), result.string("error"))
+    }
+
     private const val CAMOUFLAGE_DOMAIN = "www.cloudflare.com"
+
+    /** The second port Cloudflare's MASQUE edge listens on. */
+    private const val ALT_PORT = 8443
     private val LOOPBACK_API_FAILURE = Regex("""(?i)dial tcp (?:127(?:\.\d{1,3}){3}|\[::1\]):443""")
 }

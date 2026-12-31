@@ -186,6 +186,12 @@
             app:title="I5"
             app:useSimpleSummaryProvider="true" />
         <Preference
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="amneziaTune"
+            app:persistent="false"
+            app:summary="@string/amnezia_tune_sum"
+            app:title="@string/amnezia_tune" />
+        <Preference
             app:icon="@drawable/ic_baseline_texture_24"
             app:key="amneziaQuicSignature"
             app:persistent="false"

@@ -85,6 +85,12 @@
         app:key="warpProfiles"
         app:title="@string/warp_profiles_title">
         <Preference
+            app:icon="@drawable/ic_baseline_check_circle_24"
+            app:key="warpCheck"
+            app:persistent="false"
+            app:summary="@string/warp_check_sum"
+            app:title="@string/warp_check" />
+        <Preference
             app:icon="@drawable/ic_mobile_add"
             app:key="warpProfileCreate"
             app:persistent="false"

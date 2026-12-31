@@ -65,6 +65,11 @@ class CoreService : Service() {
 
         override fun genQuicSignature(domain: String?): String = QuicSignature.generate(domain.orEmpty())
 
+        override fun checkWarp(type: String?, json: String?, serverId: Long, checkId: String?): String =
+            tkm.vitamin.vpn.bg.test.WarpCheck.check(type.orEmpty(), json.orEmpty(), serverId, checkId.orEmpty())
+
+        override fun stopWarpCheck(checkId: String?) = tkm.vitamin.vpn.bg.test.WarpCheck.stop(checkId.orEmpty())
+
         override fun testRoute(requestJson: String?): String = RouteTester.test(requestJson.orEmpty())
 
         override fun scanProbe(sessionId: String?, requestJson: String?): String =

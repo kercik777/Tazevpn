@@ -28,6 +28,9 @@ interface ICoreService {
   // WARP: blocks up to 10 s + 10 s per API host; returns JSON (see WarpRegistration).
   String warpRegister(String tunnelType, String proxy, in String[] apiHosts, boolean useCurrent,
       boolean tlsFragment, boolean tlsRecordFragment, String tlsFragmentFallbackDelay);
+  // CheckWarp: opens a page through an unsaved WARP, behind serverId when it is > 0; returns {"latency","error"}.
+  String checkWarp(String type, String json, long serverId, String checkId);
+  void stopWarpCheck(String checkId);
   String testRoute(String requestJson);
 
   // Bounded IP scan chunks use the running core's protected physical egress; payloads/results are JSON.

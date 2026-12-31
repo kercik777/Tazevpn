@@ -5,4 +5,9 @@
     <string name="amnezia_quic_signature_title">Подпись QUIC</string>
     <string name="amnezia_quic_signature_domain">Имитируемый домен</string>
     <string name="amnezia_quic_signature_failed">Не удалось создать подпись QUIC</string>
+    <string name="amnezia_tune">Подобрать маскировку AWG</string>
+    <string name="amnezia_tune_sum">Проверяет пресеты по очереди на этом сервере и оставляет первый, который подключается; поля выше заполняются им</string>
+    <string name="amnezia_tune_progress">Пресет %1$d из %2$d…</string>
+    <string name="amnezia_tune_failed">Ни один пресет не подключился</string>
+    <string name="amnezia_tune_ok">Подошёл пресет «%1$s»</string>
 </resources>

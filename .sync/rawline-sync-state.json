@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T13:40:00Z",
-  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070, U074. Отклонено 14 пунктов; файловая сверка с dev даёт 123 отсутствующих файла, но почти все они либо отклонены, либо заменены нашими реализациями (IP-списки, меню строк, навигация, обновления). Сверка тегов 1.2.7 → 1.3.1 (дифф деревьев + проверка идентификаторов): U076–U081 — проверка ML-KEM/padding в Xray VLESS и формулировка мастера маршрутов перенесены, ip_version мастера и обновление каталога наборов ждут ядра/решения, главный пробел — импорт sing-box с detour (U080).",
+  "updated_at": "2026-12-31T15:10:00Z",
+  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066, U068, U070, U074, U083.",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -774,7 +774,7 @@
         "ui/warp/WarpClient.kt",
         "ui/warp/WarpProfiles.kt"
       ],
-      "note": "Остаётся pending по ядру. Что нужно и чего у нас нет: (1) Masque.handshake_region — в вендоренном sing-box поля нет (та же причина, что U048), значит «регион» без нового закреплённого ядра невозможен; (2) Psiphon-регионы и Mobile.setPsiphonBinaryPath — нет экспорта gomobile (U049); (3) Mobile.warpRegisterThrough для регистрации WARP через сервер — нет; (4) подсистема WarpCheck (проверка рукопожатия WARP-профиля до сохранения, ICoreService.checkWarp/stopWarpCheck, кнопка на экране WARP) технически переносима на StartURLTest + ConfigGenerator.buildTest, но это новый крупный код в :bg без возможности локальной компиляции — отложено, чтобы не рисковать сборкой; обвязка уже есть: CoreConfig.applyTo(TestRequest), TestTags.holding, PortLease, CarrierPool, WarpPresets и DefaultIpLists.warpSeeds."
+      "note": "Частично: проба HTTP/2 и альтернативный порт уже есть — WarpClient.check при неудаче MASQUE повторяет попытку с http_version=2 (disable_version_fallback), затем на порту 8443, как PrepareWarp. Остаётся «регион»: Masque.handshake_region и Psiphon-регионы в вендоренном sing-box отсутствуют, нужен новый закреплённый ядро-форк (см. U048/U049/U068/U070)."
     },
     "U058": {
       "title": "Встроенные .srs-наборы правил из assets (BundledRuleSets)",
@@ -912,11 +912,11 @@
       "area": "app",
       "verdict": "useful",
       "difficulty": "high",
-      "status": "pending",
+      "status": "migrated",
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/ui/profile/WireGuardSettingsActivity.kt"
       ],
-      "note": "1.3.2: автоподбор пресетов (QUIC из generateCamouflage, DNS, STUN, Random) — каждый проверяется WarpClient.check(candidate, 0L), первый подключившийся заполняет jc/jmin/jmax/I1–I5 и включает AmneziaWG. Ждёт WarpClient.check с полем проверки WARP (ядро: Mobile.warpRegisterThrough), то же, что U057."
+      "note": "Перенесено: в редакторе WireGuard появилась кнопка «Подобрать маскировку AWG» (amneziaTune) — пресеты QUIC (из genQuicSignature), DNS, STUN и случайные пакеты проверяются по очереди тем же способом, что и upstream: WarpClient.check(candidate, 0L); первый подключившийся заполняет jc/jmin/jmax/H1–H4/I1–I5 и включает AmneziaWG, ничего не сохраняя до «Сохранить». Пресеты — AmneziaTune.kt (пакеты в форме ядра `<b 0x…>`)."
     },
     "U068": {
       "title": "MASQUE: SNI-фолбэк на masque.cloudflareclient.com и регион «как у сервера»",
@@ -1011,7 +1011,7 @@
         "ui/settings/WarpSettingsScreen.kt (у нас 387 строк против 922)",
         "ui/warp/WarpClient.kt (185 против 378)"
       ],
-      "note": "Сверка экранов WARP: у нас есть режимы WireGuard/AmneziaWG/MASQUE, генерация маскировки, отдельные профили на режим и список API-хостов. У upstream дополнительно список зарегистрированных WARP-идентичностей со своими серверами (Row: имя, адрес, режим; добавление через диалог NewWarp с выбором сервера, правка, удаление) и проверка каждой строки. Проверка идёт через WarpClient.check → ICoreService.checkWarp/stopWarpCheck (CheckWarp из warp.cpp) — в нашем ядре этих экспортов нет, как и Mobile.scanURLTest для Warp Finder, поэтому весь проход ждёт пересборки ядра. UI-часть без проверок переносима, но без них строки не отличить от нерабочих."
+      "note": "Сверка экранов WARP: у нас есть режимы WireGuard/AmneziaWG/MASQUE, генерация маскировки, отдельные профили на режим и список API-хостов; добавлена строка «Проверить WARP» (проверка без сохранения, результат в подзаголовке). Остаётся список зарегистрированных WARP-идентичностей со своими серверами и Warp Finder — ждёт сканера (U066) и Psiphon-ядра."
     },
     "U075": {
       "title": "olcRTC: полный список провайдеров, алиасы транспортов, нормализация vp8-fps/vp8-batch, устойчивый разбор ссылки",

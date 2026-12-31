@@ -163,6 +163,29 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         )
         fallbackDelay.summaryProvider = DefaultSummaryProvider("500ms")
 
+        // CheckWarp: opens a page through the WARP the app keeps, without saving anything; the summary keeps the answer.
+        pref<Preference>(KEY_CHECK).setOnPreferenceClickListener { row ->
+            val outbound = WarpProfile.outbound()
+            if (outbound == null) {
+                toast(R.string.warp_not_generated)
+                return@setOnPreferenceClickListener true
+            }
+            row.summary = getString(R.string.warp_checking)
+            lifecycleScope.launch {
+                val check = WarpClient.check(outbound)
+                if (!isAdded) return@launch
+                row.summary = if (check.connected) {
+                    getString(R.string.warp_check_ok, check.latency)
+                } else {
+                    getString(
+                        R.string.warp_check_failed,
+                        check.error.ifBlank { getString(R.string.warp_check_unsupported) },
+                    )
+                }
+            }
+            true
+        }
+
         pref<Preference>(KEY_PROFILE_CREATE).setOnPreferenceClickListener { button ->
             val modes = arrayOf(WarpClient.TUNNEL_WIREGUARD, WarpClient.MODE_AMNEZIA, WarpClient.TUNNEL_MASQUE)
             MobileAlertDialogBuilder(requireContext())
@@ -193,7 +216,8 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             if (!isAdded) return@launch
             val category = pref<PreferenceCategory>(KEY_PROFILES)
             for (index in category.preferenceCount - 1 downTo 0) {
-                if (category.getPreference(index).key != KEY_PROFILE_CREATE) category.removePreference(category.getPreference(index))
+                val key = category.getPreference(index).key
+                if (key != KEY_PROFILE_CREATE && key != KEY_CHECK) category.removePreference(category.getPreference(index))
             }
             for ((profile, mode, address) in profiles) category.addPreference(Preference(requireContext()).apply {
                 key = "warpProfile${profile.id}"
@@ -350,6 +374,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         const val KEY_MASQUE = "warpMasque"
         const val KEY_GENERATE = "warpGenerate"
         const val KEY_PROFILES = "warpProfiles"
+        const val KEY_CHECK = "warpCheck"
         const val KEY_PROFILE_CREATE = "warpProfileCreate"
     }
 }

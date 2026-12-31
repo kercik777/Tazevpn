@@ -19,6 +19,7 @@ import tkm.vitamin.vpn.outbound.json.JsonInput
 import tkm.vitamin.vpn.outbound.types.WireGuard
 import tkm.vitamin.vpn.outbound.types.WireGuardChecks
 import tkm.vitamin.vpn.ui.ValidationForm
+import tkm.vitamin.vpn.ui.warp.AmneziaTune
 import tkm.vitamin.vpn.ui.warp.WarpClient
 import tkm.vitamin.vpn.ui.warp.WarpGenerate
 import tkm.vitamin.vpn.ui.warp.setFieldText
@@ -141,6 +142,68 @@ class WireGuardSettingsActivity : BindingSettingsActivity<WireGuard>() {
             askSignatureDomain(this, button)
             true
         }
+        findPreference<Preference>(KEY_TUNE)?.setOnPreferenceClickListener { button ->
+            tuneCamouflage(this, button)
+            true
+        }
+    }
+
+    /**
+     * The camouflage presets tried in turn against the profile as it stands: a preset that opens a page fills the
+     * I1-I5 fields and switches AmneziaWG on by itself. Nothing is written until the form is saved.
+     */
+    private fun tuneCamouflage(screen: PreferenceFragmentCompat, button: Preference) {
+        val idle = button.summary
+        button.isEnabled = false
+        button.summary = getString(R.string.generating)
+        lifecycleScope.launch {
+            val quic = withContext(Dispatchers.IO) {
+                try {
+                    CoreServiceClient.call { it.genQuicSignature(CAMOUFLAGE_DOMAIN) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logs.w(e)
+                    null
+                }
+            }?.let { JsonInput.parseObjectOrNull(it) }?.array("packets")?.strings().orEmpty()
+            val presets = AmneziaTune.presets(quic)
+            var found: Pair<AmneziaTune.Preset, WireGuard>? = null
+            for ((index, preset) in presets.withIndex()) {
+                button.summary = getString(R.string.amnezia_tune_progress, index + 1, presets.size)
+                val candidate = WireGuard()
+                candidate.serialize()
+                if (WarpClient.check(AmneziaTune.apply(candidate, preset)).connected) {
+                    found = preset to candidate
+                    break
+                }
+            }
+            button.summary = idle
+            button.isEnabled = true
+            if (!isFinishing) {
+                val (preset, candidate) = found ?: run {
+                    MobileAlertDialogBuilder(this@WireGuardSettingsActivity)
+                        .setTitle(R.string.amnezia_tune_failed)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                    return@launch
+                }
+                // An "Edit as JSON" round trip may have rebuilt the screen meanwhile.
+                val target = supportFragmentManager.findFragmentById(R.id.settings) as? PreferenceFragmentCompat ?: screen
+                target.findPreference<androidx.preference.SwitchPreference>("enable_amnezia")?.isChecked = true
+                target.setFieldText("jc", candidate.jc.toString())
+                target.setFieldText("jmin", candidate.jmin.toString())
+                target.setFieldText("jmax", candidate.jmax.toString())
+                target.setFieldText("h1", candidate.h1)
+                target.setFieldText("h2", candidate.h2)
+                target.setFieldText("h3", candidate.h3)
+                target.setFieldText("h4", candidate.h4)
+                SIGNATURE_FIELDS.forEachIndexed { i, key -> target.setFieldText(key, preset.packets.getOrElse(i) { "" }) }
+                android.widget.Toast.makeText(
+                    this@WireGuardSettingsActivity, getString(R.string.amnezia_tune_ok, preset.name), android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
     }
 
     // edit_wireguard_amnezia.cpp generateSignature
@@ -204,6 +267,8 @@ class WireGuardSettingsActivity : BindingSettingsActivity<WireGuard>() {
 
     private companion object {
         const val KEY_QUIC_SIGNATURE = "amneziaQuicSignature"
+        const val KEY_TUNE = "amneziaTune"
+        const val CAMOUFLAGE_DOMAIN = "www.cloudflare.com"
         val SIGNATURE_FIELDS = listOf("i1", "i2", "i3", "i4", "i5")
 
         // Offered again next time, like the desktop's lastSignatureDomain.

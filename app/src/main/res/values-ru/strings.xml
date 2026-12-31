@@ -232,6 +232,12 @@
 <string name="warp_generate">Создать конфигурацию</string>
 <string name="warp_profiles_title">Отдельные профили WARP</string>
 <string name="warp_profile_create">Создать профиль WARP</string>
+<string name="warp_check">Проверить WARP</string>
+<string name="warp_check_sum">Открыть страницу через WARP приложения, ничего не сохраняя</string>
+<string name="warp_checking">Проверка…</string>
+<string name="warp_check_ok">Есть соединение · %1$d мс</string>
+<string name="warp_check_failed">Нет соединения: %1$s</string>
+<string name="warp_check_unsupported">этот профиль нельзя использовать как сервер</string>
 <string name="warp_profile_create_summary">Зарегистрировать дополнительный профиль Cloudflare WARP для цепочек и правил маршрутизации</string>
 <string name="warp_profile_create_failed">Не удалось создать профиль WARP</string>
 <string name="warp_profile_added">Профиль %1$s сохранён в группе WARP</string>

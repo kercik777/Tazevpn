@@ -5,4 +5,9 @@
     <string name="amnezia_quic_signature_title">QUIC signature</string>
     <string name="amnezia_quic_signature_domain">Domain to imitate</string>
     <string name="amnezia_quic_signature_failed">Could not generate the QUIC signature</string>
+    <string name="amnezia_tune">Tune AWG camouflage</string>
+    <string name="amnezia_tune_sum">Tries the presets in turn against this server and keeps the first that connects; the fields above are filled with it</string>
+    <string name="amnezia_tune_progress">Preset %1$d of %2$d…</string>
+    <string name="amnezia_tune_failed">No preset connected</string>
+    <string name="amnezia_tune_ok">Preset “%1$s” connected</string>
 </resources>

@@ -105,7 +105,7 @@ object WarpProfile {
     suspend fun exists(): Boolean = profile() != null
 
     /** The outbound of the stored identity, following warp_mode the way the WARP hop does (WarpHop.outbound). */
-    private fun outbound(): Outbound? =
+    fun outbound(): Outbound? =
         if (DataStore.warpMode == WarpClient.TUNNEL_MASQUE) masque() else wireGuard()
 
     /** The WireGuard profile of the stored identity; null while a field is missing. */

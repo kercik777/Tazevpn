@@ -35,6 +35,9 @@ object CoreConfigs {
         override fun get(id: Long): Outbound? = if (tkm.vitamin.vpn.outbound.types.EmbeddedHops.contains(id)) {
             // A hop an import embedded in its chain: it never had a row of its own.
             tkm.vitamin.vpn.outbound.types.EmbeddedHops.outbound(id)
+        } else if (id <= TestOverrides.BASE) {
+            // A profile that exists only for the running check (an unsaved WARP endpoint or a chain through it).
+            TestOverrides.get(id)
         } else cache.getOrPut(id) {
             SagerDatabase.proxyDao.getById(id)?.let {
                 if (diagnostic) it.outbound else prepareOutbound(it, geoFallback, forTest)
