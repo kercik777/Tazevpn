@@ -81,7 +81,8 @@ AIDL (`describeServiceChecks`, `onStep`) изменён — нужна пере�
 
 Прогоны CI (Build, `target=apk`, `build_type=release`, `sign=true`), оба зелёные: `52863956008` — 11m19s (ярлыки и
 Android 7), `52866166181` — 12m (полный olcRTC-слой вместе с `OlcRtcLinkTest`, `Unit tests` из четырёх классов),
-`52867968446` — 13m (список сервисов и правила транспорта в редакторе olcRTC).
+`52867968446` — 13m (список сервисов и правила транспорта в редакторе olcRTC), `52927486290` — 14m
+(VK/MAX-сервисы olcRTC убраны осознанно, тест `vkAndMaxProvidersAreLeftOutOnPurpose` в фильтре `Unit tests`).
 
 ### olcRTC: тот же натив, отставший Kotlin-слой (U075)
 
