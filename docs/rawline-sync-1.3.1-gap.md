@@ -167,15 +167,18 @@ VK/MAX, MRTT/FreeTurn/WDTT/CSQTT, деплой, обновления), либо 
    по 4 строки за кадр, обновление цифр через DiffUtil-пейлоад), а у строки соединения появилось меню (`ConnectionActions`).
    Обе правки трогают самые нагруженные экраны, поэтому отдельными проходами.
 2. **WARP/MASQUE и Psiphon (U048, U049, U057, U068, U070, U074)**: это не «пересборка ядра» — ядро у нас своё и собирается в
-   CI вместе с приложением, — а целые подсистемы, которых в `rawline-core` нет: MASQUE-клиента (у нас он только в профилях
-   приложения, в Go-ядре нет ни masque, ни psiphon), `CheckWarp` (проверка WARP-узла из `warp.cpp`) и полей рукопожатия
-   (`handshake_region`). Пока их нет, `WarpClient.check` и регистрация по региону не на чем работать.
+   CI вместе с приложением, — а два Go-пакета upstream, которых у нас нет вовсе: `core/internal/warpprobe` (проверка WARP-узла,
+   ~185 строк) и `core/internal/psiphon` (исполнение Psiphon, ~370 строк + `config.go`), плюс AIDL `ICoreService.checkWarp`,
+   через который работает `WarpClient.check`, и `handshake_region` (он живёт в десктопном C++, `src/configs/outbounds/masque.cpp`,
+   и доезжает до ядра опцией). Сам MASQUE-эндпоинт в нашем ядре есть (`third_party/sing-box/protocol/warpmasque`, сборка `with_quic`),
+   поэтому базовые WARP-профили работают — не хватает именно этих двух пакетов и проверки.
 3. **U066** «Extended ports» в Warp Finder и **U067** автоподбор маскировки AWG: нужны `Mobile.scanURLTest`, то есть скан-API
    в ядре, которого там тоже нет (`bg/scan/*` в приложении отсутствует по той же причине).
 4. **U011** обновление пинов транспортов: исходники carriers лежат не в репозитории, а в `transport-sources.lock.json` как
    бандлы релиза `assets-v1` (olcrtc `f3ad8fb7`, masterdns `4052a6b9`); нужен новый бандл upstream-ревизии (`7198b45b` для
    MasterDnsVPN, olcRTC с LAN-bypass) и загрузка его в релиз, то есть работа со сборкой ассетов, а не правка кода.
-   **U032** (NetBird/Sudoku) — нужны Go-реализации протоколов, которых у нас нет вовсе.
+   **U032**: маскировка `sudoku` в xray-core у нас есть (`transport/internet/finalmask/sudoku`), а NetBird- и Sudoku-выходов
+   приложения нет вовсе — нужны сами протоколы в ядре.
    **U074** несколько WARP-идентичностей: UI-часть (строки, диалог регистрации, правка, удаление) переносима отдельным проходом,
    но проверка строки идёт через `WarpClient.check` → `ICoreService.checkWarp`, которого в ядре нет (см. пункт 2).
 5. **Тесты** `app/src/test` вне CI-фильтра: `NativeCaptchaPolicyTest`, `InlineSubscriptionsTest`,
