@@ -3084,4 +3084,11 @@
     <string name="compound_test_services_unlisted">Ни одного из сервисов составного теста нет в текущем списке сервисов.</string>
     <string name="compound_test_step">Составной тест · %1$s</string>
     <string name="compound_test_url_passed">Составной тест: %1$d из %2$d профилей прошли URL-тест.</string>
+    <string name="validation_xray_vless_encryption_no_key">В строке нет ключа: скопируйте всю строку, которую выдаёт сервер.</string>
+    <string name="validation_xray_vless_mlkem_key">Ключ из 1184 байт в строке не является ключом ML-KEM-768: скопируйте строку с сервера заново.</string>
+    <string name="validation_xray_vless_padding_order">Части заполнения должны стоять перед ключами.</string>
+    <string name="validation_xray_vless_padding_format">Каждая часть заполнения – три числа через дефис, например 100-111-1111.</string>
+    <string name="validation_xray_vless_padding_first">В первой части заполнения вероятность должна быть не меньше 100, а длины – не меньше 35, например 100-111-1111.</string>
+    <string name="validation_xray_vless_padding_total">Длины заполнения в сумме могут превысить 65553 байта.</string>
+    <string name="route_tester_past_vpn">Это приложение идёт мимо VPN: так выбрано в «Режим VPN для приложений»</string>
 </resources>

@@ -3256,4 +3256,11 @@
     <string name="compound_test_services_unlisted">None of the compound test\'s services are in the current service list.</string>
     <string name="compound_test_step">Compound test · %1$s</string>
     <string name="compound_test_url_passed">Compound test: %1$d of %2$d profiles passed the URL test.</string>
+    <string name="validation_xray_vless_encryption_no_key">The string has no key: copy the whole string the server gives.</string>
+    <string name="validation_xray_vless_mlkem_key">A 1184-byte key in the string is not a valid ML-KEM-768 key: copy the string from the server again.</string>
+    <string name="validation_xray_vless_padding_order">Put the padding parts before the keys.</string>
+    <string name="validation_xray_vless_padding_format">Each padding part must be three numbers joined by dashes, like 100-111-1111.</string>
+    <string name="validation_xray_vless_padding_first">The first padding part needs a chance of at least 100 and lengths of at least 35, like 100-111-1111.</string>
+    <string name="validation_xray_vless_padding_total">The padding lengths can add up to more than 65553 bytes.</string>
+    <string name="route_tester_past_vpn">This app goes past the VPN, as chosen in “Apps VPN mode”</string>
 </resources>

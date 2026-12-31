@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T00:05:00Z",
-  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070, U074. Отклонено 14 пунктов; файловая сверка с dev даёт 123 отсутствующих файла, но почти все они либо отклонены, либо заменены нашими реализациями (IP-списки, меню строк, навигация, обновления).",
+  "updated_at": "2026-12-31T11:25:00Z",
+  "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070, U074. Отклонено 14 пунктов; файловая сверка с dev даёт 123 отсутствующих файла, но почти все они либо отклонены, либо заменены нашими реализациями (IP-списки, меню строк, навигация, обновления). Сверка тегов 1.2.7 → 1.3.1 (дифф деревьев + проверка идентификаторов): U076–U081 — проверка ML-KEM/padding в Xray VLESS и формулировка мастера маршрутов перенесены, ip_version мастера и обновление каталога наборов ждут ядра/решения, главный пробел — импорт sing-box с detour (U080).",
   "repositories": {
     "RawlineMobile": {
       "url": "https://github.com/ttrroyy/RawlineMobile",
@@ -1027,6 +1027,85 @@
         "app/src/main/java/tkm/vitamin/vpn/ui/profile/NativeTransportSettingsActivity.kt"
       ],
       "note": "Сверка OlcRtc.kt: у нас было 84 строки против 145 у upstream при одинаковом пине нативного olcRTC (f3ad8fb7c0d0 в обоих lock-файлах), то есть отстал только Kotlin-слой. Перенесено: провайдеры bitrix24 и ktalk (комнаты olcRTC), правило «max требует token», проверка комнаты bitrix24 по BITRIX_ROOM, TRANSPORT_ALIASES (dc/data→datachannel, vp8→vp8channel, sei→seichannel, video→videochannel), vp8Options/vp8Number (fps/batch переименовываются в vp8-fps/vp8-batch, нечисловое значение отбрасывается, остальное зажимается в диапазон), tcpOnly с bitrix24, устойчивый parseFromLink: trim/BOM/регистр схемы, keyStart ищет '#' с ровно 64 hex (комната может нести свой #fragment), '%' после ключа (чужой device_id) отбрасывается, provider/transport в нижнем регистре. Блок RelayImportDefaults не переносился — этих настроек у нас нет. Тест OlcRtcLinkTest дополнен 4 случаями и включён в фильтр CI. VK Calls, VK Teams и MAX намеренно не принимаются: договорённость держит семейство VK/MAX вне приложения, поэтому их комнаты и в редакторе не предлагаются (тест vkAndMaxProvidersAreLeftOutOnPurpose это фиксирует). Редактор транспорта получил тот же список сервисов (Kontur Talk, Bitrix24 и прежние) и правила автоподбора транспорта: salutejazz/ktalk/bitrix24 — datachannel, mtslink/dion — vp8channel."
+    },
+    "U076": {
+      "title": "Xray VLESS: проверка ключа ML-KEM-768 по модулю q и разбор частей заполнения (padding)",
+      "repo": "Rawline",
+      "area": "app",
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "migrated",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/XrayVless.kt",
+        "app/src/main/res/values/strings.xml",
+        "app/src/main/res/values-ru/strings.xml"
+      ],
+      "note": "Найдено сверкой тегов 1.2.7 → 1.3.1: наш xrayVlessEncryption проверял только формат строки encryption, а upstream ещё считает ключи и заполнение. Перенесено: подсчёт ключей (нет ключа — validation_xray_vless_encryption_no_key), порядок (заполнение обязано идти до ключей — padding_order), проверка ключа ML-KEM-768 по FIPS 203 (1152 байта пакуют 768 12-битных коэффициентов ниже q=3329; иначе mlkem_key) и paddingProblem по правилам Xray ParsePadding: три числа через дефис, первая часть не меньше 100/35/35, сумма длин чётных частей не больше 65553 байт. Для декодирования взят наш PlainBase64 (без java.util.Base64). Добавлены 6 строк в values и values-ru."
+    },
+    "U077": {
+      "title": "Мастер маршрутов: «приложение идёт мимо VPN» вместо «заблокировано правилом» для per-app guard",
+      "repo": "Rawline",
+      "area": "app",
+      "verdict": "useful",
+      "difficulty": "low",
+      "status": "migrated",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/ui/route/RouteTesterActivity.kt",
+        "app/src/main/res/values/strings.xml",
+        "app/src/main/res/values-ru/strings.xml"
+      ],
+      "note": "1.3.1 различает отказ правила маршрута и per-app guard: во втором случае Android сам не пускает приложение в туннель, поэтому заголовок «Это приложение идёт мимо VPN: так выбрано в „Режим VPN для приложений“» (route_tester_past_vpn) вернее сообщения о сработавшем правиле. Условие: действие reject и решающий шаг с origin PER_APP_GUARD."
+    },
+    "U078": {
+      "title": "Мастер маршрутов: выбор IPv4/IPv6 в запросе (ip_version)",
+      "repo": "Rawline",
+      "area": "core+app",
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "pending",
+      "files": [
+        "app/src/main/res/layout/layout_route_tester.xml",
+        "app/src/main/java/tkm/vitamin/vpn/ui/route/RouteTesterActivity.kt"
+      ],
+      "note": "В 1.3.1 у мастера есть группа «Любой / IPv4 / IPv6»: адрес проверяется на соответствие семейству (route_tester_other_family), а поле ip_version уезжает в запрос. Наш RouteTestRequest в rawline-core/core/mobile/routetest.go такого поля не имеет и в routetest его не передаёт, поэтому UI без правки ядра был бы пустышкой. Ждёт пересборки ядра; строка route_tester_other_family пока не добавлена, чтобы не висела неиспользованной."
+    },
+    "U079": {
+      "title": "Обновление каталога наборов правил из сети (RouteRepo.refresh + пункт меню)",
+      "repo": "Rawline",
+      "area": "app",
+      "verdict": "useful",
+      "difficulty": "medium",
+      "status": "pending",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/database/RouteRepo.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/RouteFragment.kt"
+      ],
+      "note": "1.3.1 умеет тянуть srslist и файлы профилей маршрутов из GitHub (LISTING_URL + зеркало rulesetMirror, атомарная запись, RouteManager.invalidateCatalog) и показывает прогресс/итог. У нас каталог наборов приходит из сборки (scripts/fetch_rule_sets.py), а RouteRepo только читает ассеты и кэш, поэтому нужен отдельный проход: решить, что считать источником истины после обновления (бандл или кэш), и не дать каталогу разъехаться с тем, что ядро умеет. Пункт меню, строки и вызовы RemoteRouteUpdater уже есть — не хватает только самого обновления каталога."
+    },
+    "U080": {
+      "title": "Импорт sing-box с detour: цепочки hop'ов внутри одного профиля (EmbeddedHops)",
+      "repo": "Rawline",
+      "area": "app",
+      "verdict": "useful",
+      "difficulty": "high",
+      "status": "pending",
+      "files": [
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/EmbeddedHops.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/types/Chain.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/import/ProfileImport.kt",
+        "app/src/main/java/tkm/vitamin/vpn/outbound/config/ChainBuilder.kt"
+      ],
+      "note": "Главная находка сверки 1.2.7 → 1.3.1. Наш singBox() импортирует каждый outbound сам по себе и ключ detour игнорирует: конфиг «сервер за сервером» превращается в профиль, который соединяется напрямую, то есть мимо промежуточного узла. В 1.3.1 для этого есть EmbeddedHops (hop'ы хранятся внутри chain в list как {type, outbound}, в памяти — отрицательные id ниже -(1<<40)), acceptThrough/FrontHop/singBoxDetour в импорте и validation_import_lost_hop, когда названного hop'а нет. Переносить надо вместе: Chain.parse/export, разрешение id в ChainBuilder/ConfigGenerator, показ hop'ов в редакторе. Оценка: 3–4 файла в импорте/цепочках плюс 2–3 итерации CI; делать отдельным проходом, потому что наш Chain уже разошёлся с upstream (сегментные цепочки U069)."
+    },
+    "U081": {
+      "title": "Пометки «(в архиве)» и «Группа не найдена» в выборе групп автовыбора",
+      "repo": "Rawline",
+      "area": "app",
+      "verdict": "rejected",
+      "difficulty": "low",
+      "status": "rejected",
+      "files": [],
+      "note": "Не применимо: у нас «Серверы из» для автовыбора закрыт и берёт пул той же подписки (setupGroups), список групп не показывается, поэтому помечать архивные/удалённые группы нечего. Строки autosel_group_archived/missing в дереве есть, но не используются осознанно."
     }
   },
   "parity_sweep": {
