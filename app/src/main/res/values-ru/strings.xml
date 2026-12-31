@@ -1216,6 +1216,10 @@
     <string name="route_update_none">Нет удалённых маршрутизирующих профилей для обновления.</string>
     <string name="route_update_none_title">Нет удалённых профилей</string>
     <string name="route_update_rule_sets">Обновить наборы правил</string>
+    <string name="route_refresh_repo">Обновить список репозиториев</string>
+    <string name="route_repo_done">Список репозиториев обновлён: наборов правил — %1$d, пакетов профилей — %2$d</string>
+    <string name="route_repo_failed">Не удалось загрузить некоторые файлы:\n%s</string>
+    <string name="route_repo_running">Загружаем список наборов правил и маршрутные профили…</string>
     <string name="route_update_title">Обновление удалённых профилей</string>
     <string name="route_updating">Обновление…</string>
     <string name="route_updating_n">Обновление (%1$d / %2$d)</string>

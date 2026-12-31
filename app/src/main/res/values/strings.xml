@@ -758,6 +758,10 @@
     <string name="route_download_empty">No route profile bundles are available. Refresh the repository list and try again.</string>
     <string name="route_update_all">Update all remote profiles</string>
     <string name="route_update_rule_sets">Update rule-sets</string>
+    <string name="route_refresh_repo">Refresh repository list</string>
+    <string name="route_repo_done">Repository list refreshed: %1$d rule-sets, %2$d profile bundles</string>
+    <string name="route_repo_failed">Some files could not be downloaded:\n%s</string>
+    <string name="route_repo_running">Downloading the rule-set list and the route profiles…</string>
     <string name="route_settings">Routing settings</string>
     <string name="route_clone">Clone</string>
     <string name="route_cloned">Added %s</string>

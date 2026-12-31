@@ -232,9 +232,9 @@ object RouteManager {
     @Volatile
     private var catalogCache: RuleSetCatalog? = null
 
-    /** The rule-set list: the bundled srslist.h, else empty. */
+    /** The rule-set list: the srslist.h a refresh downloaded, else the bundled one, else empty. */
     fun catalog(): RuleSetCatalog = catalogCache ?: (
-        RouteRepo.readAsset(RouteRepo.SRS_LIST)?.let { RuleSetCatalog.parseSrsList(it) }
+        RouteRepo.srsListText()?.let { RuleSetCatalog.parseSrsList(it) }
             ?: RuleSetCatalog(emptyList())
         ).also { catalogCache = it }
 

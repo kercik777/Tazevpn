@@ -60,8 +60,27 @@ object RemoteRouteUpdater {
         return applyContent(p, body, warnings, fetched = true)
     }
 
+    private const val RULE_SET_LIST_MAX_AGE_MS = 10 * 60 * 1000L
+    private val ruleSetListLock = Any()
+    private var ruleSetListCheckedAt = 0L
+
+    /**
+     * The fetched rules' rule-set names are checked against srslist.h, so a stale copy would drop the rules that name
+     * newly published sets. Refreshed at most once per [RULE_SET_LIST_MAX_AGE_MS] per process; a failure keeps the old
+     * copy and only says so in the log, so an unreachable origin costs one attempt per interval.
+     */
+    private fun refreshRuleSetList() {
+        synchronized(ruleSetListLock) {
+            val now = System.currentTimeMillis()
+            if (now - ruleSetListCheckedAt < RULE_SET_LIST_MAX_AGE_MS) return
+            ruleSetListCheckedAt = now
+            RouteRepo.refresh()?.let { Logs.w("routeprofiles refresh before a remote route update: $it") }
+        }
+    }
+
     /** [fetchInto] and save; returns the error, or null. A saved profile deleted meanwhile is not recreated. */
     fun update(p: RouteProfile): String? {
+        refreshRuleSetList()
         val warnings = ArrayList<String>()
         fetchInto(p, warnings)?.let { return it }
         if (p.id > 0L && RouteManager.get(p.id) == null) return "the routing profile no longer exists"

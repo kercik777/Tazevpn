@@ -183,7 +183,7 @@
 ### 5.6 Маршрутизация, IP-списки, сканы
 
 - `route/` (16 файлов): профили маршрутов, правила (`RouteRule.kt`, 747 строк), наборы правил (`RuleSets`, `RuleSetCatalog`), DNS-настройки маршрута, шаринг/копирование, «провайдерская» маршрутизация (`ProviderRouting`, `ProviderRouteProfiles`), гео-ассеты (`ProviderGeoAssets`, `XrayGeoAssets`, `GeoAssetScheduler`).
-- Готовые профили — в `vendor/routeprofiles/profile/*` (Bypass/Profile Russia, Iran, China, Antizapret, Refilter…), стейджатся `scripts/stage_assets.py` в `assets/routeprofiles/`.
+- Готовые профили — в `vendor/routeprofiles/profile/*` (Bypass/Profile Russia, Iran, China, Antizapret, Refilter…), стейджатся `scripts/stage_assets.py` в `assets/routeprofiles/`. Сверху — рантайм-копия `filesDir/routeprofiles`, которую по кнопке «Обновить список репозиториев» (и не чаще раза в 10 минут перед обновлением remote-профиля) заполняет `RouteRepo.refresh()` через `ruleset_mirror`; она перекрывает снапшот файл за файлом, поэтому по умолчанию приложение по-прежнему ничего не скачивает.
 - IP-списки и сканы (`scan/`, 2 423 строки): модели и парсер списков (CIDR, диапазоны, домены), репозитории с поколениями (generation-safe транзакции), URL-обновление списков через WorkManager (`IpListUpdater`), `IpScanRunner` — возобновляемые TCP/DNS-пробы пачками по 128 через защищённый физический выход ядра, `IpScanProbe` (контракт запросов в ядро), UI `IpListsActivity`/`IpScansActivity` (создать, обновить, пауза/возобновление, порог находок, удаление).
 
 ### 5.7 Тесты и замеры

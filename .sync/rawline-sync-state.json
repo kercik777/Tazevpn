@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T11:55:00Z",
+  "updated_at": "2026-12-31T12:20:00Z",
   "note": "Сверка RawlineMobile: тег rawline-1.3.1 закрыт (U053–U060), из будущей 1.3.2 (dev, 10 коммитов) перенесены MASQUE без SNI, порты MASQUE, «+» в DNS, экспорт AmneziaWG, отступы настроек и сегментные цепочки (U061–U065, U069), затем ярлыки запуска с подписью намерений, совместимость с Android 7 и полный olcRTC-слой (U071–U072, U075). Ждут ядро/подсистемы: U011, U032, U048, U049, U057, U066–U068, U070, U074. Отклонено 14 пунктов; файловая сверка с dev даёт 123 отсутствующих файла, но почти все они либо отклонены, либо заменены нашими реализациями (IP-списки, меню строк, навигация, обновления). Сверка тегов 1.2.7 → 1.3.1 (дифф деревьев + проверка идентификаторов): U076–U081 — проверка ML-KEM/padding в Xray VLESS и формулировка мастера маршрутов перенесены, ip_version мастера и обновление каталога наборов ждут ядра/решения, главный пробел — импорт sing-box с detour (U080).",
   "repositories": {
     "RawlineMobile": {
@@ -1078,12 +1078,15 @@
       "area": "app",
       "verdict": "useful",
       "difficulty": "medium",
-      "status": "pending",
+      "status": "migrated",
       "files": [
         "app/src/main/java/tkm/vitamin/vpn/database/RouteRepo.kt",
-        "app/src/main/java/tkm/vitamin/vpn/ui/RouteFragment.kt"
+        "app/src/main/java/tkm/vitamin/vpn/database/RouteManager.kt",
+        "app/src/main/java/tkm/vitamin/vpn/ui/RouteFragment.kt",
+        "app/src/main/java/tkm/vitamin/vpn/group/RemoteRouteUpdater.kt",
+        "app/src/main/res/menu/route_menu.xml"
       ],
-      "note": "1.3.1 умеет тянуть srslist и файлы профилей маршрутов из GitHub (LISTING_URL + зеркало rulesetMirror, атомарная запись, RouteManager.invalidateCatalog) и показывает прогресс/итог. У нас каталог наборов приходит из сборки (scripts/fetch_rule_sets.py), а RouteRepo только читает ассеты и кэш, поэтому нужен отдельный проход: решить, что считать источником истины после обновления (бандл или кэш), и не дать каталогу разъехаться с тем, что ядро умеет. Пункт меню, строки и вызовы RemoteRouteUpdater уже есть — не хватает только самого обновления каталога."
+      "note": "Перенесено: RouteRepo получил вторую половину своей природы — рантайм-копию filesDir/routeprofiles, которая перекрывает снапшот из assets файл за файлом. refresh() качает srslist.h и все файлы ветки profile через ruleset_mirror (список — через GitHub API, при его недоступности — по уже известным именам), пишет атомарно через .tmp и сбрасывает кэш каталога (RouteManager.invalidateCatalog); srsListText() читает копию, иначе ассет, и RouteManager.catalog() теперь идёт через него. В меню маршрутов появился пункт «Обновить список репозиториев» с прогрессом и итогом (route_refresh_repo/route_repo_running/route_repo_done/route_repo_failed, en+ru). RemoteRouteUpdater.update() перед загрузкой обновляет каталог не чаще раза в 10 минут, чтобы свежие правила, назвавшие новые наборы, не отбрасывались. Отличие от upstream: если не скачался сам srslist.h, refresh() сразу возвращает ошибку и не дёргает остальные ~20 файлов — иначе на сети с заблокированным GitHub обновление профилей висело бы на таймаутах. Снапшот в assets остаётся источником по умолчанию: сеть трогается только по кнопке или при обновлении remote-профиля."
     },
     "U080": {
       "title": "Импорт sing-box с detour: цепочки hop'ов внутри одного профиля (EmbeddedHops)",
