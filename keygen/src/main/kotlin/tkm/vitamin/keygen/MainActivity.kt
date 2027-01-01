@@ -20,6 +20,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import tkm.vitamin.license.LicenseDates
+import tkm.vitamin.license.LicenseDevice
 import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.license.LicensePayload
 import tkm.vitamin.license.VerifyResult
@@ -548,6 +549,9 @@ class MainActivity : KeygenActivity() {
         issue.addView(heading(getString(R.string.device_label)).apply { setPadding(0, dp(12), 0, dp(6)) })
         deviceInput = field(getString(R.string.device_hint), numeric = false).apply {
             typeface = android.graphics.Typeface.MONOSPACE
+            // This phone's code, ready to issue for: the app computes it from the same hardware fields, so activating
+            // on the phone that made the key needs no typing. Another device's code is pasted over it.
+            setText(LicenseDevice.hardwareCode())
         }
         issue.addView(deviceInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
