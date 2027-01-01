@@ -101,17 +101,13 @@ object LicenseKeys {
         if (payload.expiresAt > 0) LicenseDates.displayDateTime(payload.expiresAt * 1000) else LicenseDates.display(payload.expires)
 
     /**
-     * Checks the key against [publicKeyBase64], the codes that name this device and the current time.
+     * Checks the key against [publicKeyBase64], the device's [androidId] and the current time.
      * A key works until its deadline whenever it is activated: it has no activation period of its own.
-     *
-     * [deviceCodes] holds every code this phone answers to: [LicenseDevice.hardwareCode] first, and the older
-     * `ANDROID_ID` code after it, so that keys issued before the change keep working while the signing key stays the
-     * same.
      */
     fun verify(
         key: String,
         publicKeyBase64: String,
-        deviceCodes: Collection<String>,
+        androidId: String,
         nowMillis: Long = System.currentTimeMillis(),
     ): VerifyResult {
         val publicKey = publicKey(publicKeyBase64)
@@ -131,12 +127,8 @@ object LicenseKeys {
             false
         }
         if (!signed) return VerifyResult.Invalid(Reason.SIGNATURE, "Подпись ключа недействительна")
-        val device = deviceCodes.firstOrNull { payload.androidId.equals(it.trim(), ignoreCase = true) }
-        if (device == null) {
-            return VerifyResult.Invalid(
-                Reason.DEVICE,
-                "Ключ выдан для другого устройства. Код устройства меняется, если приложение переустановлено из сборки с другой подписью, — для этого телефона нужен ключ на его нынешний код.",
-            )
+        if (!payload.androidId.equals(androidId.trim(), ignoreCase = true)) {
+            return VerifyResult.Invalid(Reason.DEVICE, "Ключ выдан для другого устройства")
         }
         if (deadlineMillis(payload) - nowMillis <= 0L) {
             return VerifyResult.Invalid(Reason.EXPIRED, "Срок действия ключа истёк (${deadlineText(payload)})")
