@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.Settings
 import tkm.vitamin.vpn.SagerNet
 import tkm.vitamin.vpn.config.AppConfig
+import tkm.vitamin.license.LicenseDevice
 import tkm.vitamin.license.LicenseKeys
 import tkm.vitamin.license.LicensePayload
 import tkm.vitamin.license.LicenseTime
