@@ -389,7 +389,7 @@ object KeyState {
         // The two keys must belong together: a sample signed with one has to verify with the other.
         val today = LicenseDates.today()
         val sample = LicensePayload("VCHECK000", "check", LicenseDates.plusMonths(today, 1), created = today)
-        val matches = LicenseKeys.verify(LicenseKeys.sign(sample, key), public, "check") is VerifyResult.Valid
+        val matches = LicenseKeys.verify(LicenseKeys.sign(sample, key), public, listOf("check")) is VerifyResult.Valid
         if (!matches) return Import.Mismatch
         privateKey = key
         publicKeyBase64 = public

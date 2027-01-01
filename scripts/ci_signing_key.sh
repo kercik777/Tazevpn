@@ -46,6 +46,7 @@ keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 -storepass "$pass
   echo "SIGNING_KEY_PASSWORD=$password"
 } >> "$GITHUB_ENV"
 rm -f "$keystore"
+echo "::warning title=Подпись::Ключа в секретах репозитория нет: APK подписан временным ключом, и сборка с другой подписью сбрасывает код устройства, а значит и активацию. Добавьте секреты SIGNING_KEYSTORE_B64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD."
 {
   echo "### Подпись"
   echo "Ключа в секретах репозитория нет, поэтому этот APK подписан временным ключом."

@@ -3079,7 +3079,7 @@
     <string name="activation_subtitle_renew">Новый ключ</string>
     <string name="activation_device_id">Код устройства</string>
     <string name="activation_copied">Код скопирован</string>
-    <string name="activation_device_hint">Send this code to the administrator — the activation key comes back in the answer</string>
+    <string name="activation_device_hint">Send this code to the administrator — the activation key comes back in the answer. It stays the same after updates and reinstalls, so a key issued for it keeps working</string>
     <string name="activation_key">Ключ активации</string>
     <string name="activation_key_hint">Вставьте ключ, полученный от администратора</string>
     <string name="activation_paste">Вставить</string>

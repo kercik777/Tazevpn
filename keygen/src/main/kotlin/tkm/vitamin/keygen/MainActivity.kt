@@ -176,7 +176,7 @@ class MainActivity : KeygenActivity() {
         val license = LicenseKeys.sign(payload, key)
         resultView.text = license
         resultCard.visibility = View.VISIBLE
-        when (val check = LicenseKeys.verify(license, KeyState.publicKeyBase64, device)) {
+        when (val check = LicenseKeys.verify(license, KeyState.publicKeyBase64, listOf(device))) {
             is VerifyResult.Valid -> {
                 KeyState.addIssued(
                     KeyState.Issued(

@@ -41,10 +41,18 @@ object ActivationManager {
     }
 
     /**
-     * The code that identifies this device for a key: its Android ID, or a generated one when the device has none.
-     * It is what the activation screen shows and what KeyGen signs a key for.
+     * The code that identifies this device for a key: the phone's hardware identity, which does not change when the
+     * app is updated, reinstalled or signed with another key. It is what the activation screen shows and what KeyGen
+     * signs a key for.
      */
-    fun deviceCode(context: Context): String {
+    fun deviceCode(context: Context): String = LicenseDevice.hardwareCode()
+
+    /**
+     * The code older builds used: `ANDROID_ID`, or a generated one when the device has none. It is scoped to the
+     * app's signing key, so it changes with the key and cannot name a phone for good; keys issued against it are
+     * still accepted while it stays the same.
+     */
+    fun legacyDeviceCode(context: Context): String {
         val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
             .orEmpty().trim().lowercase(Locale.US)
         if (androidId.isNotEmpty()) return androidId
@@ -55,11 +63,15 @@ object ActivationManager {
         return generated
     }
 
+    /** Every code this phone answers to, the current one first. */
+    fun deviceCodes(context: Context): List<String> =
+        listOf(deviceCode(context), legacyDeviceCode(context)).filter { it.isNotEmpty() }.distinct()
+
     /** A key works until its own deadline, however late it is activated; the time left is what it shows. */
     fun status(context: Context): Status {
         val key = store(context).key
         if (key.isEmpty()) return Status(State.NOT_ACTIVATED, null, null, "")
-        return when (val result = LicenseKeys.verify(key, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context))) {
+        return when (val result = LicenseKeys.verify(key, AppConfig.PUBLIC_KEY_BASE64, deviceCodes(context))) {
             is VerifyResult.Valid -> Status(State.ACTIVE, result.payload, result.time, "")
             is VerifyResult.Invalid -> Status(
                 if (result.reason == Reason.EXPIRED) State.EXPIRED else State.INVALID,
@@ -72,7 +84,7 @@ object ActivationManager {
 
     fun activate(context: Context, key: String): ActivationResult {
         val input = key.trim()
-        val verified = LicenseKeys.verify(input, AppConfig.PUBLIC_KEY_BASE64, deviceCode(context))
+        val verified = LicenseKeys.verify(input, AppConfig.PUBLIC_KEY_BASE64, deviceCodes(context))
         val valid = verified as? VerifyResult.Valid
             ?: return ActivationResult.Failure((verified as VerifyResult.Invalid).message)
         val payload = valid.payload
