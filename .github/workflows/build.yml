@@ -346,6 +346,26 @@ jobs:
           fi
           exit 0
 
+      # Which key signed the APK, as an annotation: the workflow log is not readable from outside, and this one value
+      # decides whether every phone keeps its ANDROID_ID - and so whether every activation key goes on working.
+      - name: Report the signing certificate
+        shell: bash
+        run: |
+          set -uo pipefail
+          EXPECTED="83e9a8d562914d6da49cb70f91b1fc30"
+          APK=$(find app/build/outputs/apk -name '*.apk' | head -1 || true)
+          if [ -z "${APK:-}" ]; then echo "::warning title=Подпись APK::APK не найден"; exit 0; fi
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort | tail -1 || true)
+          if [ -z "${APKSIGNER:-}" ]; then echo "::warning title=Подпись APK::apksigner не найден"; exit 0; fi
+          SHA=$("$APKSIGNER" verify --print-certs "$APK" 2>&1 | grep -i "SHA-256 digest" | head -1 | sed 's/.*: //' | tr -d '\r' | tr 'A-F' 'a-f' || true)
+          if [ -z "${SHA:-}" ]; then
+            echo "::error title=Подпись APK::APK не подписан: установить его можно, но ключи активации к нему не подойдут."
+          elif [ "${SHA:0:32}" != "$EXPECTED" ]; then
+            echo "::warning title=Подпись APK::Сертификат ${SHA:0:32} вместо ожидаемого $EXPECTED: у всех телефонов сменится ANDROID_ID, и выданные ключи активации перестанут подходить."
+          else
+            echo "::notice title=Подпись APK::Сертификат ${SHA:0:32} — тот самый ключ проекта, коды устройств не изменились."
+          fi
+
       - name: Upload APKs
         uses: actions/upload-artifact@v7
         with:
